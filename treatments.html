@@ -181,7 +181,7 @@ body.pm .ti-str table{font-size:11px}
   <div class="print-foot" id="printFoot"></div>
   <footer class="disc" id="disc"></footer>
 </div>
-<script src="js/treatment-info.js?v=248"></script>
+<script src="js/treatment-info.js?v=249"></script>
 <script src="js/treatment-figs.js?v=14"></script>
 <script>
 'use strict';
@@ -199,7 +199,7 @@ $('#list').innerHTML=TI_CATS.map(c=>{const es=TREATMENT_INFO.filter(e=>e.cat===c
   return `<section class="cat" data-cat="${tiEsc(c)}"><h2>${tiEsc(c)}<span class="sp"></span><button class="btn-sm" data-print-cat="${tiEsc(c)}">🖨 列印此類</button></h2>
     <div class="desc">${tiEsc(TI_CAT_DESC[c]||'')}</div>
     ${es.map(e=>`<details class="ti" id="${e.id}" data-id="${e.id}">
-      <summary><span class="t">${tiEsc(e.title)}</span><span class="arr">›</span><span class="lead">${tiEsc(e.what)}</span></summary>
+      <summary><span class="t">${tiEsc(e.title)}</span><span class="arr">›</span><span class="lead">${tiEsc(tiPlain(e.what))}</span></summary>
       <div class="ti-in" data-disc="${tiEsc(TI_DISCLAIMER)}">
         <div class="ti-items">${e.items.map(n=>`<span>${tiEsc(n)}</span>`).join('')}</div>
         ${tiBodyHtml(e)}
@@ -212,7 +212,7 @@ $('#chips').innerHTML=['全部',...TI_CATS].map(c=>`<button data-cat="${tiEsc(c)
 const toolsH=()=>document.documentElement.style.setProperty('--tools-h',$('.tools').offsetHeight+'px');toolsH();if(window.ResizeObserver)new ResizeObserver(toolsH).observe($('.tools'));
 
 const norm=s=>String(s).toLowerCase().replace(/[\s\-－_]/g,'');
-function hay(e){return norm([e.title,e.cat,e.what,...e.items,e.note||''].join(' '))}
+function hay(e){return norm(tiPlain([e.title,e.cat,e.what,...e.items,e.note||''].join(' ')))}
 function filter(){
   const q=norm($('#q').value);let n=0;
   document.querySelectorAll('details.ti').forEach(d=>{const e=TI_BY_ID[d.dataset.id];
