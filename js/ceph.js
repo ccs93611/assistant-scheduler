@@ -194,7 +194,7 @@ function ofPrintHtml(pg,F){F=F||{};const val=(x,v)=>x.t==='mm'?'約 '+v+' mm':x.
 const orthoPlanOf=p=>p.orthoPlan??p.orthoNote??'';
 function cephPrintHtml(p,img){const c=p.ceph&&img?p.ceph:null,cc=p.orthoCC||'',pl=orthoPlanOf(p);
   const sec=(t,v,form)=>v||form?`<div class="ceph-note-pr">${form||''}${v?`<b>${t}</b><div>${esc(v)}</div>`:''}</div>`:'';
-  return `<div class="tip-page tip-ceph"><h3>矯正分析<span class="tip-ai-no">治療計劃單 ${esc(p.no)}・${esc(p.name||'')}</span></h3>
+  return `<div class="tip-page tip-ceph"><h3>矯正分析${p.orthoDate?`<span class="ob-pr-date">${esc(p.orthoDate.split('-').join('/'))}</span>`:''}<span class="tip-ai-no">治療計劃單 ${esc(p.no)}・${esc(p.name||'')}</span></h3>
     <div class="ceph-pr">${sec('其他特記事項',cc,ofPrintHtml('cc',p.orthoF))}${c?`<div class="ceph-pr-img"><img src="${img}" alt="側顱 X 光">${cephSvg(c)}</div>${cephPolyHtml(c,true)}`:''}${sec('其他治療計畫說明',pl,ofPrintHtml('plan',p.orthoF))}</div>
     <div class="tip-disc">${c?`側顱分析標記點${c.ai?'由 AI 初步標記，':''}經醫師確認（${esc(fmtDT(c.at))}）；常模為日本人 Polygon 標準值。`:''}<b>僅供診斷參考，實際治療方式請以醫師評估與說明為準。</b></div></div>`}
 
@@ -215,14 +215,22 @@ function cephShrink(img,max,q){const k=Math.min(1,max/Math.max(img.naturalWidth,
   c.width=Math.round(img.naturalWidth*k);c.height=Math.round(img.naturalHeight*k);const x=c.getContext('2d');x.fillStyle='#000';x.fillRect(0,0,c.width,c.height);x.drawImage(img,0,0,c.width,c.height);
   return {url:c.toDataURL('image/jpeg',q),w:c.width,h:c.height}}
 
-async function openCeph(p){
+const orthoDateOf=q=>q.orthoDate||(q.ceph?.at||'').slice(0,10)||(q.createdAt||'').slice(0,10);
+const orthoHas=q=>!!(q.ceph||q.orthoCC||q.orthoPlan||q.orthoNote||(q.orthoF&&Object.keys(q.orthoF).length));
+async function orthoHistory(p){const nk=srchNorm(p.name),ck=srchNorm(p.chartNo);
+  if(fs&&(nk||ck)){const col=fs.collection('tpPlans'),qs=[];if(ck)qs.push(col.where('chartK','==',ck));if(nk)qs.push(col.where('nameK','==',nk));
+    try{(await Promise.all(qs.map(q=>q.limit(50).get()))).forEach(x=>x.docs.forEach(d=>addPlanDoc(d)))}catch(e){}}
+  const same=q=>q.id!==p.id&&((ck&&srchNorm(q.chartNo)===ck)||(nk&&srchNorm(q.name)===nk&&(!p.birthday||!q.birthday||q.birthday===p.birthday)));
+  return [...plans.values()].filter(q=>same(q)&&orthoHas(q)).sort((a,b)=>orthoDateOf(b).localeCompare(orthoDateOf(a))||(b.no||'').localeCompare(a.no||''))}
+// src：繼承的來源單（內容從那張單帶入，儲存時存到 p；影像另存一份，不共用檔案）
+async function openCeph(p,src){const S=src||p;
   const edit=canEdit()&&p.status==='open';
-  const st={img:null,fresh:false,pts:JSON.parse(JSON.stringify(p.ceph?.pts||{})),ai:!!p.ceph?.ai,sel:null,dirty:false,bright:100,contrast:100};
+  const st={img:null,fresh:false,pts:JSON.parse(JSON.stringify(S.ceph?.pts||{})),ai:!!S.ceph?.ai,sel:null,dirty:!!src,bright:100,contrast:100};
   st.sel=(CEPH_PTS.find(([k])=>!st.pts[k])||CEPH_PTS[0])[0];
   const ro_=edit?'':'readonly';
-  await modal(`<div class="ob-tabs"><button data-pg="cc">📋 主訴與特記事項</button><button data-pg="ceph">📐 側顱分析</button><button data-pg="plan">📝 治療計畫</button></div>
+  await modal(`<div class="ob-tabs"><button data-pg="cc">📋 主訴與特記事項</button><button data-pg="ceph">📐 側顱分析</button><button data-pg="plan">📝 治療計畫</button>${edit?'<button type="button" class="btn-sm ob-inh" data-c="inherit" title="帶入這位病人以前做過的矯正分析">⤵ 繼承</button>':''}<label class="ob-date">分析日期<b class="req">*</b><input type="date" required data-od value="${esc(p.orthoDate||today())}" ${edit?'':'disabled'}></label></div>
     <div class="ob-book">
-    <div class="ob-page of" data-pg="cc">${ofHtml('cc',p.orthoF,!edit)}<div class="of-sec"><h4>其他特記事項</h4><textarea class="ob-ta" data-t="orthoCC" rows="3" placeholder="病史、過敏、其他特記事項…" ${ro_}>${esc(p.orthoCC||'')}</textarea></div></div>
+    <div class="ob-page of" data-pg="cc">${ofHtml('cc',S.orthoF,!edit)}<div class="of-sec"><h4>其他特記事項</h4><textarea class="ob-ta" data-t="orthoCC" rows="3" placeholder="病史、過敏、其他特記事項…" ${ro_}>${esc(S.orthoCC||'')}</textarea></div></div>
     <div class="ob-page ceph" data-pg="ceph">
       <div class="ceph-stage"><canvas></canvas><canvas class="ceph-loupe" width="150" height="150" hidden></canvas>
         <div class="ceph-empty">${edit?'按「📁 上傳側顱 X 光」選擇影像（JPEG／PNG）':'尚未上傳影像'}</div>
@@ -237,7 +245,7 @@ async function openCeph(p){
         <div class="ceph-pane" data-pane="res"><div class="ceph-res"></div></div>
       </div>
     </div>
-    <div class="ob-page of" data-pg="plan">${ofHtml('plan',p.orthoF,!edit)}<div class="of-sec"><h4>其他治療計畫說明</h4><textarea class="ob-ta" data-t="orthoPlan" rows="4" placeholder="診斷、預估療程、其他說明…" ${ro_}>${esc(orthoPlanOf(p))}</textarea></div></div>
+    <div class="ob-page of" data-pg="plan">${ofHtml('plan',S.orthoF,!edit)}<div class="of-sec"><h4>其他治療計畫說明</h4><textarea class="ob-ta" data-t="orthoPlan" rows="4" placeholder="診斷、預估療程、其他說明…" ${ro_}>${esc(orthoPlanOf(S))}</textarea></div></div>
     </div>
     <div class="acts">${edit&&p.ceph?'<button class="btn-danger" data-c="del">刪除側顱分析</button>':''}<span class="sp"></span><button data-c="print">🖨 列印</button><button data-c="cancel">${edit?'取消':'關閉'}</button>${edit?'<button class="btn-primary" data-c="save">儲存</button>':''}</div>`,
   async (box,close)=>{
@@ -247,7 +255,7 @@ async function openCeph(p){
       box.querySelectorAll('.ob-page').forEach(x=>x.hidden=x.dataset.pg!==n);
       if(old&&old!==n){const bk=box.querySelector('.ob-book');bk.classList.remove('flip-next','flip-prev');void bk.offsetWidth;bk.classList.add(PG.indexOf(n)>PG.indexOf(old)?'flip-next':'flip-prev')}};
     setPg('cc');
-    box.querySelectorAll('.ob-ta,.of-in,[data-of][type=checkbox]').forEach(t=>t.addEventListener('input',()=>{st.dirty=true}));
+    box.querySelectorAll('.ob-ta,.of-in,[data-of][type=checkbox],[data-od]').forEach(t=>t.addEventListener('input',()=>{st.dirty=true;t.classList.remove('bad')}));
     box.querySelectorAll('.of-sel').forEach(sel=>sel.addEventListener('change',()=>{st.dirty=true;sel.nextElementSibling.innerHTML=cantSvg(sel.value)}));
     const stage=box.querySelector('.ceph-stage'),cv=stage.querySelector('canvas'),ctx=cv.getContext('2d'),lp=box.querySelector('.ceph-loupe'),lx=lp.getContext('2d');
     const msg=t=>{box.querySelector('.ceph-msg').textContent=t};
@@ -295,7 +303,8 @@ async function openCeph(p){
     const nextSel=()=>{const n=CEPH_PTS.find(([k])=>!st.pts[k]);if(n)st.sel=n[0]};
     const setImg=(img,fresh)=>{st.img=img;st.fresh=fresh;fit();renderSide()};
     // 已有分析：載入存檔的縮小圖
-    if(p.ceph?.img){try{setImg(await cephLoadImg(await DB.getFile(p.ceph.img)),false);msg(edit?'目前顯示的是存檔的縮小圖；要在原圖上更精確標點，請重新上傳原圖（已標的點會保留）。':'')}catch(e){msg('存檔的影像讀取失敗')}}
+    if(src){if(S.ceph?.img){try{setImg(await cephLoadImg(await DB.getFile(S.ceph.img)),true)}catch(e){}}msg(`已帶入 ${orthoDateOf(S).split('-').join('/')} 的矯正分析，請確認或修改後按「儲存」。`)}
+    else if(p.ceph?.img){try{setImg(await cephLoadImg(await DB.getFile(p.ceph.img)),false);msg(edit?'目前顯示的是存檔的縮小圖；要在原圖上更精確標點，請重新上傳原圖（已標的點會保留）。':'')}catch(e){msg('存檔的影像讀取失敗')}}
     else msg(edit?'先上傳側顱 X 光，再按「🤖 AI 標點」讓 AI 先標，或直接自己點。':'');
     resize();fit();renderSide();
     const ro=new ResizeObserver(()=>{resize();if(st.img&&stage.clientWidth)fit()});ro.observe(stage); // 頁面切換到「矯正分析」或視窗大小改變時重新排好影像
@@ -347,8 +356,18 @@ async function openCeph(p){
       const c=e.target.closest('[data-c]')?.dataset.c;if(!c)return;
       if(c==='zin'||c==='zout'){zoomAt(c==='zin'?1.3:1/1.3,stage.clientWidth/2,stage.clientHeight/2);return}
       if(c==='fit'){fit();return}
+      if(c==='inherit'){const b=e.target.closest('button'),old=b.textContent;b.disabled=true;b.textContent='搜尋中…';let list=[];try{list=await orthoHistory(p)}finally{b.disabled=false;b.textContent=old}
+        if(!list.length){alert('找不到這位病人以前做過的矯正分析（依病歷號，或姓名＋生日搜尋）。');return}
+        const sum=q=>[q.ceph?'側顱分析':'',(q.orthoF&&Object.keys(q.orthoF).length)||q.orthoCC?'主訴與特記事項':'',q.orthoPlan||q.orthoNote||(q.orthoF&&['brk','tempTeeth','ext','wisdom','tad','space','u1','l1'].some(k=>q.orthoF[k]))?'治療計畫':''].filter(Boolean).join('、');
+        const pick=await modal(`<h3>⤵ 繼承以前的矯正分析</h3><p class="hint" style="margin:0 0 8px">選要繼承哪一天的分析，內容會帶入目前畫面，按「儲存」後才會存到這張單。</p>
+          <div class="inh-list">${list.map((q,i)=>`<button type="button" class="inh-it" data-i="${i}"><b>${esc(orthoDateOf(q).split('-').join('/'))}</b><span>單號 ${esc(q.no||'')}</span><small>${esc(sum(q))}</small></button>`).join('')}</div>
+          <div class="acts"><span class="sp"></span><button data-x="cancel">取消</button></div>`,
+          (b2,cl)=>b2.addEventListener('click',ev=>{const it=ev.target.closest('.inh-it');if(it)cl(list[+it.dataset.i]);else if(ev.target.closest('[data-x]'))cl()}));
+        if(!pick)return;
+        if(!confirm(`要用 ${orthoDateOf(pick).split('-').join('/')} 的內容，取代目前畫面上的主訴與特記事項、側顱分析、治療計畫嗎？`))return;
+        ro.disconnect();close();openCeph(p,pick);return}
       if(c==='print'){ // 列印目前畫面上的分析（含還沒儲存的修改）：描線圖＋角度表＋其他分析與治療計畫，一張 A4
-        const tx=k=>box.querySelector(`.ob-ta[data-t="${k}"]`).value.trim(),q={...p,orthoCC:tx('orthoCC'),orthoPlan:tx('orthoPlan'),orthoF:ofRead(box)};
+        const tx=k=>box.querySelector(`.ob-ta[data-t="${k}"]`).value.trim(),q={...p,orthoDate:box.querySelector('[data-od]').value,orthoCC:tx('orthoCC'),orthoPlan:tx('orthoPlan'),orthoF:ofRead(box)};
         if(st.img){const s=cephShrink(st.img,1000,0.75);q.ceph={img:s.url,w:IW(),h:IH(),pts:st.pts,ai:st.ai,at:st.dirty||!p.ceph?nowLocal():p.ceph.at}}else q.ceph={img:''};
         if(!st.img&&!q.orthoCC&&!q.orthoPlan&&!Object.keys(q.orthoF).length){alert('還沒有內容可以列印');return}
         printWithInfo([],[],true,q,false,true);return}
@@ -387,7 +406,9 @@ async function openCeph(p){
         return}
       if(c==='save'){
         const tx=k=>box.querySelector(`.ob-ta[data-t="${k}"]`).value.trim();
-        const saveText=()=>{p.orthoCC=tx('orthoCC');p.orthoPlan=tx('orthoPlan');p.orthoF=ofRead(box);delete p.orthoNote};
+        const od=box.querySelector('[data-od]');if(!od.value){alert('請先輸入分析日期（西元年月日）再儲存');od.classList.add('bad');od.focus();return}
+        if(!p.orthoDate&&!confirm(`分析日期為 ${od.value.split('-').join('/')}，確定存為這一天嗎？`)){od.focus();return} // 第一次儲存：確認日期
+        const saveText=()=>{p.orthoDate=od.value;p.orthoCC=tx('orthoCC');p.orthoPlan=tx('orthoPlan');p.orthoF=ofRead(box);delete p.orthoNote};
         if(!st.img){saveText();touch();ro.disconnect();close();renderEditor();return} // 還沒有側顱影像：只存文字
         const miss=CEPH_PTS.filter(([k])=>!st.pts[k]).map(([,n])=>n);
         if(miss.length&&!confirm(`還有 ${miss.length} 個點沒標（${miss.join('、')}），相關角度不會計算。確定儲存？`))return;
@@ -409,6 +430,13 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 .ob-tabs{display:flex;align-items:flex-end;gap:2px;padding-left:14px;position:relative;z-index:2}
 .ob-tabs button{border-radius:10px 10px 0 0;border:1px solid #c9d3d7;border-bottom:0;padding:7px 18px 6px;background:var(--soft);color:var(--muted);font-weight:700;box-shadow:inset 0 -6px 8px -6px rgba(0,0,0,.12)}
 .ob-tabs button:hover{color:var(--accent)}
+@media (max-width:820px){.ob-tabs{flex-wrap:wrap;row-gap:6px}.ob-tabs::before{content:'';flex-basis:100%;order:0}.ob-inh{order:-2;margin-left:0!important}.ob-date{order:-1;margin-left:auto!important}} /* 窄螢幕：繼承、分析日期放在頁籤上面一行 */
+.ob-inh{margin-left:auto;align-self:center;margin-right:10px;border-color:var(--accent);color:var(--accent);font-weight:700}.ob-inh+.ob-date{margin-left:0}
+.inh-list{display:flex;flex-direction:column;gap:6px;max-height:55vh;overflow:auto}.inh-it{display:grid;grid-template-columns:auto 1fr;gap:2px 14px;text-align:left;padding:8px 12px;border-radius:8px}
+.inh-it b{font-size:16px;color:var(--accent)}.inh-it small{grid-column:1/-1;color:var(--muted)}.inh-it:hover{border-color:var(--accent);background:var(--accent-soft)}
+.ob-date{margin-left:auto;align-self:center;display:flex;align-items:center;gap:6px;font-weight:700;color:#333;font-size:15px;padding-right:12px}.ob-date .req{color:var(--danger)}
+.ob-date input{font:inherit;font-size:15px;padding:4px 8px;border:1px solid var(--line);border-radius:6px}.ob-date input.bad,.ob-date input:invalid{border-color:var(--danger);box-shadow:0 0 0 2px #fde2e2}
+.ob-pr-date{font-size:14px;font-weight:600;color:#333;margin-left:10px}
 .ob-tabs button.on{background:var(--panel);color:var(--accent);margin-bottom:-1px;padding:10px 22px 8px;font-size:16px;border-top:3px solid var(--accent);box-shadow:0 -3px 8px rgba(0,0,0,.08)}
 .ob-book{flex:1;min-height:0;display:flex;border:1px solid #c9d3d7;border-radius:12px 12px 12px 6px;padding:12px 14px 14px 20px;margin:0 10px 12px 0;transform-origin:left center;
   background:linear-gradient(315deg,var(--panel) 0 16px,#cdd7db 16px 17px,#e9eef0 17px 30px,transparent 30px),linear-gradient(90deg,rgba(15,124,128,.22) 0,rgba(15,124,128,.22) 4px,rgba(0,0,0,.09) 4px,rgba(0,0,0,0) 30px),var(--panel);
