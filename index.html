@@ -106,7 +106,7 @@ h1{font-size:1.5rem; margin:0; font-weight:700; letter-spacing:.5px; text-wrap:b
 .ctrl{display:flex; gap:8px; flex-wrap:wrap; align-items:center;}
 .sync{font-size:.72rem; color:var(--faint); display:flex; align-items:center; gap:6px;}
 .sync i{width:7px; height:7px; border-radius:50%; background:var(--faint); display:inline-block;}
-.zoomctl{display:inline-flex; gap:2px; align-items:center;} .zoomctl .small{padding:2px 8px; min-width:2em;} #zoomReset{min-width:3.4em; font-variant-numeric:tabular-nums;}
+.zoomctl{display:inline-flex; gap:2px; align-items:center; margin-left:auto;} /* 靠最右邊 */ .zoomctl .small{padding:2px 8px; min-width:2em;} #zoomReset{min-width:3.4em; font-variant-numeric:tabular-nums;}
 .sync.live i{background:var(--ok);}
 .sync.local i{background:var(--doc);}
 
@@ -863,7 +863,6 @@ body.gated .shell{display:none;}
     <div class="ctrl">
       <span class="me" id="me" hidden><span id="meEmail"></span><button class="small" id="signOut">登出</button></span>
       <span class="sync" id="sync"><i></i><span>連線中…</span></span>
-      <span class="zoomctl" role="group" aria-label="頁面縮放（只影響這台裝置）"><button class="small" id="zoomOut" aria-label="縮小頁面" title="縮小頁面">－</button><button class="small" id="zoomReset" title="恢復 100%">100%</button><button class="small" id="zoomIn" aria-label="放大頁面" title="放大頁面">＋</button></span>
       <button id="prevMonth" aria-label="上個月">◀ 上個月</button>
       <span id="curMonth" class="cur-month" aria-live="polite"></span>
       <button id="nextMonth" aria-label="下個月">下個月 ▶</button>
@@ -874,6 +873,7 @@ body.gated .shell{display:none;}
       <button id="clearMonthBtn" class="danger" data-w>清空本月助理</button>
       <button id="clearDocBtn" class="danger" data-w>清空本月醫師</button>
       <button id="exportBtn">匯出班表</button>
+      <span class="zoomctl" role="group" aria-label="頁面縮放（只影響這台裝置）"><button class="small" id="zoomOut" aria-label="縮小頁面" title="縮小頁面">－</button><button class="small" id="zoomReset" title="恢復 100%">100%</button><button class="small" id="zoomIn" aria-label="放大頁面" title="放大頁面">＋</button></span>
     </div>
   </header>
   <nav class="tabs" role="tablist">
