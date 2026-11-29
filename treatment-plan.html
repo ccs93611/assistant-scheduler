@@ -523,6 +523,10 @@ tfoot td{font-weight:700;background:var(--soft)}
 .modal-bg{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:16px;z-index:50}
 .modal{background:var(--panel);border-radius:12px;max-width:min(860px,100%);width:100%;max-height:92vh;overflow:auto;padding:18px}
 .modal{position:relative}
+.mk-bar{position:sticky;top:-18px;z-index:3;margin:-18px -18px 10px;padding:8px 18px;background:var(--panel);border-bottom:1px solid var(--line);display:flex;gap:8px;align-items:center;flex-wrap:wrap;border-radius:12px 12px 0 0}
+.mk-bar [data-mk=pen].on{background:var(--accent);color:#fff;border-color:var(--accent)}.mk-tools{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.mk-tools[hidden]{display:none}
+.mk-c{width:30px;height:30px;border-radius:50%;padding:0;border:2px solid #fff;box-shadow:0 0 0 1px #999}.mk-c.on{box-shadow:0 0 0 3px #333}
+.mk-cv{position:absolute;left:0;top:0;pointer-events:none;z-index:2}.mk-on .mk-cv{pointer-events:auto;touch-action:none;cursor:crosshair}
 /* 預覽（給患者看）：寬一點、字大一點 */
 /* 預覽視窗：灰底上放一張 A4 大小（210×297mm）的白紙，依視窗寬度整張縮放（像列印預覽），內容多時紙會往下延長 */
 .modal:has(.pv){max-width:min(860px,100%);background:#e7ecee}
@@ -1862,8 +1866,7 @@ const WARRANTY_LH=`<div class="wty-doc lh-doc"><h2>「LH 日式矯正」同意�
   <li>臉型細紋變化：皮膚表面細紋會受年齡增長、體重、笑的方式、保養有關，無法預期或控制。</li>
   <li>臉型肌肉變化：飲食習慣若有改變，咀嚼肌變小（瓜子臉）；肌肉因矯正較少受到牙齒咀嚼神經傳遞的刺激，臉頰會消瘦凹陷，有可能會發生且矯正中無法改善（矯正器拆除 6～12 個月後飲食習慣恢復後會逐漸自然回復）。一般來講拔牙矯正牙弓變小，會導致下半臉視覺上較小。</li>
 </ul>
-<p class="lh-agree"><b>※矯正治療所造成的顏面部及口腔軟硬組織（牙齦、關節、脂肪、肌肉）變化無法精確控制及預測，本人同意配合治療時所有醫囑及裝置使用，理解並確認上述紀錄資料正確無誤，接受矯正治療。</b></p>
-<div class="lh-sign"><span>患者（或法定代理人）簽名：</span><span class="ln"></span><span>日期：</span><span class="ln sh"></span></div></div>`;
+<p class="lh-agree"><b>※矯正治療所造成的顏面部及口腔軟硬組織（牙齦、關節、脂肪、肌肉）變化無法精確控制及預測，本人同意配合治療時所有醫囑及裝置使用，理解並確認上述紀錄資料正確無誤，接受矯正治療。</b></p></div>`;
 const WARRANTIES=[{id:'crown',title:'「齒雕、美學貼片、牙冠」保固及說明',items:new Set(WARRANTY_ITEMS.crown),doc:WARRANTY_CROWN},
   {id:'implant',title:'「植體、植牙冠、植牙贗復體」保固及說明',items:new Set(WARRANTY_ITEMS.implant),doc:WARRANTY_IMPLANT},
   {id:'lh',title:'「LH 日式矯正」同意與說明',items:new Set(['LH日式矯正-全口','LH日式矯正-半口','LH日式矯正-局部']),doc:WARRANTY_LH,btn:'📝 同意與說明',pages:2}];
@@ -1873,19 +1876,43 @@ const printItems=p=>p.opts&&!p.optChosen?[...(p.items||[]),...Object.values(p.op
 const planWtys=p=>WARRANTIES.filter(w=>printItems(p).some(it=>wtyOf(it)===w)); // 這張單用到的保固說明（每種一份）
 function openWarranty(id){const w=WARRANTIES.find(x=>x.id===id)||WARRANTIES[0];
   modal(`${WARRANTY_WM+w.doc}<div class="acts"><button data-x="print">🖨 列印給病人</button><span class="sp"></span><button class="btn-primary" data-x="close">關閉</button></div>`,
-  (box,close)=>box.addEventListener('click',ev=>{const x=ev.target.closest('[data-x]')?.dataset.x;if(!x)return;
+  (box,close)=>(addMarker(box),box.addEventListener('click',ev=>{const x=ev.target.closest('[data-x]')?.dataset.x;if(!x)return;
     if(x==='print'){ // 只印這個視窗；印完（afterprint）才移除，App 的系統列印是非同步的
       document.body.classList.add('print-modal');const done=()=>{document.body.classList.remove('print-modal');removeEventListener('afterprint',done)};
       addEventListener('afterprint',done);window.print()}
-    else close()}))}
+    else close()})))}
 const planTiIds=p=>[...new Set(printItems(p).map(tiOf).filter(Boolean).map(e=>e.id))];
+/* ====== 標記筆：介紹、保固與說明、同意與說明的視窗裡，一邊跟病人說明一邊塗寫（只在畫面上，不存檔、不列印；關掉視窗就清掉） ======
+   視窗上方的工具列：🖊 標記筆（開／關）、顏色（紅、藍、黃色螢光筆）、↶ 復原、🗑 清除；開著標記筆時手指／筆在內容上畫，關掉才能捲動與按按鈕 */
+function addMarker(box){
+  box.insertAdjacentHTML('afterbegin',`<div class="mk-bar no-print"><button type="button" data-mk="pen">🖊 標記筆</button>
+    <span class="mk-tools" hidden><button type="button" class="mk-c on" data-mk-c="r" title="紅筆" style="background:#e53935"></button><button type="button" class="mk-c" data-mk-c="b" title="藍筆" style="background:#1e63d6"></button><button type="button" class="mk-c" data-mk-c="y" title="黃色螢光筆" style="background:#ffd600"></button>
+    <button type="button" data-mk="undo">↶ 復原</button><button type="button" data-mk="clear">🗑 清除</button><span class="hint">關掉標記筆才能捲動</span></span></div>`);
+  const PENS={r:{c:'#e53935',w:3,a:1},b:{c:'#1e63d6',w:3,a:1},y:{c:'#ffd600',w:18,a:.38}};
+  const cv=document.createElement('canvas');cv.className='mk-cv no-print';box.appendChild(cv);const x=cv.getContext('2d');
+  const strokes=[];let pen='r',cur=null,dpr=1;
+  const redraw=()=>{x.setTransform(dpr,0,0,dpr,0,0);x.clearRect(0,0,cv.width,cv.height);x.lineCap='round';x.lineJoin='round';
+    for(const s of strokes){const P=PENS[s.p];x.globalAlpha=P.a;x.strokeStyle=P.c;x.lineWidth=P.w;x.beginPath();s.pts.forEach(([a,b],i)=>i?x.lineTo(a,b):x.moveTo(a,b));if(s.pts.length===1)x.lineTo(s.pts[0][0]+.1,s.pts[0][1]);x.stroke()}
+    x.globalAlpha=1};
+  const size=()=>{dpr=window.devicePixelRatio||1;const w=box.scrollWidth,h=box.scrollHeight;cv.style.width=w+'px';cv.style.height=h+'px';cv.width=w*dpr;cv.height=h*dpr;redraw()};
+  const ro=new ResizeObserver(size);ro.observe(box);[...box.children].forEach(c=>c!==cv&&ro.observe(c));size();
+  const pos=e=>{const r=box.getBoundingClientRect();return [e.clientX-r.left-box.clientLeft+box.scrollLeft,e.clientY-r.top-box.clientTop+box.scrollTop]};
+  cv.addEventListener('pointerdown',e=>{try{cv.setPointerCapture(e.pointerId)}catch(_){}cur={p:pen,pts:[pos(e)]};strokes.push(cur);redraw()});
+  cv.addEventListener('pointermove',e=>{if(!cur)return;const pts=e.getCoalescedEvents?e.getCoalescedEvents():[e];for(const ev of pts.length?pts:[e])cur.pts.push(pos(ev));redraw()});
+  const up=()=>{cur=null};cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
+  box.querySelector('.mk-bar').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;e.stopPropagation();
+    if(b.dataset.mk==='pen'){const on=box.classList.toggle('mk-on');b.classList.toggle('on',on);box.querySelector('.mk-tools').hidden=!on;if(on)size()}
+    else if(b.dataset.mkC){pen=b.dataset.mkC;box.querySelectorAll('.mk-c').forEach(c=>c.classList.toggle('on',c===b))}
+    else if(b.dataset.mk==='undo'){strokes.pop();redraw()}
+    else if(b.dataset.mk==='clear'){if(strokes.length&&confirm('清除所有標記？')){strokes.length=0;redraw()}}});
+}
 function openTreatmentInfo(id){const e=TI_BY_ID[id];if(!e)return;
   modal(`<h3>${esc(e.title)}<span class="hint" style="margin-left:8px">${esc(e.cat)}</span></h3>${tiBodyHtml(e)}<div class="ti-disclaimer">${esc(TI_DISCLAIMER)}</div>
     <div class="acts"><button data-x="page">開啟介紹頁</button><button data-x="print">🖨 列印給病人</button><span class="sp"></span><button class="btn-primary" data-x="close">關閉</button></div>`,
-  (box,close)=>box.addEventListener('click',ev=>{const x=ev.target.closest('[data-x]')?.dataset.x;if(!x)return;
+  (box,close)=>(addMarker(box),box.addEventListener('click',ev=>{const x=ev.target.closest('[data-x]')?.dataset.x;if(!x)return;
     if(x==='page')window.open('treatments.html#'+id,'_blank','noopener');
     else if(x==='print')window.open('treatments.html?ids='+id+'&print=1','_blank','noopener');
-    else close()}))}
+    else close()})))}
 
 /* 列印：僅治療計劃單／＋項目介紹／＋保固與說明／＋項目介紹＋保固與說明
    這張單沒有項目介紹或沒有保固項目時，相關選項不能選並說明原因；保固與說明每一種只印一次（例如好幾顆牙冠也只印一份牙冠的），每份縮放成一張 A4 */
