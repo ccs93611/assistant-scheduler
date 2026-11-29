@@ -228,7 +228,7 @@ async function openCeph(p,src){const S=src||p;
   const st={img:null,fresh:false,pts:JSON.parse(JSON.stringify(S.ceph?.pts||{})),ai:!!S.ceph?.ai,sel:null,dirty:!!src,bright:100,contrast:100};
   st.sel=(CEPH_PTS.find(([k])=>!st.pts[k])||CEPH_PTS[0])[0];
   const ro_=edit?'':'readonly';
-  await modal(`<div class="ob-tabs"><button data-pg="cc">📋 主訴與特記事項</button><button data-pg="ceph">📐 側顱分析</button><button data-pg="plan">📝 治療計畫</button>${edit?'<button type="button" class="btn-sm ob-inh" data-c="inherit" title="帶入這位病人以前做過的矯正分析">⤵ 繼承</button>':''}<label class="ob-date">分析日期<b class="req">*</b><input type="date" required data-od value="${esc(p.orthoDate||today())}" ${edit?'':'disabled'}></label></div>
+  await modal(`<div class="ob-tabs"><div class="ob-tabbar"><button data-pg="cc">📋 <span class="tl">主訴與特記事項</span><span class="ts">主訴</span></button><button data-pg="ceph">📐 <span class="tl">側顱分析</span><span class="ts">側顱</span></button><button data-pg="plan">📝 <span class="tl">治療計畫</span><span class="ts">計畫</span></button></div>${edit?'<button type="button" class="btn-sm ob-inh" data-c="inherit" title="帶入這位病人以前做過的矯正分析">⤵ 繼承</button>':''}<label class="ob-date">分析日期<b class="req">*</b><input type="date" required data-od value="${esc(p.orthoDate||today())}" ${edit?'':'disabled'}></label></div>
     <div class="ob-book">
     <div class="ob-page of" data-pg="cc">${ofHtml('cc',S.orthoF,!edit)}<div class="of-sec"><h4>其他特記事項</h4><textarea class="ob-ta" data-t="orthoCC" rows="3" placeholder="病史、過敏、其他特記事項…" ${ro_}>${esc(S.orthoCC||'')}</textarea></div></div>
     <div class="ob-page ceph" data-pg="ceph">
@@ -428,16 +428,20 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 .modal.ceph-modal{width:98vw;max-width:1500px;height:94vh;max-height:94vh;display:flex;flex-direction:column;padding:12px 14px}
 .ceph-modal h3{margin:0 0 8px}
 .ob-tabs{display:flex;align-items:flex-end;gap:2px;padding-left:14px;position:relative;z-index:2}
-.ob-tabs button{border-radius:10px 10px 0 0;border:1px solid #c9d3d7;border-bottom:0;padding:7px 18px 6px;background:var(--soft);color:var(--muted);font-weight:700;box-shadow:inset 0 -6px 8px -6px rgba(0,0,0,.12)}
-.ob-tabs button:hover{color:var(--accent)}
-@media (max-width:820px){.ob-tabs{flex-wrap:wrap;row-gap:6px}.ob-tabs::before{content:'';flex-basis:100%;order:0}.ob-inh{order:-2;margin-left:0!important}.ob-date{order:-1;margin-left:auto!important}} /* 窄螢幕：繼承、分析日期放在頁籤上面一行 */
+.ob-tabbar button{border-radius:10px 10px 0 0;border:1px solid #c9d3d7;border-bottom:0;padding:7px 18px 6px;background:var(--soft);color:var(--muted);font-weight:700;box-shadow:inset 0 -6px 8px -6px rgba(0,0,0,.12)}
+.ob-tabbar button:hover{color:var(--accent)}
+.ob-tabbar .ts{display:none}@media (max-width:520px){.ob-tabbar .tl{display:none}.ob-tabbar .ts{display:inline}} /* 手機：頁籤用短名稱 */
+@media (max-width:600px){.of-row{flex-wrap:wrap!important;row-gap:2px}.of-row>span:first-child{min-width:100%!important}.of-row.of-chk>span:first-child{min-width:0!important}.of-row>.of-in,.of-row>.of-teeth{min-width:0}.tc-row i{width:14px!important;height:15px!important;line-height:15px!important;font-size:8.5px!important}.tc-row b{margin-left:3px!important;width:4px!important}} /* 手機：欄位名稱獨立一行 */
+.ob-tabbar{display:flex;align-items:flex-end;gap:2px;flex-wrap:nowrap;min-width:0}.ob-tabbar button{white-space:nowrap}
+@media (max-width:820px){.ob-tabs{flex-wrap:wrap;row-gap:6px}.ob-tabbar{order:1;flex:1 1 100%}.ob-inh{margin-left:0!important}.ob-date{margin-left:auto!important}
+  .ob-tabbar button{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;padding:6px 10px 5px;font-size:13px}.ob-tabbar button.on{padding:8px 12px 7px;font-size:14px}} /* 窄螢幕：繼承、分析日期在上一行；三個頁籤固定一行不換行 */ /* 窄螢幕：繼承、分析日期放在頁籤上面一行 */
 .ob-inh{margin-left:auto;align-self:center;margin-right:10px;border-color:var(--accent);color:var(--accent);font-weight:700}.ob-inh+.ob-date{margin-left:0}
 .inh-list{display:flex;flex-direction:column;gap:6px;max-height:55vh;overflow:auto}.inh-it{display:grid;grid-template-columns:auto 1fr;gap:2px 14px;text-align:left;padding:8px 12px;border-radius:8px}
 .inh-it b{font-size:16px;color:var(--accent)}.inh-it small{grid-column:1/-1;color:var(--muted)}.inh-it:hover{border-color:var(--accent);background:var(--accent-soft)}
 .ob-date{margin-left:auto;align-self:center;display:flex;align-items:center;gap:6px;font-weight:700;color:#333;font-size:15px;padding-right:12px}.ob-date .req{color:var(--danger)}
 .ob-date input{font:inherit;font-size:15px;padding:4px 8px;border:1px solid var(--line);border-radius:6px}.ob-date input.bad,.ob-date input:invalid{border-color:var(--danger);box-shadow:0 0 0 2px #fde2e2}
 .ob-pr-date{font-size:14px;font-weight:600;color:#333;margin-left:10px}
-.ob-tabs button.on{background:var(--panel);color:var(--accent);margin-bottom:-1px;padding:10px 22px 8px;font-size:16px;border-top:3px solid var(--accent);box-shadow:0 -3px 8px rgba(0,0,0,.08)}
+.ob-tabbar button.on{background:var(--panel);color:var(--accent);margin-bottom:-1px;padding:10px 22px 8px;font-size:16px;border-top:3px solid var(--accent);box-shadow:0 -3px 8px rgba(0,0,0,.08)}
 .ob-book{flex:1;min-height:0;display:flex;border:1px solid #c9d3d7;border-radius:12px 12px 12px 6px;padding:12px 14px 14px 20px;margin:0 10px 12px 0;transform-origin:left center;
   background:linear-gradient(315deg,var(--panel) 0 16px,#cdd7db 16px 17px,#e9eef0 17px 30px,transparent 30px),linear-gradient(90deg,rgba(15,124,128,.22) 0,rgba(15,124,128,.22) 4px,rgba(0,0,0,.09) 4px,rgba(0,0,0,0) 30px),var(--panel);
   box-shadow:6px 6px 0 -1px #fbfcfc,6px 6px 0 0 #c9d3d7,10px 10px 0 -1px #f2f5f6,10px 10px 0 0 #c9d3d7,0 10px 20px rgba(0,0,0,.12)}
