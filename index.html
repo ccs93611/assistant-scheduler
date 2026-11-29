@@ -592,6 +592,7 @@ table.inv-table td.inv-none{vertical-align:middle; padding:4px 8px;}
 table.inv-table tr.inv-top td{border-bottom:none;}
 table.inv-table td.inv-stc{padding:0 10px 6px;}
 table.inv-table td.inv-stc .small{padding:1px 6px; font-size:.72rem; flex:none;}
+a.inv-cn{color:inherit; text-decoration:none; border-bottom:1px dashed var(--accent);} a.inv-cn:hover{color:var(--accent); border-bottom-style:solid;} /* 患者名字：連到隱適美官網病例頁 */
 table.inv-table td.inv-stc .small+.small{margin-left:-2px;}
 .inv-stw{display:flex; align-items:center; gap:6px;}
 .inv-end{display:inline-flex; align-items:center; justify-content:center; gap:3px; font-size:.72rem; color:var(--sub); flex:none;}
@@ -5435,6 +5436,7 @@ const invFmt=v=>v?v.replace(/-/g,'/'):'';
 const INV_ST={open:'進行中',closed:'已結案',cancel:'取消療程',trad:'改傳統矯正'};
 // 方案與年限：End time＝首次出貨日期＋n 年（Invisalign 網站上的 Treatment Expiration／Coverage End Date）
 // m＝月數（依診所 Invisalign 帳號裡各方案實際的到期日整理）
+const invSiteUrl=x=>/^\d+$/.test(String(x.ipid||''))?`https://vip.invisalign.com/v3/auth/patient/patientFile.action?patientId=${x.ipid}`:/^\d+$/.test(String(x.chart||''))?`https://vip.invisalign.com/v3/auth/patients.action#search=${x.chart}&pagination.page=1&pagination.perPage=100`:''; // 隱適美官網的病例頁（ipid＝官網內部編號）
 const INV_PLAN={comp:{l:'Comprehensive',m:60},comp3:{l:'Comprehensive',m:36},mod:{l:'Moderate',m:24},lite:{l:'Lite',m:12},first:{l:'Invisalign First - Comprehensive',m:18}};
 const invPlanL=k=>INV_PLAN[k]?`${INV_PLAN[k].l}(+${INV_PLAN[k].m/12}年)`:'';
 const invAutoEnd=(ship,plan)=>{if(!ship||!INV_PLAN[plan])return '';const [y,m,d]=ship.split('-').map(Number),mm=m-1+INV_PLAN[plan].m;const t=new Date(y,mm,d);if(t.getMonth()!==((mm%12)+12)%12)t.setDate(0); // 超過月底（例如 2/29）→ 該月最後一天
@@ -5471,7 +5473,7 @@ function renderInvis(){
     const hasN=!!x.note,R=` rowspan="${hasN?3:2}"`,cls=(st!=='open'?' inv-closed':'')+(idx%2?' inv-alt':''); // 每位病患交錯底色（兩行一起）
     // 沒有的次數：下一次放「＋」（管理才有），其餘留白；兩行合併成一格
     const rest=RN.filter(n=>n>nr).map((n,i)=>`<td colspan="3"${R} class="inv-first inv-none">${ed&&!i?plus(n):''}</td>`).join('')+(plusCol?`<td${R} class="inv-first inv-none">${ed&&nr===maxR?plus(nr+1):''}</td>`:'');
-    return `<tr data-inv="${esc(x.id)}" class="inv-top${cls}"><td><b>${esc(x.cn||'')}</b></td><td>${esc(x.en||'')}</td><td style="white-space:nowrap">${esc(invFmt(x.birth))}</td><td style="white-space:nowrap">${esc(x.chart||'')}</td><td style="white-space:nowrap">${x.doc&&byId(x.doc)?esc(fullName(byId(x.doc))):'<span class="att-mute">—</span>'}</td>`+
+    return `<tr data-inv="${esc(x.id)}" class="inv-top${cls}"><td>${invSiteUrl(x)?`<a class="inv-cn" href="${esc(invSiteUrl(x))}" target="_blank" rel="noopener" title="在新分頁打開這位病患在隱適美官網的病例頁"><b>${esc(x.cn||'')}</b></a>`:`<b>${esc(x.cn||'')}</b>`}</td><td>${esc(x.en||'')}</td><td style="white-space:nowrap">${esc(invFmt(x.birth))}</td><td style="white-space:nowrap">${esc(x.chart||'')}</td><td style="white-space:nowrap">${x.doc&&byId(x.doc)?esc(fullName(byId(x.doc))):'<span class="att-mute">—</span>'}</td>`+
       mine.flatMap(invSteps).map(s=>`<td class="inv-d${s.k[0]==='g'?' inv-first':''}${nx===s.k?' inv-next':''}"${nx===s.k?' title="下一步"':''}>${ed?`<input type="date" data-invk="${s.k}" value="${esc(x[s.k]||'')}" aria-label="${invRName(s.n)} ${s.l}">`:(x[s.k]?esc(invFmt(x[s.k])):'<span class="att-mute">—</span>')}</td>`).join('')+rest+
       `</tr>`+
       `<tr data-inv="${esc(x.id)}" class="inv-sub${hasN?' inv-hasn':''}${cls}"><td colspan="5" class="inv-stc"><div class="inv-stw"><span class="inv-c-st"><span class="inv-st ${st}">${INV_ST[st]}</span></span><span class="inv-end inv-c-ship" title="首次出貨日期"><b>${x.ship?esc(invFmt(x.ship)):'—'}</b></span><span class="inv-end inv-c-plan" title="${esc(invPlanL(x.plan)||'方案（保固年限）')}"><b>${x.plan?esc(invPlanL(x.plan)):'—'}</b></span><span class="inv-end inv-c-end" title="End time：首次出貨日期＋方案年限（在「修改」裡改）"><b>${x.end?esc(invFmt(x.end)):'—'}</b></span><span class="inv-gap"></span>${ed?'<button class="small" data-invedit>修改</button><button class="small" data-invnote>新增備註</button>':''}</div></td>${mine.map(n=>`<td class="inv-first inv-rn inv-d inv-ship">${ed?`<input type="date" data-invk="p${n}" value="${esc(x['p'+n]||'')}" aria-label="${invRName(n)} shipped">`:(x['p'+n]?esc(invFmt(x['p'+n])):'<span class="att-mute">—</span>')}</td><td colspan="2" class="inv-rn"><div class="inv-rnw"><span class="inv-rnt"${x['n'+n]?` title="${esc(x['n'+n])}"`:''}>${x['n'+n]?esc(x['n'+n]):(ed?'':'<span class="att-mute">—</span>')}</span>${ed?`<button type="button" class="small" data-invrn="${n}">新增備註</button>`:''}${ed&&n===nr&&n>1&&!['g','s','a','p','n'].some(p=>x[p+n])?`<button type="button" class="inv-minus" data-invminus title="移除 ${invRName(n)}（還沒填任何資料）" aria-label="移除 ${invRName(n)}">−</button>`:''}</div></td>`).join('')}</tr>`+
@@ -5686,6 +5688,7 @@ function invSyncPlan(x,p){
   const lines=[];const label=k=>k==='ship'?'首次出貨':k==='plan'?'方案':k==='end'?'End time':k==='note'?'總備註':k==='nr'?'次數':`${invRName(+k.slice(1))} ${({g:'取資料',s:'submit',a:'approve',p:'shipped',n:'備註'})[k[0]]}`;
   const show=(k,v)=>!v&&v!==0?'（空白）':k==='plan'?invPlanL(v):k==='nr'?String(v):/^[gsap]\d+$|^ship$|^end$/.test(k)?invFmt(v):v;
   Object.keys(nw).forEach(k=>{const old=k==='nr'?nr:(x[k]||'');if(String(old)===String(nw[k]))delete nw[k];else lines.push({k,l:label(k),o:show(k,old),v:show(k,nw[k])});});
+  if(/^\d+$/.test(String(p.pid||''))&&x.ipid!==String(p.pid))nw.ipid=String(p.pid); // 官網內部編號（「隱適美↗」按鈕用），不列在變更清單裡
   const ord=k=>k==='nr'?0:/^[gsapn]\d+$/.test(k)?(+k.slice(1))*10+'gsapn'.indexOf(k[0])+1:1e6+['ship','plan','end','note'].indexOf(k);
   lines.sort((a,b)=>ord(a.k)-ord(b.k));
   // 生日、英文名跟官網不一樣：另外列出（官網也可能填錯，預設不勾，勾選才更新）
@@ -5705,6 +5708,10 @@ function invSyncDiff(site){
 }
 function invSyncOpen(data){
   const {ch,miss}=invSyncDiff(data.patients);
+  // 沒有其他變更、只差官網內部編號的病患：直接記下（讓「隱適美↗」按鈕可以直接開病例頁）
+  {const byChart=new Map();invAll().forEach(x=>{const k=invKey(x.chart);if(k)byChart.set(k,x);});const inCh=new Set(ch.map(c=>c.id));
+    data.patients.forEach(p=>{const x=byChart.get(invKey(p.id));if(!x||inCh.has(x.id)||!invCanEd(x)||!/^\d+$/.test(String(p.pid||''))||x.ipid===String(p.pid))return;
+      invPut(Object.assign({},x,{ipid:String(p.pid)})).catch(e=>console.warn('ipid',e));});}
   const at=new Date(data.at),hm=`${at.getHours()}:${String(at.getMinutes()).padStart(2,'0')}`;
   const nMain=ch.filter(c=>c.lines.length).length,nInfo=ch.filter(c=>c.info.length).length;
   const rows=ch.map((c,i)=>`<tr><td>${c.lines.length?`<input type="checkbox" data-isi="${i}" checked aria-label="更新 ${esc(c.cn)} 的日期">`:''}</td><td><b>${esc(c.cn)}</b>${c.upd.nr!==undefined?`<div class="isync-tag">次數 ${c.ourN}→${c.upd.nr}</div>`:''}</td><td>${c.lines.filter(l=>l.k!=='nr').map(l=>`<div class="isync-l"><span>${esc(l.l)}</span><s class="att-mute">${esc(l.o)}</s> → <b>${esc(l.v)}</b></div>`).join('')}${c.info.map(f=>`<div class="isync-info"><div class="isync-iv"><span class="isync-k">${esc(f.l)}</span>系統 <b>${esc(f.o)}</b>／官網 <b>${esc(f.v)}</b></div><div class="isync-acts"><label class="isync-opt"><input type="checkbox" data-isx="${i}:${f.k}" aria-label="把 ${esc(c.cn)} 的${f.l}改成官網的">改系統</label>${/^\d+$/.test(c.pid||'')?`<a class="isync-opt" href="${INV_SITE}/v3/auth/patient/editPatient.action?patientId=${c.pid}" target="_blank" rel="noopener" title="在新分頁打開這位病患在隱適美官網的修改頁面">到官網改</a>`:''}</div></div>`).join('')}</td></tr>`).join('');
