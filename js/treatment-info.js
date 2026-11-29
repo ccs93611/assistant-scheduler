@@ -77,7 +77,7 @@ const TREATMENT_INFO=[
   ['適用範圍','範圍較小、淺層的蛀牙或裂縫','中大型缺損、超過牙齒結構 1/3，或影響咬頭的大範圍填補'],
   ['使用壽命','約 **1～7 年**（易磨損、老化）','口腔清潔良好可達 **20～30 年或更久**（強度與耐磨度佳）'],
   ['密合度與收縮','聚合時會有 **3%～5% 收縮率**，邊緣易有**微滲漏**','體外燒製無口內收縮問題，與真牙**邊緣密合度高**'],
-  ['二次蛀牙機率','較高（久了容易染色、崩裂或邊緣蛀牙）','較低（結構穩定、生物相容性好）']]},
+  ['[[二次蛀牙|diseases.html#secondary]]機率','較高（久了容易染色、崩裂或邊緣蛀牙）','較低（結構穩定、生物相容性好）']]},
  pics:{src:'media/bpr-source.webp',w:1672,h:941,rows:[
   [{x:79,y:122,w:478,h:264,cap:'蛀牙或缺損，去除齲壞組織'},{x:610,y:122,w:454,h:264,cap:'清潔並修整牙齒外形'},{x:1116,y:122,w:482,h:264,cap:'以陶瓷齒雕恢復牙齒外形與功能'}],
   [{x:77,y:470,w:730,h:336,cap:'術前：蛀牙較大，去除齲壞組織'},{x:867,y:470,w:731,h:336,cap:'術後：以陶瓷齒雕恢復牙齒外形'}]]},
@@ -597,7 +597,7 @@ function tiStepsHtml(p){
 /* 比較表（例如隱適美各方案）：hl＝要強調的欄（該欄的粗體字用紅色）；預設收起來，點「📊 標題」按鈕才展開（跟強度比較一樣，列印時只印展開的）；格子裡的 \n 換行（第二行起小字）、**文字** 粗體，第一欄第一行粗體 */
 function tiTableHtml(t){
   const bc=t.plain?'<b>$1</b>':'<b class="em">$1</b>'; // plain:true 的表粗體不用紅字
-  const em=x=>tiEsc(x).replace(/\*\*(.+?)\*\*/g,bc).replace(/__(.+?)__/g,'<b>$1</b>'); // __粗體__ 不用紅字
+  const em=x=>tiEsc(x).replace(/\*\*(.+?)\*\*/g,bc).replace(/__(.+?)__/g,'<b>$1</b>').replace(/\[\[([^|\]]+)\|([^\]]+)\]\]/g,'<a class="ti-link" href="$2" target="_blank" rel="noopener">$1</a>'); // __粗體__ 不用紅字；[[文字|網址]] 連結
   const cell=(c,b)=>{const[a,...m]=String(c).split('\n');return (b?`<b>${em(a)}</b>`:em(a))+m.map(x=>'<br><small>'+em(x)+'</small>').join('')};
   return `<div class="ti-sec ti-tbl"><button type="button" class="ti-str-btn ti-tbl-btn" onclick="tiTog(this)">📊 ${tiEsc(t.title)}</button><div class="ti-tbl-wrap" hidden><table><thead><tr>${t.head.map(h=>'<th>'+cell(h)+'</th>').join('')}</tr></thead><tbody>${
     t.rows.map(r=>'<tr>'+r.map((c,k)=>'<td'+(k===t.hl?' class="hl"':'')+((t.nw||[]).includes(k)?' style="white-space:nowrap"':'')+'>'+cell(c,k===0)+(k===t.win?'<span class="ti-win">勝</span>':'')+'</td>').join('')+'</tr>').join('')}</tbody></table>${t.foot?`<ul class="ti-tbl-foot">${t.foot.map(x=>`<li>${em(x)}</li>`).join('')}</ul>`:''}${t.pics?`<div class="ti-tbl-pics">${t.pics.map(p=>`<figure${p.marks?' class="mk"':''}><div class="pw"><img src="${tiEsc(p.src)}" alt="${tiEsc(p.cap)}" loading="lazy"${t.picsAr?` style="aspect-ratio:${t.picsAr}${p.pos?`;object-position:${p.pos}`:''}"`:''}>${p.marks?`<svg viewBox="0 0 ${p.w} ${p.h}" aria-hidden="true"><defs><marker id="tiah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0,0L10,5L0,10z" fill="#e5484d"/></marker></defs>${p.marks.map(m=>`<line x1="${m.tail[0]}" y1="${m.tail[1]}" x2="${m.tip[0]}" y2="${m.tip[1]}" stroke="#e5484d" stroke-width="${(p.w/70).toFixed(1)}" marker-end="url(#tiah)"/>`).join('')}</svg>${p.marks.map(m=>`<span class="lb" style="top:${(m.tail[1]/p.h*100).toFixed(1)}%">${tiEsc(m.label)}${m.sub?`<small>${tiEsc(m.sub)}</small>`:''}</span>`).join('')}`:''}</div>${p.labels?`<figcaption class="lbls">${p.labels.map(l=>`<span style="left:${l.x}%">${tiEsc(l.t)}${l.sub?`<small>${tiEsc(l.sub)}</small>`:''}</span>`).join('')}</figcaption>`:`<figcaption>${cell(p.cap,true)}</figcaption>`}</figure>`).join('')}</div>`:''}</div></div>`}
@@ -623,6 +623,13 @@ function tiTermsHtml(t){
     <p class="by">${tiEsc(t.by)}</p><p class="dep">${tiEsc(t.deposit)}</p>${before}${day}<ul class="foot">${t.foot.map(x=>'<li>'+tiEsc(x)+'</li>').join('')}</ul></div></div>`}
 /* 介紹裡的照片點一下就用彈窗放大（兩頁共用；列印模式時不動作） */
 addEventListener('click',ev=>{
+  const lk=ev.target.closest?.('a.ti-link');
+  if(lk&&!document.body.classList.contains('pm')){ev.preventDefault();
+    tiPop('',lk.textContent,`<iframe class="ti-pop-frame" src="${tiEsc(lk.getAttribute('href'))}" title="${tiEsc(lk.textContent)}"></iframe>`);
+    const fr=document.querySelector('#tiPop iframe'),id=(lk.getAttribute('href').split('#')[1]||'');
+    if(fr&&id)fr.onload=()=>{let n=0,stop=false;const w=fr.contentWindow,go=()=>{if(stop||n++>20)return;try{const el=fr.contentDocument.getElementById(decodeURIComponent(id));if(el&&Math.abs(el.getBoundingClientRect().top)>2)el.scrollIntoView({block:'start'})}catch(e){}setTimeout(go,200)};
+      ['wheel','touchstart','keydown','mousedown'].forEach(t=>w.addEventListener(t,()=>stop=true,{once:true}));go()}; // 頁面圖片陸續載入、版面會變，前 4 秒持續捲到那一則（使用者一捲動就停）
+    return}
   const cr=ev.target.closest?.('.ti-crop');
   if(cr&&!cr.closest('.ti-pop')&&!document.body.classList.contains('pm')){
     const [w,h]=(cr.style.aspectRatio||'1/1').split('/').map(Number),ar=w/h||1;
@@ -768,6 +775,8 @@ const TI_CSS=`
 @media print{.ti-tbl-pics{break-inside:avoid}.ti-tbl-pics figure{flex-basis:71.5mm}}
 .ti-win{display:inline-flex;align-items:center;justify-content:center;width:1.5em;height:1.5em;margin-left:6px;border-radius:50%;background:#f5c542;color:#1a1a1a;font-size:.8em;font-weight:800;vertical-align:.1em}@media print{.ti-win{background:#a86b00;color:#fff}} /* win：該欄每格句尾加「勝」 */
 .ti-tbl-pics figcaption.lbls{position:relative;height:3.2em}.ti-tbl-pics figcaption.lbls span{position:absolute;top:0;transform:translateX(-50%);white-space:nowrap;font-weight:700;color:var(--ink)}.ti-tbl-pics figcaption.lbls small{display:block;font-weight:400;color:var(--muted)}
+.ti-pop-frame{width:min(1000px,100%);height:calc(100vh - 32px);border:0;border-radius:12px;background:#fff;flex:none}
+.ti-link{color:var(--accent);text-decoration:underline;text-decoration-style:dotted;text-underline-offset:3px}
 .ti-tbl-foot{margin:8px 0 2px;padding-left:1.2em;font-size:.92em;line-height:1.6}.ti-tbl-foot li{margin:2px 0}
 .ti-tbl-btn{order:0}
 .ti-cmps .ti-str,.ti-cmps .ti-tbl-wrap,.ti-cmps .ti-cmp-wrap,.ti-cmps .ti-terms-wrap{order:1;flex:0 0 100%;min-width:0;margin:4px 0 0}
