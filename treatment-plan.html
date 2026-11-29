@@ -338,6 +338,9 @@ textarea.note-ta{width:100%;resize:none;overflow:hidden;line-height:1.4;display:
 @media print{.ti-btn{display:none}}
 /* 保固說明（視窗與列印共用） */
 .wty-doc h2{margin:0 0 10px;font-size:20px;text-align:center}
+.lh-list{margin:0;padding-left:1.7em;list-style:none;line-height:1.7;font-size:14.5px}.lh-list li{position:relative;margin:2px 0}.lh-list li::before{content:'';position:absolute;left:-1.45em;top:.32em;width:.95em;height:.95em;border:1.5px solid #333;border-radius:2px;box-sizing:border-box}
+.lh-agree{margin:10px 0 0;line-height:1.7;font-size:14.5px}.lh-sign{display:flex;align-items:flex-end;gap:6px;margin-top:22px;font-size:14.5px}.lh-sign .ln{flex:1;border-bottom:1px solid #333;height:1.4em}.lh-sign .ln.sh{flex:0 0 9em}
+.wty-doc+.wty-doc{margin-top:18px}@media print{body.print-modal .wty-doc+.wty-doc{break-before:page;margin-top:0}} /* 同意與說明：視窗裡兩頁連著顯示，列印時分成兩張 */
 .wty{margin:0;padding-left:2.2em;list-style:cjk-ideographic;line-height:1.7;font-size:14.5px}
 .wty>li{margin-bottom:8px}.wty>li::marker{font-weight:700}
 .wty h4{display:inline;margin:0;font-size:15px;color:var(--accent)}.wty h4::after{content:"："}
@@ -1777,7 +1780,7 @@ document.head.insertAdjacentHTML('beforeend',`<style>${TI_CSS}</style>`);
 const tiOf=it=>it&&it.name&&!it.custom?tiFind(it.name):null;
 function catTagHtml(it){if(!it.name)return '&nbsp;';const e=tiOf(it);
   return esc(it.custom?'自訂項目':it.cat)+(e?`<button type="button" class="ti-btn" data-ti="${e.id}" title="治療介紹（可給病人看、列印）">ⓘ 介紹</button>`:'')
-    +((w=>w?`<button type="button" class="ti-btn" data-wty="${w.id}" title="${esc(w.title)}（可給病人看、列印）">🛡 保固</button>`:'')(wtyOf(it)))
+    +((w=>w?`<button type="button" class="ti-btn" data-wty="${w.id}" title="${esc(w.title)}（可給病人看、列印）">${w.btn||'🛡 保固'}</button>`:'')(wtyOf(it)))
     +(it.name==='LH日式矯正分析'&&!it.custom?`<button type="button" class="ti-btn ceph-btn" data-ceph="1" title="上傳側顱 X 光，AI 先標點、醫師確認後自動做 Polygon 角度分析">📐 矯正分析${cur()?.ceph?' ✓':''}</button>`:'')}
 /* ====== 保固說明（項目旁的「🛡 保固」）：齒雕、美學貼片、牙冠／植體、植牙冠、植牙贗復體 ====== */
 const WARRANTY_ITEMS={
@@ -1827,8 +1830,43 @@ const WARRANTY_IMPLANT=`<div class="wty-doc"><h2>「植體、植牙冠、植牙�
   <li><h4>臨時牙折抵說明</h4><p>植牙期間之臨時牙或植牙臨時贗復體<b>僅供過渡期間使用</b>，若未於預計之正式假牙製作時間回診，導致臨時牙或植牙臨時贗復體使用時間過長而損壞而需要重新製作，則視為新療程，<b>另計收費、且無法折抵療程費用</b>。</p></li>
   <li><h4>病患須知</h4><p>口內贗復品長期皆有損耗的機率，細心照護可增加使用年限、但並非終生不會損壞。為維護良好的醫病關係及責任歸屬，特立此說明。</p></li>
 </ol></div>`;
+// LH 日式矯正（全口／半口／局部）同意與說明：照診所紙本內容；□ 讓醫師說明時勾選；<!--page--> 是列印分頁的位置（兩張 A4）
+const WARRANTY_LH=`<div class="wty-doc lh-doc"><h2>「LH 日式矯正」同意與說明</h2><ul class="lh-list">
+  <li>矯正中請確實刷牙，維持口腔清潔以免蛀牙，家長有責任監督。診所有權利主動以此為原因終止療程。</li>
+  <li>矯正後須確實配戴維持器，第一年需 24hr 配戴，之後視情況減少配戴時間，維持是一輩子的事，因無確實配戴維持器而復發者，第二次矯正會全額收費（依當時價格）。</li>
+  <li>牙齦三角黑縫：鄰接點修整（也可增加維持穩定度及調整上下前牙寬度比例）。</li>
+  <li>排列牙齒會以牙齒長軸角度為主，此與咬合穩定度及牙齒受力有關，牙齒因在矯正前歪斜的角度造成不均勻的自然磨耗，矯正後會顯現出牙齒兩側不對稱，輕微可觀察、修磨或填補，嚴重可考慮貼片或假牙。</li>
+  <li>牙根吸收：LH 矯正法為目前公認可有效降低牙根吸收的線材，但仍有部分不可預期之牙根吸收的現象發生，一般來說牙齒壓入移動較易有此現象發生，矯正時間盡量（不宜過久）不超過兩年也可減少吸收，並於半年至一年拍攝 X 光檢查，少數約一成的患者不論用何種方式矯正（不明原因或基因）皆會產生極嚴重的牙根吸收，若有此現象則建議盡快結束矯正治療或終止治療（已繳費用無退還）。</li>
+  <li>顳顎關節聲響或不適：一般兩週內會自行改善（超過一個月則先釋放矯正力量待關節穩定）。</li>
+  <li>牙齒冷熱敏感或咬東西酸軟痛：排除蛀牙或牙周發炎，若為矯正引起多數約兩週內會自行改善。</li>
+  <li>矯正回診時若有牙齒牙齦不適或口腔疼痛，因屬健保療程，請攜帶健保卡。</li>
+  <li>純矯正治療者請事先告知。</li>
+  <li>顎間橡皮筋：配戴時間會影響矯正進度，每天自行更換一或兩次，若有使用務必 24hr 配戴。<b>無法配合者則不建議在本院接受矯正治療</b>；某些案例可以骨釘代替。</li>
+  <li>門牙齒軸正常（東方人平均 7°～12°）or 直立：西方人骨架才適合內傾之上門牙。</li>
+  <li>某些案例完成時，會讓大臼齒輕微後傾，以增加術後穩定性。</li>
+  <li>骨突出修整：（或觀察 6～12 個月待其自行吸收）（暴牙案例較明顯），費用另計（單顎 5000－10000）。</li>
+  <li>治療時間：成人骨骼鈣化程度及骨新陳代謝個體差異性極大，可能提早或延後完成，有時間考量請慎重考慮是否要現在接受矯正治療。</li>
+  <li>矯正植體：俗稱骨釘，平均壽命為一年，若鬆脫則須重新置入，不會額外收費。治療計劃會先告知可能用到的所有部位，會盡可能減少使用機會，但不論支數多打或少打總矯正費用不會變更。</li>
+</ul></div><!--page--><div class="wty-doc lh-doc"><h2>「LH 日式矯正」同意與說明（續）</h2><ul class="lh-list">
+  <li>牙齒沾黏：即無法拉動的牙齒，無法事先預知，解決方法為手術、咬合調整、假牙或拔除。</li>
+  <li>前牙後縮量：一顆小臼齒約 7～8mm，視臉型變化再討論是否全後移，以免顴骨視覺上相對較突出（巫婆臉），將來易產生較深法令紋，與加重睡眠呼吸中止症。拔牙改善外觀暴牙為程度上的改善，例如大暴→中暴；中暴→小暴；小暴→沒有，並非每個案例都會得到相同一致的結果。</li>
+  <li>中等或嚴重的暴牙：程度上改善，並無法完全變沒有，骨性暴牙或戽斗需藉由正顎手術改善。</li>
+  <li>暴牙：若拔牙空間已關閉，仍希望門牙再後縮，則需以骨釘輔助做全齒列後退（一般約 3mm）或修磨牙齒。</li>
+  <li>唇厚度無法改變，後縮量非 1：1 關係，唇或軟組織較薄的案例後退量會較明顯；<b>厚唇效果較差</b>。</li>
+  <li>中線：拔牙的 case 較易調整，沒有拔牙的 case 有其極限（牙齒修整、骨釘、拔牙）。有時因上下齒列總寬度比例關係，會以咬合穩定度為主，未必所有案例皆能上下恰好對齊。</li>
+  <li>須暫時拆除矯正裝置（例如結婚、出國…等等）：5-5（一萬）；7-7（一萬五）。</li>
+  <li>蓄意破壞矯正裝置（小朋友）：半年內診所主動中止治療，退 1/3 已繳費用；半年後，已繳費用無退還。</li>
+  <li>中止治療：無法合作（例如拉橡皮筋）、無法定期回診（經常爽約或常消失數月）…等，已繳費用無退還。</li>
+  <li>已取資料（3000）但尚未黏著矯正器，欲取消療程，已繳費用無退還。</li>
+  <li><b>矯正費用：不包含臨時假牙 2000、之後正式假牙、植牙、補骨、牙周治療、美白與牙齦整形手術（牙冠增長術＆黑色素去除）等等，但不在此限。</b></li>
+  <li>臉型細紋變化：皮膚表面細紋會受年齡增長、體重、笑的方式、保養有關，無法預期或控制。</li>
+  <li>臉型肌肉變化：飲食習慣若有改變，咀嚼肌變小（瓜子臉）；肌肉因矯正較少受到牙齒咀嚼神經傳遞的刺激，臉頰會消瘦凹陷，有可能會發生且矯正中無法改善（矯正器拆除 6～12 個月後飲食習慣恢復後會逐漸自然回復）。一般來講拔牙矯正牙弓變小，會導致下半臉視覺上較小。</li>
+</ul>
+<p class="lh-agree"><b>※矯正治療所造成的顏面部及口腔軟硬組織（牙齦、關節、脂肪、肌肉）變化無法精確控制及預測，本人同意配合治療時所有醫囑及裝置使用，理解並確認上述紀錄資料正確無誤，接受矯正治療。</b></p>
+<div class="lh-sign"><span>患者（或法定代理人）簽名：</span><span class="ln"></span><span>日期：</span><span class="ln sh"></span></div></div>`;
 const WARRANTIES=[{id:'crown',title:'「齒雕、美學貼片、牙冠」保固及說明',items:new Set(WARRANTY_ITEMS.crown),doc:WARRANTY_CROWN},
-  {id:'implant',title:'「植體、植牙冠、植牙贗復體」保固及說明',items:new Set(WARRANTY_ITEMS.implant),doc:WARRANTY_IMPLANT}];
+  {id:'implant',title:'「植體、植牙冠、植牙贗復體」保固及說明',items:new Set(WARRANTY_ITEMS.implant),doc:WARRANTY_IMPLANT},
+  {id:'lh',title:'「LH 日式矯正」同意與說明',items:new Set(['LH日式矯正-全口','LH日式矯正-半口','LH日式矯正-局部']),doc:WARRANTY_LH,btn:'📝 同意與說明',pages:2}];
 const wtyOf=it=>it&&!it.custom&&it.name?WARRANTIES.find(w=>w.items.has(it.name))||null:null;
 // 列印用的項目：還沒選定方案時包含所有方案的項目（各方案的介紹、保固都印），選定後只看選定的方案
 const printItems=p=>p.opts&&!p.optChosen?[...(p.items||[]),...Object.values(p.optStore||{}).flatMap(x=>x.items||[])]:(p.items||[]);
@@ -1853,7 +1891,7 @@ function openTreatmentInfo(id){const e=TI_BY_ID[id];if(!e)return;
    這張單沒有項目介紹或沒有保固項目時，相關選項不能選並說明原因；保固與說明每一種只印一次（例如好幾顆牙冠也只印一份牙冠的），每份縮放成一張 A4 */
 function printPlan(p){
   const ids=planTiIds(p),wt=planWtys(p),wty=wt.length;
-  const noInfo='這張單的治療項目都沒有項目介紹（例如自訂項目）',noWty='這張單沒有需要保固與說明的項目（齒雕、美學貼片、牙冠、植體、植牙冠、植牙贗復體）';
+  const noInfo='這張單的治療項目都沒有項目介紹（例如自訂項目）',noWty='這張單沒有需要保固與說明的項目（齒雕、美學貼片、牙冠、植體、植牙冠、植牙贗復體、LH 日式矯正）';
   const list=ids.length?`<span class="pp-list">${ids.map(id=>`<span>${esc(TI_BY_ID[id].title)}</span>`).join('')}</span>`:'';
   const wlist=`<span class="pp-list">${wt.map(w=>`<span>${esc(w.title)}</span>`).join('')}</span>`;
   // 勾選要印的部分；不論勾哪些，都依「治療計劃單 → 項目介紹 → 保固與說明」的順序印
@@ -1882,7 +1920,7 @@ async function printWithInfo(ids,wtys=[],noPlan=false,p=cur(),ai=false,ceph=fals
   const box=document.createElement('div');box.id='tiPrint';box.className='measure';
   const page=(title,body)=>`<div class="tip-page"><h3>${esc(title)}</h3>${body}<div class="tip-disc">${esc(TI_DISCLAIMER)}</div></div>`;
   const pids=noPlan||!p?[]:planPageIds(p),bookH=pids.length?planBookHeight(p,pids):0;
-  box.innerHTML=pids.map((id,i)=>`<div class="tip-page pv-page">${planPageHtml(p,id,i+1,pids.length)}</div>`).join('')+(ai&&p?.optAi?`<div class="tip-page tip-ai"><h3>AI 分析優缺點<span class="tip-ai-no">治療計劃單 ${esc(p.no)}・${esc(p.opts.map(o=>o.label).join('／'))}</span></h3><div class="tip-ai-t ai-t">${aiTextHtml(p.optAi.text)}</div><div class="tip-disc">本分析由 AI 依各方案的治療項目自動整理（${esc(fmtDT(p.optAi.at))}），<b>僅供參考；實際治療方式請以醫師評估與說明為準。</b></div></div>`:'')+(cephImg?cephPrintHtml(p,cephImg):'')+ids.map(id=>TI_BY_ID[id]).filter(Boolean).map(e=>page(e.title,tiBodyHtml(e))).join('')+wtys.map(w=>`<div class="tip-page tip-wty">${w.doc}</div>`).join('');
+  box.innerHTML=pids.map((id,i)=>`<div class="tip-page pv-page">${planPageHtml(p,id,i+1,pids.length)}</div>`).join('')+(ai&&p?.optAi?`<div class="tip-page tip-ai"><h3>AI 分析優缺點<span class="tip-ai-no">治療計劃單 ${esc(p.no)}・${esc(p.opts.map(o=>o.label).join('／'))}</span></h3><div class="tip-ai-t ai-t">${aiTextHtml(p.optAi.text)}</div><div class="tip-disc">本分析由 AI 依各方案的治療項目自動整理（${esc(fmtDT(p.optAi.at))}），<b>僅供參考；實際治療方式請以醫師評估與說明為準。</b></div></div>`:'')+(cephImg?cephPrintHtml(p,cephImg):'')+ids.map(id=>TI_BY_ID[id]).filter(Boolean).map(e=>page(e.title,tiBodyHtml(e))).join('')+wtys.flatMap(w=>w.doc.split('<!--page-->')).map(d=>`<div class="tip-page tip-wty">${d}</div>`).join('');
   (document.querySelector('.app')||document.body.lastChild).after(box); // 緊接在計劃單後面
   setBookH(box,bookH); // 每個方案的頁面版面一樣（跟預覽相同）
   box.querySelectorAll('.tip-page:not(.pv-page)').forEach(d=>{const t=d.querySelector('.ti-body>.ti-tbl');if(!t)return;
