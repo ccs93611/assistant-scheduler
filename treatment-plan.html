@@ -787,7 +787,7 @@ window.OWNER_EMAILS = ['ccs93611@gmail.com']; // 要和 index.html、firestore.r
 
 <script src="js/treatment-info.js?v=240"></script>
 <script src="js/treatment-figs.js?v=14"></script>
-<script src="js/ceph.js?v=21"></script>
+<script src="js/ceph.js?v=56"></script>
 <script>
 'use strict';
 /* ====== 治療項目 ====== */
@@ -1785,7 +1785,7 @@ const tiOf=it=>it&&it.name&&!it.custom?tiFind(it.name):null;
 function catTagHtml(it){if(!it.name)return '&nbsp;';const e=tiOf(it);
   return esc(it.custom?'自訂項目':it.cat)+(e?`<button type="button" class="ti-btn" data-ti="${e.id}" title="治療介紹（可給病人看、列印）">ⓘ 介紹</button>`:'')
     +((w=>w?`<button type="button" class="ti-btn" data-wty="${w.id}" title="${esc(w.title)}（可給病人看、列印）">${w.btn||'🛡 保固'}</button>`:'')(wtyOf(it)))
-    +(it.name==='LH日式矯正分析'&&!it.custom?`<button type="button" class="ti-btn ceph-btn" data-ceph="1" title="上傳側顱 X 光，AI 先標點、醫師確認後自動做 Polygon 角度分析">📐 矯正分析${cur()?.ceph?' ✓':''}</button>`:'')}
+    +(it.name==='LH日式矯正分析'&&!it.custom?`<button type="button" class="ti-btn ceph-btn" data-ceph="1" title="上傳側顱 X 光，AI 先標點、醫師確認後自動做 Polygon 角度分析">📐 矯正分析與治療計畫${(q=>q&&(q.ceph||q.orthoCC||q.orthoPlan||q.orthoNote||(q.orthoF&&Object.keys(q.orthoF).length)))(cur())?' ✓':''}</button>`:'')}
 /* ====== 保固說明（項目旁的「🛡 保固」）：齒雕、美學貼片、牙冠／植體、植牙冠、植牙贗復體 ====== */
 const WARRANTY_ITEMS={
   crown:['日本GC Initial LiSi Block齒雕','日本GC Initial LiSi Block美學貼片','列支敦斯登E.max美學貼片',
@@ -1875,7 +1875,7 @@ const wtyOf=it=>it&&!it.custom&&it.name?WARRANTIES.find(w=>w.items.has(it.name))
 const printItems=p=>p.opts&&!p.optChosen?[...(p.items||[]),...Object.values(p.optStore||{}).flatMap(x=>x.items||[])]:(p.items||[]);
 const planWtys=p=>WARRANTIES.filter(w=>printItems(p).some(it=>wtyOf(it)===w)); // 這張單用到的保固說明（每種一份）
 function openWarranty(id){const w=WARRANTIES.find(x=>x.id===id)||WARRANTIES[0];
-  modal(`${WARRANTY_WM+w.doc}<div class="acts"><button data-x="print">🖨 列印給病人</button><span class="sp"></span><button class="btn-primary" data-x="close">關閉</button></div>`,
+  modal(`${WARRANTY_WM+w.doc}<div class="acts"><button data-x="print">🖨 列印</button><span class="sp"></span><button class="btn-primary" data-x="close">關閉</button></div>`,
   (box,close)=>(addMarker(box),box.addEventListener('click',ev=>{const x=ev.target.closest('[data-x]')?.dataset.x;if(!x)return;
     if(x==='print'){ // 只印這個視窗；印完（afterprint）才移除，App 的系統列印是非同步的
       document.body.classList.add('print-modal');const done=()=>{document.body.classList.remove('print-modal');removeEventListener('afterprint',done)};
@@ -1908,7 +1908,7 @@ function addMarker(box){
 }
 function openTreatmentInfo(id){const e=TI_BY_ID[id];if(!e)return;
   modal(`<h3>${esc(e.title)}<span class="hint" style="margin-left:8px">${esc(e.cat)}</span></h3>${tiBodyHtml(e)}<div class="ti-disclaimer">${esc(TI_DISCLAIMER)}</div>
-    <div class="acts"><button data-x="page">開啟介紹頁</button><button data-x="print">🖨 列印給病人</button><span class="sp"></span><button class="btn-primary" data-x="close">關閉</button></div>`,
+    <div class="acts"><button data-x="page">開啟介紹頁</button><button data-x="print">🖨 列印</button><span class="sp"></span><button class="btn-primary" data-x="close">關閉</button></div>`,
   (box,close)=>(addMarker(box),box.addEventListener('click',ev=>{const x=ev.target.closest('[data-x]')?.dataset.x;if(!x)return;
     if(x==='page')window.open('treatments.html#'+id,'_blank','noopener');
     else if(x==='print')window.open('treatments.html?ids='+id+'&print=1','_blank','noopener');
@@ -1926,28 +1926,27 @@ function printPlan(p){
   modal(`<h3>列印</h3><p class="hint" style="margin:0 0 8px">勾選要列印的部分，會依「治療計劃單 → AI 分析 → 項目介紹 → 保固與說明」的順序印出。</p><div class="pp-opts">
       ${opt('plan','治療計劃單',true,'')}
       ${p.opts&&p.optAi?`<label class="pp-opt"><input type="checkbox" data-k="ai"><span><b>AI 分析優缺點</b><span class="hint">各方案優缺點比較，一張 A4${p.optAi.sig!==optAiSig(p)?'（方案已修改，建議先重新分析）':''}</span></span></label>`:''}
-      ${p.ceph?`<label class="pp-opt"><input type="checkbox" data-k="ceph"><span><b>側顱分析（Polygon）</b><span class="hint">描線圖與角度，一張 A4</span></span></label>`:''}
       ${opt('info','項目介紹',ids.length,noInfo,`<span class="hint">每項一張 A4：</span>${list}`)}
       ${opt('wty','保固與說明',wty,noWty,`<span class="hint">每份一張 A4：</span>${wlist}`)}</div>
     <div class="acts"><span class="sp"></span><button data-x="close">取消</button><button class="btn-primary" data-x="go">🖨 列印</button></div>`,
   (box,close)=>{
     const on=k=>box.querySelector(`[data-k="${k}"]`)?.checked,go=box.querySelector('[data-x="go"]');
-    box.addEventListener('change',()=>{go.disabled=!['plan','ai','ceph','info','wty'].some(on)});
+    box.addEventListener('change',()=>{go.disabled=!['plan','ai','info','wty'].some(on)});
     box.addEventListener('click',ev=>{const x=ev.target.closest('[data-x]')?.dataset.x;if(!x)return;
       if(x==='close'){close();return}
       const plan=on('plan'),info=on('info')?ids:[],ws=on('wty')?wt:[];close();
-      printWithInfo(info,ws,!plan,p,on('ai'),on('ceph'))})})}
+      printWithInfo(info,ws,!plan,p,on('ai'))})})}
 // 治療計劃單後面接著印項目介紹（與保固說明）：每項一張 A4，跟 treatments.html 的 printIds 一樣自動縮放到剛好填滿一頁；
 // 有比較表的項目把比較表拆到第二頁；保固與說明放最後，每份一張 A4；不印診所 Logo 與名稱（浮水印除外）；印完移除
 // 列印：治療計劃單用跟預覽一樣的 A4 頁面（每個方案一張），後面接項目介紹、保固與說明；畫面上的單不印
 async function printWithInfo(ids,wtys=[],noPlan=false,p=cur(),ai=false,ceph=false){ // ceph：印側顱分析
-  let cephImg='';if(ceph&&p?.ceph){try{cephImg=await DB.getFile(p.ceph.img)}catch(e){alert('側顱影像讀取失敗')}} // ai：印 AI 分析優缺點（一張 A4，接在計劃單後面）
+  let cephImg='';if(ceph&&p?.ceph?.img){try{cephImg=await DB.getFile(p.ceph.img)}catch(e){alert('側顱影像讀取失敗')}} // ai：印 AI 分析優缺點（一張 A4，接在計劃單後面）
   // noPlan：不印治療計劃單，只印項目介紹／保固與說明
   document.getElementById('tiPrint')?.remove();
   const box=document.createElement('div');box.id='tiPrint';box.className='measure';
   const page=(title,body)=>`<div class="tip-page"><h3>${esc(title)}</h3>${body}<div class="tip-disc">${esc(TI_DISCLAIMER)}</div></div>`;
   const pids=noPlan||!p?[]:planPageIds(p),bookH=pids.length?planBookHeight(p,pids):0;
-  box.innerHTML=pids.map((id,i)=>`<div class="tip-page pv-page">${planPageHtml(p,id,i+1,pids.length)}</div>`).join('')+(ai&&p?.optAi?`<div class="tip-page tip-ai"><h3>AI 分析優缺點<span class="tip-ai-no">治療計劃單 ${esc(p.no)}・${esc(p.opts.map(o=>o.label).join('／'))}</span></h3><div class="tip-ai-t ai-t">${aiTextHtml(p.optAi.text)}</div><div class="tip-disc">本分析由 AI 依各方案的治療項目自動整理（${esc(fmtDT(p.optAi.at))}），<b>僅供參考；實際治療方式請以醫師評估與說明為準。</b></div></div>`:'')+(cephImg?cephPrintHtml(p,cephImg):'')+ids.map(id=>TI_BY_ID[id]).filter(Boolean).map(e=>page(e.title,tiBodyHtml(e))).join('')+wtys.flatMap(w=>w.doc.split('<!--page-->')).map(d=>`<div class="tip-page tip-wty">${d}</div>`).join('');
+  box.innerHTML=pids.map((id,i)=>`<div class="tip-page pv-page">${planPageHtml(p,id,i+1,pids.length)}</div>`).join('')+(ai&&p?.optAi?`<div class="tip-page tip-ai"><h3>AI 分析優缺點<span class="tip-ai-no">治療計劃單 ${esc(p.no)}・${esc(p.opts.map(o=>o.label).join('／'))}</span></h3><div class="tip-ai-t ai-t">${aiTextHtml(p.optAi.text)}</div><div class="tip-disc">本分析由 AI 依各方案的治療項目自動整理（${esc(fmtDT(p.optAi.at))}），<b>僅供參考；實際治療方式請以醫師評估與說明為準。</b></div></div>`:'')+(ceph&&p?.ceph?cephPrintHtml(p,cephImg):'')+ids.map(id=>TI_BY_ID[id]).filter(Boolean).map(e=>page(e.title,tiBodyHtml(e))).join('')+wtys.flatMap(w=>w.doc.split('<!--page-->')).map(d=>`<div class="tip-page tip-wty">${d}</div>`).join('');
   (document.querySelector('.app')||document.body.lastChild).after(box); // 緊接在計劃單後面
   setBookH(box,bookH); // 每個方案的頁面版面一樣（跟預覽相同）
   box.querySelectorAll('.tip-page:not(.pv-page)').forEach(d=>{const t=d.querySelector('.ti-body>.ti-tbl');if(!t)return;
@@ -1999,26 +1998,28 @@ function trimCanvas(cv){
 }
 
 /* 牙位選擇 */
-function openTeeth(current,curPontics,curBridgeTeeth,curGroups){
+function openTeeth(current,curPontics,curBridgeTeeth,curGroups,simple){ // simple：只選單顆牙（矯正分析的根管治療等）
   const sel=new Set(current),px=new Set((curPontics||[]).filter(t=>sel.has(t))),bt=new Set((curBridgeTeeth||[]).filter(t=>sel.has(t)));let bMode=false,groups=(curGroups||[]).map(g=>[...g]);
   px.forEach(t=>bt.add(t));
   const btn=(t,prim)=>`<button class="tooth ${prim?'prim':''}" data-t="${t}">${t}</button>`;
-  const row=(arr,prim)=>`<div class="tooth-row">${arr.map((t,i)=>btn(t,prim)+(i===arr.length/2-1?'<span class="gap"></span>':'')).join('')}</div>`;
+  const ex=new Set(simple&&simple.exclude||[]),only=simple&&simple.only?new Set(simple.only):null;
+  const row=(arr,prim)=>{arr=arr.filter(t=>!ex.has(t)&&(!only||only.has(t)));return `<div class="tooth-row">${arr.map((t,i)=>btn(t,prim)+(i===arr.length/2-1?'<span class="gap"></span>':'')).join('')}</div>`};
   return modal(`<h3>選擇牙位</h3>
-    <div class="regions">${REGIONS.map(r=>`<button class="btn-sm tooth-r" data-t="${r}">${r}</button>`).join('')}</div>
+    ${simple?'':`<div class="regions">${REGIONS.map(r=>`<button class="btn-sm tooth-r" data-t="${r}">${r}</button>`).join('')}</div>`}
     <div class="tooth-sec">恆牙（病患右側在左）</div>
     <div class="tooth-grid">${row(UP)}<div class="midline"></div>${row(LO)}</div>
-    <div class="tooth-sec">乳牙</div>
-    <div class="tooth-grid">${row(UPP,1)}<div class="midline"></div>${row(LOP,1)}</div>
+    ${simple&&simple.only?'':`<div class="tooth-sec">乳牙</div>
+    <div class="tooth-grid">${row(UPP,1)}<div class="midline"></div>${row(LOP,1)}</div>`}
     <div class="bridge-hint" id="bridgeHint"></div>
-    <div class="acts"><button data-q="single" class="single-btn">單顆</button><button data-q="bridge" class="bridge-btn">牙橋</button><button data-q="clr">清除</button><span class="sp"></span><button data-x="cancel">取消</button><button class="btn-primary" data-x="ok">確定</button></div>`,
+    <div class="acts">${simple?'':'<button data-q="single" class="single-btn">單顆</button><button data-q="bridge" class="bridge-btn">牙橋</button>'}<button data-q="clr">清除</button><span class="sp"></span><button data-x="cancel">取消</button><button class="btn-primary" data-x="ok">確定</button></div>`,
   (box,close)=>{
     const sync=()=>{
       groups=calcSegments([...bt],groups);const brs=calcBridges([...bt],[...px],groups);
       box.querySelectorAll('[data-t]').forEach(b=>{const t=b.dataset.t,on=sel.has(t);
         if(b.classList.contains('tooth-r')){b.classList.toggle('on',on);b.classList.toggle('tooth',on);b.style.cssText=on?'width:auto;height:auto;padding:3px 10px':'';return}
         b.classList.toggle('sg',on&&!bt.has(t));b.classList.toggle('br',bt.has(t));b.classList.toggle('x',px.has(t))});
-      box.querySelector('[data-q="bridge"]').classList.toggle('on',bMode);box.querySelector('[data-q="single"]').classList.toggle('on',!bMode);
+      box.querySelector('[data-q="bridge"]')?.classList.toggle('on',bMode);box.querySelector('[data-q="single"]')?.classList.toggle('on',!bMode);
+      if(simple){box.querySelector('#bridgeHint').textContent='點一下選取，再點一下取消。';return}
       box.querySelector('#bridgeHint').textContent=(bMode?'牙橋模式：點一下選取，點兩下變成 X（缺牙），X 會和相連的牙橋選取牙自動形成牙橋；再點一下取消。':'單顆模式：點一下選取（綠色），再點一下取消；單顆不會和其他牙相連。')+
         (brs.length?`　目前牙橋：${brs.map(bridgeStr).join('、')}`:'');
     };

@@ -114,9 +114,9 @@ function cephCalc(c){
 }
 const cephFlag=(n,v)=>v==null?'':v>n.mean+n.sd?'hi':v<n.mean-n.sd?'lo':'ok';
 const cephFmt=(n,v)=>v==null?(n.unit==='mm'?'需比例尺':'—'):v.toFixed(1)+(n.unit==='mm'?' mm':'°');
-function cephTableHtml(c){const r=cephCalc(c);
-  return `<table class="ceph-tbl"><thead><tr><th>項目</th><th class="num">測量值</th><th class="num">Mean</th><th class="num">S.D.</th><th></th></tr></thead>${CEPH_GROUPS.map(g=>`<tbody>${g.title?`<tr class="gh"><th colspan="5">${esc(g.title)}</th></tr>`:''}${g.items.map(n=>{const v=r[n.k],f=cephFlag(n,v);
-    return `<tr class="${f}" data-hl="${n.k}" title="點一下在 X 光上用紅線標出"><td><b>${esc(n.label)}</b><small>${esc(n.zh)}</small></td><td class="num">${cephFmt(n,v)}</td><td class="num">${n.mean}</td><td class="num">${n.sd}</td><td class="fl">${f==='hi'?'↑':f==='lo'?'↓':''}</td></tr>`}).join('')}</tbody>`).join('')}</table>`}
+function cephTableHtml(c,pr){const r=cephCalc(c),G=pr?CEPH_GROUPS.map(g=>({...g,items:g.items.filter(n=>r[n.k]!=null)})).filter(g=>g.items.length):CEPH_GROUPS; // pr＝列印用
+  return `<table class="ceph-tbl"><thead><tr><th>項目</th><th class="num">測量值</th><th class="num">Mean</th><th class="num">S.D.</th><th></th></tr></thead>${G.map(g=>`<tbody>${g.title?`<tr class="gh"><th colspan="5">${esc(g.title)}</th></tr>`:''}${g.items.map(n=>{const v=r[n.k],f=cephFlag(n,v);
+    return `<tr class="${f}" data-hl="${n.k}" title="點一下在 X 光上用紅線標出"><td><b>${esc(n.label)}</b><small>${esc(n.zh)}</small></td><td class="num">${cephFmt(n,v)}</td><td class="num">${n.mean}</td><td class="num">±${n.sd}</td><td class="fl">${f==='hi'?'↑':f==='lo'?'↓':''}</td></tr>`}).join('')}</tbody>`).join('')}</table>`}
 // Polygon 圖：中線＝平均值；細線＝±1 SD 範圍；粗線＝測量值（橫軸單位為度，每組上下兩端回到中線）
 function cephPolygonSvg(c){const r=cephCalc(c),W=300,CX=W/2,K=4.6,ROW=26,GAP=18;let y=10;const env=[],val=[],rows=[];
   for(const g of CEPH_GROUPS.filter(g=>g.poly)){const y0=y;env.push([[CX,y0]]);val.push([[CX,y0]]);y+=ROW*0.6;
@@ -129,7 +129,7 @@ function cephPolygonSvg(c){const r=cephCalc(c),W=300,CX=W/2,K=4.6,ROW=26,GAP=18;
     ${env.map(e=>`<polygon class="env" points="${pl(e)}"/>`).join('')}<line class="mid" x1="${CX}" y1="0" x2="${CX}" y2="${H}"/>
     ${val.map(v=>`<polyline class="val" points="${pl(v)}"/>`).join('')}</svg>`}
 // Polygon 表＋圖（左表右圖，列印與畫面共用）
-function cephPolyHtml(c){return `<div class="ceph-pg">${cephTableHtml(c)}</div>`} // Polygon 圖已移除（只留表格）
+function cephPolyHtml(c,pr){return `<div class="ceph-pg">${cephTableHtml(c,pr)}</div>`} // Polygon 圖已移除（只留表格）
 // 描線圖（列印用）：SVG 疊在縮小圖上
 function cephSvg(c){const W=1000,H=Math.round(1000*c.h/c.w);
   const P=k=>{if(k==='OP'){const a=P('U1T'),b=P('L1T');return a&&b?[(a[0]+b[0])/2,(a[1]+b[1])/2]:null}const v=c.pts[k];return v?[v[0]*W,v[1]*H]:null};
@@ -137,10 +137,66 @@ function cephSvg(c){const W=1000,H=Math.round(1000*c.h/c.w);
   const pt=CEPH_PTS.map(([k])=>{const p=P(k);return p?`<circle cx="${p[0]}" cy="${p[1]}" r="6"/><text x="${p[0]+10}" y="${p[1]-8}">${k}</text>`:''}).join('');
   return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true"><g class="l">${ln}</g><g class="p">${pt}</g></svg>`}
 // 列印頁（一張 A4）：img 傳入縮小圖的 dataURL
-function cephPrintHtml(p,img){const c=p.ceph;
-  return `<div class="tip-page tip-ceph"><h3>側顱分析（Polygon）<span class="tip-ai-no">治療計劃單 ${esc(p.no)}・${esc(p.name||'')}</span></h3>
-    <div class="ceph-pr"><div class="ceph-pr-img"><img src="${img}" alt="側顱 X 光">${cephSvg(c)}</div>${cephPolyHtml(c)}${p.orthoNote?`<div class="ceph-note-pr"><b>其他分析與治療計畫</b><div>${esc(p.orthoNote)}</div></div>`:''}</div>
-    <div class="tip-disc">標記點${c.ai?'由 AI 初步標記，':''}經醫師確認（${esc(fmtDT(c.at))}）；常模為日本人 Polygon 標準值。<b>角度數值僅供診斷參考，實際治療方式請以醫師評估與說明為準。</b></div></div>`}
+// 矯正分析表單（照診所紙本）：存在 p.orthoF；type：text 文字、area 多行、lr 無／左／右（可複選左右）、pick 單選（再點一次取消）、chk 打勾、num 數字
+const OF_PAGES={
+  cc:[{title:'主訴',fields:[{k:'cc',l:'主訴',t:'area'}]},
+    {title:'顳顎關節',fields:[{k:'tmjClick',l:'Click',t:'lr'},{k:'tmjPain',l:'Pain',t:'lr'}]},
+    {title:'特記事項',cls:'col2',fields:[
+      {k:'endo',l:'已根管治療',t:'teeth'},
+      {k:'endoNeed',l:'需根管治療',t:'teeth'},
+      {k:'perio',l:'牙周狀況',t:'sel',o:['Normal','Gingivitis','Periodontitis']},
+      {k:'gummy',l:'Gummy smile（笑齦）',t:'mm'},
+      {k:'asym',l:'左右臉不對稱',t:'text'},
+      {k:'occCant',l:'咬合平面歪斜',t:'cant'},
+      {k:'occSurg',l:'須配合正顎手術才可改善',t:'chk'}]}],
+  plan:[{title:'治療計劃',fields:[{k:'brk',l:'矯正器黏著',t:'sel',o:['同時','上顎→下顎','下顎→上顎'],e:'（未選擇）'},{k:'tempTeeth',l:'需臨時假牙',t:'teeth'},
+    {k:'ext',l:'矯正拔牙',t:'teeth',nw:true},{k:'wisdom',l:'智齒',t:'teeth',only:['18','28','38','48']},{k:'tad',l:'骨釘',t:'text'},{k:'space',l:'空間保留（假牙或植牙）',t:'teeth'},
+    {k:'u1',l:'術後上門牙代償性傾斜',t:'pick',o:['外傾','內傾']},{k:'l1',l:'術後下門牙代償性傾斜',t:'pick',o:['外傾','內傾']}]}]};
+// 咬合平面歪斜：下拉選擇＋圖示（從正面看病人：病人右側在畫面左邊；十字是水平／正中參考線，紅線是咬合平面）
+const OF_CANT=['無歪斜','病人右側較高','病人左側較高'];
+function cantSvg(v){const y=v==='病人右側較高'?[10,30]:v==='病人左側較高'?[30,10]:v==='無歪斜'?[20,20]:null;
+  return `<svg class="of-cant-svg" viewBox="0 0 80 40" width="80" height="40" aria-hidden="true"><line x1="4" y1="20" x2="76" y2="20" stroke="#9aa7ab" stroke-width="2"/><line x1="40" y1="3" x2="40" y2="37" stroke="#9aa7ab" stroke-width="2"/>${y?`<line x1="8" y1="${y[0]}" x2="72" y2="${y[1]}" stroke="#e53935" stroke-width="3.5" stroke-linecap="round"/>`:''}<text x="2" y="38" font-size="8" fill="#888">右</text><text x="71" y="38" font-size="8" fill="#888">左</text></svg>`}
+function ofTeethChart(arr,nw,only){const on=new Set(arr||[]),W=new Set(['18','28','38','48']),O=only?new Set(only):null,R=(a)=>a.filter(t=>!(nw&&W.has(t))&&(!O||O.has(t))).map(t=>`<i class="${on.has(t)?'on':''}">${t}</i>`).join('');
+  const row=(r,l)=>`<div class="tc-row">${R(r)}<b></b>${R(l)}</div>`,perm=[18,17,16,15,14,13,12,11].map(String),permL=[21,22,23,24,25,26,27,28].map(String),
+    lo=[48,47,46,45,44,43,42,41].map(String),loL=[31,32,33,34,35,36,37,38].map(String),pu=['55','54','53','52','51'],puL=['61','62','63','64','65'],pl=['85','84','83','82','81'],plL=['71','72','73','74','75'];
+  const prim=!O&&[...pu,...puL,...pl,...plL].some(t=>on.has(t)),other=[...on].filter(t=>![...perm,...permL,...lo,...loL,...pu,...puL,...pl,...plL].includes(t));
+  return `<span class="tchart">${row(perm,permL)}<span class="tc-mid"></span>${row(lo,loL)}${prim?`<span class="tc-gap"></span>${row(pu,puL)}<span class="tc-mid"></span>${row(pl,plL)}`:''}${other.length?`<span class="tc-other">${esc(other.join('、'))}</span>`:''}</span>`}
+const ofHas=v=>Array.isArray(v)?v.length>0:v!==undefined&&v!==null&&v!==''&&v!==false;
+function ofHtml(pg,F,ro){F={...(F||{})};if(F.tempTxt&&!F.tempTeethTxt)F.tempTeethTxt=F.tempTxt; // 舊資料：臨時假牙說明搬到「需臨時假牙」的說明
+  const d=ro?'disabled':'';
+  const field=x=>{const v=F[x.k];
+    if(x.t==='area')return `<label class="of-row of-wide"><span>${x.l}</span><textarea class="of-in" data-of="${x.k}" rows="2" ${d}>${esc(v||'')}</textarea></label>`;
+    if(x.t==='lr'||x.t==='pick'){const opts=x.t==='lr'?['無','左','右']:x.o,cur=x.t==='lr'?(v||[]):[v];
+      return `<div class="of-row"><span>${x.l}</span><span class="of-chips" data-of="${x.k}" data-type="${x.t}">${opts.map(o=>`<button type="button" class="of-chip ${cur.includes(o)?'on':''}" data-v="${o}" ${d}>${o}</button>`).join('')}</span></div>`}
+    if(x.t==='cant'){const opts=OF_CANT.includes(v)||!v?OF_CANT:[...OF_CANT,v];
+      return `<div class="of-row"><span>${x.l}</span><select class="of-in of-sel" data-of="${x.k}" ${d}><option value="">（未選擇）</option>${opts.map(o=>`<option ${o===v?'selected':''}>${esc(o)}</option>`).join('')}</select><span class="of-cant-ic">${cantSvg(v)}</span><input class="of-in" data-of="occCantTxt" value="${esc(F.occCantTxt||'')}" placeholder="說明" ${d}></div>`}
+    if(x.t==='teeth'){const arr=Array.isArray(v)?v:(v?(String(v).match(/[1-8][1-8]/g)||[String(v)]):[]); // 舊資料是文字（例如「14、24」）就取出牙位 // 牙位：按一下開牙圖點選
+      return `<div class="of-row"><span>${x.l}</span><button type="button" class="of-teeth ${arr.length?'':'empty'}" data-of="${x.k}" ${x.nw?'data-nw="1"':''} ${x.only?`data-only="${x.only.join(',')}"`:''} data-v='${esc(JSON.stringify(arr))}' ${d}>${arr.length?ofTeethChart(arr,x.nw,x.only):'點選牙位 🦷'}</button><input class="of-in" data-of="${x.k}Txt" value="${esc(F[x.k+'Txt']||'')}" placeholder="說明" ${d}></div>`}
+    if(x.t==='sel'){const opts=!v||x.o.includes(v)?x.o:[...x.o,v];
+      return `<div class="of-row"><span>${x.l}</span><select class="of-in of-sel2" data-of="${x.k}" ${d}><option value="">${x.e||'（未選擇）'}</option>${opts.map(o=>`<option ${o===v?'selected':''}>${esc(o)}</option>`).join('')}</select><input class="of-in" data-of="${x.k}Txt" value="${esc(F[x.k+'Txt']||'')}" placeholder="說明" ${d}></div>`}
+    if(x.t==='mm'){const n=v==null||v===''?'':(String(v).match(/[0-9]+(\.[0-9]+)?/)||[''])[0];
+      return `<label class="of-row"><span>${x.l}</span>約<input class="of-in of-num of-mm" type="number" step="0.5" min="0" inputmode="decimal" data-of="${x.k}" value="${esc(n)}" ${d}>mm<input class="of-in" data-of="${x.k}Txt" value="${esc(F[x.k+'Txt']||'')}" placeholder="說明" ${d}></label>`}
+    if(x.t==='chk')return `<label class="of-row of-chk"><input type="checkbox" data-of="${x.k}" ${v?'checked':''} ${d}><span>${x.l}</span></label>`;
+    if(x.t==='num')return `<label class="of-row"><span>${x.l}</span><input class="of-in of-num" type="number" step="0.1" inputmode="decimal" data-of="${x.k}" value="${esc(v??'')}" placeholder="未評估" ${d}>${x.u||''}</label>`;
+    return `<label class="of-row"><span>${x.l}</span><input class="of-in" data-of="${x.k}" value="${esc(v||'')}" placeholder="${esc(x.ph||'')}" ${d}></label>`};
+  return OF_PAGES[pg].map(sec=>`<div class="of-sec"><h4>${sec.title}</h4><div class="of-grid ${sec.two?'two':''} ${sec.cls||''}">${sec.fields.map(field).join('')}</div></div>`).join('')}
+function ofRead(box){const F={};
+  box.querySelectorAll('[data-of]').forEach(el=>{const k=el.dataset.of;
+    if(el.classList.contains('of-teeth')){F[k]=JSON.parse(el.dataset.v||'[]');return}
+    if(el.classList.contains('of-chips')){const on=[...el.querySelectorAll('.of-chip.on')].map(b=>b.dataset.v);F[k]=el.dataset.type==='lr'?on:(on[0]||'')}
+    else if(el.type==='checkbox')F[k]=el.checked;else F[k]=el.value.trim()});
+  for(const k of Object.keys(F))if(!ofHas(F[k]))delete F[k];return F}
+// 列印：只印有填的欄位
+function ofPrintHtml(pg,F){F=F||{};const val=(x,v)=>x.t==='mm'?'約 '+v+' mm':x.t==='lr'||x.t==='teeth'?(Array.isArray(v)?v.join('、'):v):x.t==='chk'?'✔':x.t==='num'?v+(x.u||''):v;
+  return OF_PAGES[pg].map(sec=>{const one=sec.fields.length===1&&sec.fields[0].l===sec.title;const rows=sec.fields.filter(x=>ofHas(F[x.k])||(x.t==='cant'&&ofHas(F.occCantTxt))||((x.t==='teeth'||x.t==='sel'||x.t==='mm')&&ofHas(F[x.k+'Txt']))).map(x=>x.t==='chk'?`<div>☑ ${x.l}</div>`:x.t==='mm'?`<div><b>${x.l}：</b>${esc([ofHas(F[x.k])?'約 '+F[x.k]+' mm':'',F[x.k+'Txt']||''].filter(Boolean).join('，'))}</div>`:x.t==='sel'?`<div><b>${x.l}：</b>${esc([F[x.k],F[x.k+'Txt']].filter(Boolean).join('，'))}</div>`:x.t==='teeth'?`<div class="of-pr-cant"><b>${x.l}：</b>${ofHas(F[x.k])?ofTeethChart(F[x.k],x.nw,x.only):''}${F[x.k+'Txt']?esc(F[x.k+'Txt']):''}</div>`:x.t==='cant'?`<div class="of-pr-cant"><b>${x.l}：</b>${F[x.k]?cantSvg(F[x.k])+esc(F[x.k]):''}${F.occCantTxt?(F[x.k]?'，':'')+esc(F.occCantTxt):''}</div>`:`<div>${one?'':`<b>${x.l}：</b>`}${esc(String(val(x,F[x.k])))}</div>`);
+    return rows.length?`<div class="of-pr"><b class="of-pr-h">${sec.title}</b>${rows.join('')}</div>`:''}).join('')}
+// 矯正分析的文字：主訴與特記事項（p.orthoCC）、治療計畫（p.orthoPlan；舊資料的 p.orthoNote 當成治療計畫）
+const orthoPlanOf=p=>p.orthoPlan??p.orthoNote??'';
+function cephPrintHtml(p,img){const c=p.ceph&&img?p.ceph:null,cc=p.orthoCC||'',pl=orthoPlanOf(p);
+  const sec=(t,v,form)=>v||form?`<div class="ceph-note-pr">${form||''}${v?`<b>${t}</b><div>${esc(v)}</div>`:''}</div>`:'';
+  return `<div class="tip-page tip-ceph"><h3>矯正分析<span class="tip-ai-no">治療計劃單 ${esc(p.no)}・${esc(p.name||'')}</span></h3>
+    <div class="ceph-pr">${sec('其他特記事項',cc,ofPrintHtml('cc',p.orthoF))}${c?`<div class="ceph-pr-img"><img src="${img}" alt="側顱 X 光">${cephSvg(c)}</div>${cephPolyHtml(c,true)}`:''}${sec('其他治療計畫說明',pl,ofPrintHtml('plan',p.orthoF))}</div>
+    <div class="tip-disc">${c?`側顱分析標記點${c.ai?'由 AI 初步標記，':''}經醫師確認（${esc(fmtDT(c.at))}）；常模為日本人 Polygon 標準值。`:''}<b>僅供診斷參考，實際治療方式請以醫師評估與說明為準。</b></div></div>`}
 
 // 讀圖：File 或網址 → Image
 const cephLoadImg=src=>new Promise((ok,bad)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=()=>bad(new Error('影像讀取失敗'));i.src=src});
@@ -163,8 +219,11 @@ async function openCeph(p){
   const edit=canEdit()&&p.status==='open';
   const st={img:null,fresh:false,pts:JSON.parse(JSON.stringify(p.ceph?.pts||{})),ai:!!p.ceph?.ai,sel:null,dirty:false,bright:100,contrast:100};
   st.sel=(CEPH_PTS.find(([k])=>!st.pts[k])||CEPH_PTS[0])[0];
-  await modal(`<h3 class="ceph-h">📐 側顱分析<button class="btn-sm ceph-note-btn" data-c="note">📝 其他分析與治療計畫${p.orthoNote?' ✓':''}</button></h3>
-    <div class="ceph">
+  const ro_=edit?'':'readonly';
+  await modal(`<div class="ob-tabs"><button data-pg="cc">📋 主訴與特記事項</button><button data-pg="ceph">📐 側顱分析</button><button data-pg="plan">📝 治療計畫</button></div>
+    <div class="ob-book">
+    <div class="ob-page of" data-pg="cc">${ofHtml('cc',p.orthoF,!edit)}<div class="of-sec"><h4>其他特記事項</h4><textarea class="ob-ta" data-t="orthoCC" rows="3" placeholder="病史、過敏、其他特記事項…" ${ro_}>${esc(p.orthoCC||'')}</textarea></div></div>
+    <div class="ob-page ceph" data-pg="ceph">
       <div class="ceph-stage"><canvas></canvas><canvas class="ceph-loupe" width="150" height="150" hidden></canvas>
         <div class="ceph-empty">${edit?'按「📁 上傳側顱 X 光」選擇影像（JPEG／PNG）':'尚未上傳影像'}</div>
         <div class="ceph-zoom"><button data-c="zin" title="放大">＋</button><button data-c="zout" title="縮小">－</button><button data-c="fit" title="符合視窗">⤢</button></div></div>
@@ -178,9 +237,18 @@ async function openCeph(p){
         <div class="ceph-pane" data-pane="res"><div class="ceph-res"></div></div>
       </div>
     </div>
-    <div class="acts">${edit&&p.ceph?'<button class="btn-danger" data-c="del">刪除分析</button>':''}<span class="sp"></span><button data-c="cancel">${edit?'取消':'關閉'}</button>${edit?'<button class="btn-primary" data-c="save">儲存</button>':''}</div>`,
+    <div class="ob-page of" data-pg="plan">${ofHtml('plan',p.orthoF,!edit)}<div class="of-sec"><h4>其他治療計畫說明</h4><textarea class="ob-ta" data-t="orthoPlan" rows="4" placeholder="診斷、預估療程、其他說明…" ${ro_}>${esc(orthoPlanOf(p))}</textarea></div></div>
+    </div>
+    <div class="acts">${edit&&p.ceph?'<button class="btn-danger" data-c="del">刪除側顱分析</button>':''}<span class="sp"></span><button data-c="print">🖨 列印</button><button data-c="cancel">${edit?'取消':'關閉'}</button>${edit?'<button class="btn-primary" data-c="save">儲存</button>':''}</div>`,
   async (box,close)=>{
     box.classList.add('ceph-modal');
+    const PG=['cc','ceph','plan'];let pg=null;
+    const setPg=n=>{const old=pg;pg=n;box.querySelectorAll('.ob-tabs [data-pg]').forEach(b=>b.classList.toggle('on',b.dataset.pg===n));
+      box.querySelectorAll('.ob-page').forEach(x=>x.hidden=x.dataset.pg!==n);
+      if(old&&old!==n){const bk=box.querySelector('.ob-book');bk.classList.remove('flip-next','flip-prev');void bk.offsetWidth;bk.classList.add(PG.indexOf(n)>PG.indexOf(old)?'flip-next':'flip-prev')}};
+    setPg('cc');
+    box.querySelectorAll('.ob-ta,.of-in,[data-of][type=checkbox]').forEach(t=>t.addEventListener('input',()=>{st.dirty=true}));
+    box.querySelectorAll('.of-sel').forEach(sel=>sel.addEventListener('change',()=>{st.dirty=true;sel.nextElementSibling.innerHTML=cantSvg(sel.value)}));
     const stage=box.querySelector('.ceph-stage'),cv=stage.querySelector('canvas'),ctx=cv.getContext('2d'),lp=box.querySelector('.ceph-loupe'),lx=lp.getContext('2d');
     const msg=t=>{box.querySelector('.ceph-msg').textContent=t};
     const view={s:1,x:0,y:0};let dpr=1;
@@ -230,7 +298,7 @@ async function openCeph(p){
     if(p.ceph?.img){try{setImg(await cephLoadImg(await DB.getFile(p.ceph.img)),false);msg(edit?'目前顯示的是存檔的縮小圖；要在原圖上更精確標點，請重新上傳原圖（已標的點會保留）。':'')}catch(e){msg('存檔的影像讀取失敗')}}
     else msg(edit?'先上傳側顱 X 光，再按「🤖 AI 標點」讓 AI 先標，或直接自己點。':'');
     resize();fit();renderSide();
-    const ro=new ResizeObserver(()=>{const keep=st.img&&view.s;resize();if(keep)fit()});ro.observe(stage);
+    const ro=new ResizeObserver(()=>{resize();if(st.img&&stage.clientWidth)fit()});ro.observe(stage); // 頁面切換到「矯正分析」或視窗大小改變時重新排好影像
 
     // 上傳原圖（標點用原圖，不存檔）
     box.querySelector('input[type=file]')?.addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
@@ -267,20 +335,25 @@ async function openCeph(p){
     cv.addEventListener('wheel',e=>{if(!st.img)return;e.preventDefault();const [sx,sy]=pos(e);zoomAt(e.deltaY<0?1.15:1/1.15,sx,sy)},{passive:false});
 
     box.addEventListener('click',async e=>{
+      const pb=e.target.closest('.ob-tabs [data-pg]');if(pb){setPg(pb.dataset.pg);return}
+      const tb2=e.target.closest('.of-teeth');if(tb2){if(!edit)return;const cur=JSON.parse(tb2.dataset.v||'[]'),nw=tb2.dataset.nw==='1',only=tb2.dataset.only?tb2.dataset.only.split(','):null,r=await openTeeth(cur,[],[],[],only?{only}:nw?{exclude:['18','28','38','48']}:true);
+        if(r){tb2.dataset.v=JSON.stringify(r.teeth);tb2.innerHTML=r.teeth.length?ofTeethChart(r.teeth,nw,only):'點選牙位 🦷';tb2.classList.toggle('empty',!r.teeth.length);st.dirty=true}return}
+      const ch=e.target.closest('.of-chip');if(ch){if(!edit)return;const g=ch.parentElement,v=ch.dataset.v,on=!ch.classList.contains('on'); // 無／左／右：「無」和左右互斥；單選：同組只留一個
+        if(g.dataset.type==='pick'||v==='無'||(on&&g.querySelector('[data-v="無"].on')))g.querySelectorAll('.of-chip').forEach(b=>b.classList.remove('on'));
+        ch.classList.toggle('on',on);st.dirty=true;return}
       const tb=e.target.closest('[data-tab]');if(tb){setTab(tb.dataset.tab);return}
       const hr=e.target.closest('tr[data-hl]');if(hr){st.hl=st.hl===hr.dataset.hl?null:hr.dataset.hl;renderSide();draw();return} // 點項目：紅線標出；再點一次取消
       const cp=e.target.closest('.cp');if(cp){st.sel=cp.dataset.k;renderSide();draw();return}
       const c=e.target.closest('[data-c]')?.dataset.c;if(!c)return;
       if(c==='zin'||c==='zout'){zoomAt(c==='zin'?1.3:1/1.3,stage.clientWidth/2,stage.clientHeight/2);return}
       if(c==='fit'){fit();return}
-      if(c==='note'){ // 其他分析與治療計畫：醫師自由填寫的文字，存在 p.orthoNote，列印側顱分析時一起印
-        const v=await modal(`<h3>📝 其他分析與治療計畫</h3><textarea class="ceph-note-ta" rows="14" placeholder="其他分析結果、診斷、治療計畫…" ${edit?'':'readonly'}>${esc(p.orthoNote||'')}</textarea>
-          <div class="acts"><span class="sp"></span><button data-x="cancel">${edit?'取消':'關閉'}</button>${edit?'<button class="btn-primary" data-x="ok">儲存</button>':''}</div>`,
-          (b2,cl)=>{b2.classList.add('ceph-note-modal');b2.querySelector('textarea').focus();b2.addEventListener('click',ev=>{const x=ev.target.closest('[data-x]')?.dataset.x;if(x==='cancel')cl();else if(x==='ok')cl(b2.querySelector('textarea').value)})},true);
-        if(v!==undefined&&edit){p.orthoNote=v.trim();touch();e.target.closest('button').textContent='📝 其他分析與治療計畫'+(p.orthoNote?' ✓':'')}
-        return}
+      if(c==='print'){ // 列印目前畫面上的分析（含還沒儲存的修改）：描線圖＋角度表＋其他分析與治療計畫，一張 A4
+        const tx=k=>box.querySelector(`.ob-ta[data-t="${k}"]`).value.trim(),q={...p,orthoCC:tx('orthoCC'),orthoPlan:tx('orthoPlan'),orthoF:ofRead(box)};
+        if(st.img){const s=cephShrink(st.img,1000,0.75);q.ceph={img:s.url,w:IW(),h:IH(),pts:st.pts,ai:st.ai,at:st.dirty||!p.ceph?nowLocal():p.ceph.at}}else q.ceph={img:''};
+        if(!st.img&&!q.orthoCC&&!q.orthoPlan&&!Object.keys(q.orthoF).length){alert('還沒有內容可以列印');return}
+        printWithInfo([],[],true,q,false,true);return}
       if(c==='cancel'){if(st.dirty&&!confirm('還沒儲存，確定要關閉嗎？'))return;ro.disconnect();close();return}
-      if(c==='del'){if(!confirm('確定刪除這張單的側顱分析（影像與標記點）？'))return;
+      if(c==='del'){if(!confirm('確定刪除這張單的側顱分析（影像與標記點）？主訴與治療計畫的文字會保留。'))return;
         const old=p.ceph?.img;if(old&&fs&&!isPhotoData(old))fs.doc('tpFiles/'+old).delete().catch(()=>{});
         delete p.ceph;touch();ro.disconnect();close();renderEditor();return}
       if(c==='ai'){
@@ -313,14 +386,16 @@ async function openCeph(p){
         finally{b.disabled=false;b.textContent=old}
         return}
       if(c==='save'){
-        if(!st.img){alert('請先上傳側顱 X 光');return}
+        const tx=k=>box.querySelector(`.ob-ta[data-t="${k}"]`).value.trim();
+        const saveText=()=>{p.orthoCC=tx('orthoCC');p.orthoPlan=tx('orthoPlan');p.orthoF=ofRead(box);delete p.orthoNote};
+        if(!st.img){saveText();touch();ro.disconnect();close();renderEditor();return} // 還沒有側顱影像：只存文字
         const miss=CEPH_PTS.filter(([k])=>!st.pts[k]).map(([,n])=>n);
         if(miss.length&&!confirm(`還有 ${miss.length} 個點沒標（${miss.join('、')}），相關角度不會計算。確定儲存？`))return;
         const b=e.target.closest('button');b.disabled=true;b.textContent='儲存中…';
         try{let img=p.ceph?.img;
           if(st.fresh||!img){const s=cephShrink(st.img,1000,0.75); // 存檔：縮小圖（長邊 1000 px）
             const nid=await DB.putFile(s.url,p.id);if(img&&fs&&!isPhotoData(img))fs.doc('tpFiles/'+img).delete().catch(()=>{});img=nid}
-          p.ceph={img,w:IW(),h:IH(),pts:st.pts,ai:st.ai,at:nowLocal(),by:me};touch();ro.disconnect();close();renderEditor()}
+          p.ceph={img,w:IW(),h:IH(),pts:st.pts,ai:st.ai,at:nowLocal(),by:me};saveText();touch();ro.disconnect();close();renderEditor()}
         catch(err){alert('儲存失敗：'+err.message);b.disabled=false;b.textContent='儲存'}
         return}
     });
@@ -330,7 +405,39 @@ async function openCeph(p){
 document.head.insertAdjacentHTML('beforeend',`<style>
 .ceph-btn{border-color:#7a5cc7;color:#5b3fae;background:#f4f0fd}
 .modal.ceph-modal{width:98vw;max-width:1500px;height:94vh;max-height:94vh;display:flex;flex-direction:column;padding:12px 14px}
-.ceph-modal h3{margin:0 0 8px}.ceph-h{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.ceph-note-btn{font-size:13px;font-weight:700;border-color:var(--accent);color:var(--accent)}
+.ceph-modal h3{margin:0 0 8px}
+.ob-tabs{display:flex;align-items:flex-end;gap:2px;padding-left:14px;position:relative;z-index:2}
+.ob-tabs button{border-radius:10px 10px 0 0;border:1px solid #c9d3d7;border-bottom:0;padding:7px 18px 6px;background:var(--soft);color:var(--muted);font-weight:700;box-shadow:inset 0 -6px 8px -6px rgba(0,0,0,.12)}
+.ob-tabs button:hover{color:var(--accent)}
+.ob-tabs button.on{background:var(--panel);color:var(--accent);margin-bottom:-1px;padding:10px 22px 8px;font-size:16px;border-top:3px solid var(--accent);box-shadow:0 -3px 8px rgba(0,0,0,.08)}
+.ob-book{flex:1;min-height:0;display:flex;border:1px solid #c9d3d7;border-radius:12px 12px 12px 6px;padding:12px 14px 14px 20px;margin:0 10px 12px 0;transform-origin:left center;
+  background:linear-gradient(315deg,var(--panel) 0 16px,#cdd7db 16px 17px,#e9eef0 17px 30px,transparent 30px),linear-gradient(90deg,rgba(15,124,128,.22) 0,rgba(15,124,128,.22) 4px,rgba(0,0,0,.09) 4px,rgba(0,0,0,0) 30px),var(--panel);
+  box-shadow:6px 6px 0 -1px #fbfcfc,6px 6px 0 0 #c9d3d7,10px 10px 0 -1px #f2f5f6,10px 10px 0 0 #c9d3d7,0 10px 20px rgba(0,0,0,.12)}
+.ob-book.flip-next{animation:optFlipNext .45s ease-out}.ob-book.flip-prev{animation:optFlipPrev .45s ease-out}
+.ob-page{flex:1;min-width:0;min-height:0;display:flex}.ob-page[hidden]{display:none}
+.ob-page.ceph{display:grid}
+.ob-page.of{display:block;overflow-y:auto;overflow-x:hidden;padding-right:6px}.ob-page.of .ob-ta{display:block;min-height:5.6em}
+.of-sec{margin:0 0 12px}.of-sec h4{margin:0 0 6px;font-size:15px;color:var(--accent);border-bottom:1.5px solid var(--accent);padding-bottom:2px;display:inline-block}
+.of-grid{display:grid;grid-template-columns:1fr;gap:6px 24px}.of-grid.two{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+@media (max-width:700px){.of-grid.two{grid-template-columns:1fr}}
+@media (min-width:1100px){.of-grid.col2{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-auto-flow:column;grid-template-rows:repeat(4,auto)}} /* 畫面夠寬：特記事項排成左右兩排，左排由上往下、再接右排 */
+.of-row{display:flex;align-items:center;gap:8px;min-height:36px;font-size:15px}.of-row>span:first-child{flex:none;font-weight:700;color:#333;min-width:10.5em}
+.of-row.of-wide{align-items:flex-start}.of-row.of-wide textarea{flex:1;resize:vertical;font:inherit;font-size:15px;line-height:1.6;padding:6px 8px;border:1px solid var(--line);border-radius:6px}
+.of-in{flex:1;min-width:0;font:inherit;font-size:15px;border:0;border-bottom:1.5px solid #b9c6ca;border-radius:0;padding:4px 2px;background:transparent}.of-in:focus{outline:none;border-bottom-color:var(--accent)}
+.of-num{flex:0 0 6em;text-align:right}.of-mm{flex:0 0 4.5em;text-align:center}
+.of-teeth{flex:0 0 auto;min-width:0;text-align:left;border:0;border-bottom:1.5px solid #b9c6ca;border-radius:0;background:transparent;padding:4px 2px;font:inherit;font-size:15px;font-weight:700;color:var(--ink,#222);cursor:pointer}
+.of-teeth.empty{color:#9aa7ab;font-weight:400}.of-teeth:not(.empty){border-bottom:0}
+.tchart{display:inline-flex;flex-direction:column;gap:1px;padding:3px 4px;border:1px solid #d6dee0;border-radius:6px;background:#fff;vertical-align:middle}
+.tc-row{display:flex;gap:1px}.tc-row b{width:6px;border-left:1.5px dashed #9aa7ab;margin-left:5px}
+.tc-row i{font-style:normal;font-size:10px;font-weight:700;width:19px;height:17px;line-height:17px;text-align:center;border-radius:3px;background:#f1f4f5;color:#a5b0b3}
+.tc-row i.on{background:#0f7c80;color:#fff}.tc-mid{height:0;border-top:1.5px solid #9aa7ab;margin:1px 0}.tc-gap{height:4px}.tc-other{font-size:12px;color:#333}.of-teeth:hover{border-bottom-color:var(--accent)}.of-tooth-ic{font-size:18px}
+.of-sel2{flex:0 0 auto;width:auto;min-width:7em;cursor:pointer;padding:4px 2px}.of-sel{flex:0 0 auto;width:auto;min-width:7em;cursor:pointer;padding:4px 2px}.of-cant-ic{display:inline-flex;border:1px solid #d6dee0;border-radius:6px;background:#fff;padding:2px}
+.of-pr-cant{display:inline-flex!important;align-items:center;gap:4px}.of-pr-cant svg{width:56px;height:28px}
+.of-chips{display:flex;gap:6px}.of-chip{min-width:44px;padding:5px 12px;border-radius:999px;border:1.5px solid #b9c6ca;background:#fff;color:#555;font-weight:700}.of-chip.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.of-chk{gap:6px}.of-chk input{width:20px;height:20px}.of-chk>span:first-child{min-width:0;font-weight:400}
+.of-pr{margin:0 0 6px}.of-pr .of-pr-h{display:block;color:#0f7c80;margin-bottom:2px}.of-pr div{display:inline-block;margin-right:16px}.ob-page.ceph[hidden]{display:none}
+.ob-ta{flex:1;width:100%;box-sizing:border-box;font:inherit;font-size:16px;line-height:1.75;padding:12px 14px;border:1px solid var(--line);border-radius:8px;resize:none;background:#fff;
+  background-image:repeating-linear-gradient(transparent 0 calc(1.75em - 1px),#e8eef0 calc(1.75em - 1px) 1.75em);background-attachment:local;background-position:0 12px}.ceph-h{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.ceph-note-btn{font-size:13px;font-weight:700;border-color:var(--accent);color:var(--accent)}
 .modal.ceph-note-modal{width:min(720px,96vw)}.ceph-note-ta{width:100%;box-sizing:border-box;font:inherit;font-size:15px;line-height:1.6;padding:10px;border:1px solid var(--line);border-radius:8px;resize:vertical}
 .ceph-note-pr{text-align:left;border:1px solid #ccc;border-radius:6px;padding:6px 10px;font-size:12px}.ceph-note-pr div{white-space:pre-wrap;margin-top:2px}
 .ceph{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,3fr) minmax(340px,2fr);gap:10px} /* X 光約 6 成、右邊約 4 成 */
