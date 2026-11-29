@@ -106,6 +106,7 @@ h1{font-size:1.5rem; margin:0; font-weight:700; letter-spacing:.5px; text-wrap:b
 .ctrl{display:flex; gap:8px; flex-wrap:wrap; align-items:center;}
 .sync{font-size:.72rem; color:var(--faint); display:flex; align-items:center; gap:6px;}
 .sync i{width:7px; height:7px; border-radius:50%; background:var(--faint); display:inline-block;}
+.zoomctl{display:inline-flex; gap:2px; align-items:center;} .zoomctl .small{padding:2px 8px; min-width:2em;} #zoomReset{min-width:3.4em; font-variant-numeric:tabular-nums;}
 .sync.live i{background:var(--ok);}
 .sync.local i{background:var(--doc);}
 
@@ -862,6 +863,7 @@ body.gated .shell{display:none;}
     <div class="ctrl">
       <span class="me" id="me" hidden><span id="meEmail"></span><button class="small" id="signOut">登出</button></span>
       <span class="sync" id="sync"><i></i><span>連線中…</span></span>
+      <span class="zoomctl" role="group" aria-label="頁面縮放（只影響這台裝置）"><button class="small" id="zoomOut" aria-label="縮小頁面" title="縮小頁面">－</button><button class="small" id="zoomReset" title="恢復 100%">100%</button><button class="small" id="zoomIn" aria-label="放大頁面" title="放大頁面">＋</button></span>
       <button id="prevMonth" aria-label="上個月">◀ 上個月</button>
       <span id="curMonth" class="cur-month" aria-live="polite"></span>
       <button id="nextMonth" aria-label="下個月">下個月 ▶</button>
@@ -5482,8 +5484,22 @@ function renderInvis(){
 }
 // 表格框的高度：從框的上緣到視窗底部，橫向捲動軸才會留在畫面內
 function invFit(){const w=$('invWrap');if(!w||!w.offsetParent)return;const top=w.getBoundingClientRect().top+window.scrollY;
-  w.style.maxHeight=Math.max(260,Math.floor(window.innerHeight-top-28))+'px';}
+  w.style.maxHeight=Math.max(260,Math.floor((window.innerHeight-top-28)/(pageZoom||1)))+'px';} // 頁面縮放時換算回 CSS 尺寸
 window.addEventListener('resize',()=>invFit());
+// ---------- 頁面縮放（手機、平板也能縮小看整頁；記在這台裝置） ----------
+const ZOOM_KEY='xinhai_page_zoom';
+var pageZoom=1;try{pageZoom=Number(localStorage.getItem(ZOOM_KEY))||1;}catch(e){}
+function applyZoom(z){
+  pageZoom=Math.min(1.5,Math.max(0.5,Math.round(z*10)/10));
+  document.documentElement.style.zoom=pageZoom===1?'':String(pageZoom);
+  $('zoomReset').textContent=Math.round(pageZoom*100)+'%';$('zoomOut').disabled=pageZoom<=0.5;$('zoomIn').disabled=pageZoom>=1.5;
+  try{pageZoom===1?localStorage.removeItem(ZOOM_KEY):localStorage.setItem(ZOOM_KEY,String(pageZoom));}catch(e){}
+  setTimeout(invFit,0);
+}
+$('zoomOut').addEventListener('click',()=>applyZoom(pageZoom-0.1));
+$('zoomIn').addEventListener('click',()=>applyZoom(pageZoom+0.1));
+$('zoomReset').addEventListener('click',()=>applyZoom(1));
+applyZoom(pageZoom);
 document.addEventListener('click',e=>{if(e.target.closest('[data-tab="invis"]'))setTimeout(invFit,0);}); // 切到隱適美分頁時重新計算
 // 新增／修改病患基本資料（日期直接在表格裡填）
 function invOpen(x){
