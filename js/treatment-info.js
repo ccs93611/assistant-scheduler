@@ -775,7 +775,7 @@ const TI_CSS=`
 @media print{.ti-tbl-pics{break-inside:avoid}.ti-tbl-pics figure{flex-basis:71.5mm}}
 .ti-win{display:inline-flex;align-items:center;justify-content:center;width:1.5em;height:1.5em;margin-left:6px;border-radius:50%;background:#f5c542;color:#1a1a1a;font-size:.8em;font-weight:800;vertical-align:.1em}@media print{.ti-win{background:#a86b00;color:#fff}} /* win：該欄每格句尾加「勝」 */
 .ti-tbl-pics figcaption.lbls{position:relative;height:3.2em}.ti-tbl-pics figcaption.lbls span{position:absolute;top:0;transform:translateX(-50%);white-space:nowrap;font-weight:700;color:var(--ink)}.ti-tbl-pics figcaption.lbls small{display:block;font-weight:400;color:var(--muted)}
-.ti-pop-frame{width:min(1000px,100%);height:calc(100vh - 32px);border:0;border-radius:12px;background:#fff;flex:none}
+.ti-pop-frame{width:min(1000px,100%);height:calc(100vh - 32px);border:3px solid #3fb6b9;border-radius:14px;background:#fff;flex:none;box-shadow:0 0 0 6px rgba(63,182,185,.25),0 10px 40px rgba(0,0,0,.6)}
 .ti-link{color:var(--accent);text-decoration:underline;text-decoration-style:dotted;text-underline-offset:3px}
 .ti-tbl-foot{margin:8px 0 2px;padding-left:1.2em;font-size:.92em;line-height:1.6}.ti-tbl-foot li{margin:2px 0}
 .ti-tbl-btn{order:0}
