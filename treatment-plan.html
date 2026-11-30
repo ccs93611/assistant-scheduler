@@ -909,8 +909,9 @@ let allLoaded=false,allLoading=null;
 const srchNorm=s=>String(s||'').toLowerCase().replace(/[^\p{L}\p{N}]/gu,'');
 const idxFields=p=>({name:(p.name||'').trim(),chartNo:(p.chartNo||'').trim(),nameK:srchNorm(p.name),chartK:srchNorm(p.chartNo),no:p.no||'',closedAt:p.closedAt||'',closedYm:(p.closedAt||'').slice(0,7),
   payMonths:[...new Set((p.payments||[]).map(x=>(x.date||'').slice(0,7)).filter(Boolean))].sort(),
+  rcptMonths:[...new Set((p.receipts||[]).map(x=>(x.date||'').slice(0,7)).filter(Boolean))].sort(), // 收據開立月份（統計「收據開立金額」用）
   createdDay:(p.createdAt||'').slice(0,10)}); // createdDay：開立日期（「無繳費且過期比例」依開立日期區間讀取用）
-const IDX_V=3; // 所有舊單都補好上面這些欄位後，settings.idxV 會設成這個版本，統計才能只讀需要的月份
+const IDX_V=4; // 所有舊單都補好上面這些欄位後，settings.idxV 會設成這個版本，統計才能只讀需要的月份
 const DB={
   async put(p){
     if(!fs){await LocalDB.put(p);return}
@@ -2591,6 +2592,35 @@ function perfCsv(ym,asst){
   const csv='﻿'+[['結單日期','類別','姓名','病歷號','種類','牙位','助理','醫師','結單總金額','矯正獎金'],...rows.map(r=>[r.date,r.kind,r.name,r.chartNo,r.cats,r.teeth,r.asst,r.doctor,r.bonus?'':r.amount,r.bonus||''])].map(a=>a.map(q).join(',')).join('\r\n');
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download=`助理業績統計_${ym}${asst?'_'+asst:''}.csv`;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000);
 }
+// 收據開立金額(月)：依收據開立紀錄的開立日期統計
+function rcptRows(ym,doc){
+  const rows=[];
+  for(const p of plans.values())for(const r of p.receipts||[]){
+    if((r.date||'').slice(0,7)!==ym||!r.amount)continue;
+    const d=(p.doctor||'').trim()||'（未填）';if(doc&&d!==doc)continue;
+    rows.push({date:r.date,doctor:d,chartNo:p.chartNo||'',name:p.name||'',amount:r.amount,taken:!!r.taken,handler:r.handler||'',note:r.note||'',planId:p.id});
+  }
+  return rows.sort((a,b)=>a.date.localeCompare(b.date)||a.chartNo.localeCompare(b.chartNo));
+}
+function rcptHtml(ym,doc){
+  const rows=rcptRows(ym,doc);
+  if(!rows.length)return '<p class="hint">這個月沒有收據開立紀錄。</p>';
+  const sum=a=>a.reduce((s,r)=>s+r.amount,0),by=new Map();
+  rows.forEach(r=>{if(!by.has(r.doctor))by.set(r.doctor,[]);by.get(r.doctor).push(r)});
+  const ds=[...by.keys()].sort((a,b)=>a.localeCompare(b,'zh-Hant'));
+  return `<table class="st-tbl"><thead><tr><th>醫師</th><th class="num">筆數</th><th class="num">開立金額</th><th class="num">患者已領</th><th class="num">尚未領取</th></tr></thead><tbody>
+      ${ds.map(d=>{const a=by.get(d);return `<tr><td>${esc(d)}</td><td class="num">${a.length}</td><td class="num">$${money(sum(a))}</td><td class="num">$${money(sum(a.filter(r=>r.taken)))}</td><td class="num">$${money(sum(a.filter(r=>!r.taken)))}</td></tr>`}).join('')}
+    </tbody><tfoot><tr><td>合計</td><td class="num">${rows.length}</td><td class="num">$${money(sum(rows))}</td><td class="num">$${money(sum(rows.filter(r=>r.taken)))}</td><td class="num">$${money(sum(rows.filter(r=>!r.taken)))}</td></tr></tfoot></table>
+    <h4 style="margin-top:14px">明細</h4>
+    <table class="st-tbl inc-tbl"><thead><tr><th>開立日期</th><th>姓名</th><th>病歷號</th><th>醫師</th><th class="num">開立金額</th><th>患者已領</th><th>經手助理</th><th>備註</th></tr></thead><tbody>
+      ${rows.map(r=>`<tr data-st-plan="${esc(r.planId)}" title="點一下打開這張計劃單"><td>${esc(r.date)}</td><td>${esc(r.name)}</td><td>${esc(r.chartNo)}</td><td>${esc(r.doctor)}</td><td class="num">$${money(r.amount)}</td><td>${r.taken?'✔ 已領':'<span class="hint">未領</span>'}</td><td>${esc(r.handler)}</td><td>${esc(r.note)}</td></tr>`).join('')}
+    </tbody><tfoot><tr><td colspan="4">合計</td><td class="num">$${money(sum(rows))}</td><td colspan="3"></td></tr></tfoot></table>`;
+}
+function rcptCsv(ym,doc){
+  const rows=rcptRows(ym,doc),q=v=>`"${String(v??'').replace(/"/g,'""')}"`;
+  const csv='\ufeff'+[['開立日期','姓名','病歷號','醫師','開立金額','患者已領','經手助理','備註'],...rows.map(r=>[r.date,r.name,r.chartNo,r.doctor,r.amount,r.taken?'已領':'未領',r.handler,r.note])].map(a=>a.map(q).join(',')).join('\r\n');
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download=`收據開立金額_${ym}${doc?'_'+doc:''}.csv`;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000);
+}
 function minimizeStats(box){
   const bg=box.parentElement,top=box.scrollTop;bg.classList.add('minimized');
   let btn=$('#statsRestore');if(!btn){btn=document.createElement('button');btn.id='statsRestore';btn.className='btn-primary stats-restore no-print';btn.textContent='📊 回到統計';$('.side-foot').prepend(btn)} // 左下角，「統計」按鈕上方
@@ -2601,7 +2631,7 @@ function openStats(){
   const docs=()=>[...new Set([...staffNames.doctor,...[...plans.values()].map(p=>(p.doctor||'').trim()||'（未填）')])].sort((a,b)=>a.localeCompare(b,'zh-Hant'));
   const assts=()=>[...new Set([...staffNames.assistant,...[...plans.values()].map(p=>(p.assistant||'').trim()||'（未填）')])].sort((a,b)=>a.localeCompare(b,'zh-Hant'));
   modal(`<button class="modal-x" data-x="close" title="關閉">✕</button><h3>統計</h3>
-    <div class="tabs-m">${canSeeIncome()?'<button data-tab="income">醫師自費收入(月)</button><button data-tab="closed">醫師支出助理獎金(月)</button><button data-tab="perf">助理業績統計(月)</button>':''}<button data-tab="exp">無繳費且過期比例</button></div>
+    <div class="tabs-m">${canSeeIncome()?'<button data-tab="income">醫師自費收入(月)</button><button data-tab="closed">醫師支出助理獎金(月)</button><button data-tab="perf">助理業績統計(月)</button><button data-tab="rcpt">收據開立金額(月)</button>':''}<button data-tab="exp">無繳費且過期比例</button></div>
     ${canSeeIncome()?`<div data-pane="income">
       <p class="hint">依繳費紀錄的日期統計，退費以負數列入；繳費紀錄選的項目是矯正類（LH日式矯正、矯正器升級、Invisalign隱適美）時列在「矯正收入」欄，其餘（含維持器、未選項目）列在「其餘自費收入」；「前單轉入」是由計畫變更的舊單轉過來的金額，不算當月收入。點一筆明細可打開該計劃單。</p>
       <div class="st-filters">
@@ -2626,7 +2656,15 @@ function openStats(){
         <label>助理 <select id="pfAsst"><option value="">全部助理</option>${assts().map(d=>`<option>${esc(d)}</option>`).join('')}</select></label>
         <button class="btn-sm" data-x="pfcsv">下載 Excel（CSV）</button> <button class="btn-sm" data-x="print">列印</button>
       </div>
-      <div id="pfOut"></div></div>`:''}
+      <div id="pfOut"></div></div>
+    <div data-pane="rcpt">
+      <p class="hint">依「收據開立紀錄」的開立日期統計當月開立的收據金額，分醫師列出，並區分患者已領、尚未領取。點一筆明細可打開該計劃單。</p>
+      <div class="st-filters">
+        <label>月份 <input type="month" id="rcYm" value="${ym0}"></label>
+        <label>醫師 <select id="rcDoc"><option value="">全部醫師</option>${docs().map(d=>`<option>${esc(d)}</option>`).join('')}</select></label>
+        <button class="btn-sm" data-x="rccsv">下載 Excel（CSV）</button> <button class="btn-sm" data-x="print">列印</button>
+      </div>
+      <div id="rcOut"></div></div>`:''}
     <div data-pane="exp">
     <p class="hint">「無繳費且過期」＝還沒結單、超過有效期限，而且沒有任何繳費紀錄的計劃單。比例＝該人員的無繳費且過期單數 ÷ 該人員全部計劃單數。點數字可在列表中查看這些單。請先選擇開立日期的開始與結束，再按「開始統計」（只讀取該區間的計劃單）。</p>
     <div class="st-filters">
@@ -2648,11 +2686,12 @@ function openStats(){
       else{const m=`<p class="hint">${fi&&ti&&fi>ti?'開始日期不能晚於結束日期。':'選好開立日期的開始與結束後，按「開始統計」。'}</p>`;box.querySelector('#stDoc').innerHTML=m;box.querySelector('#stAsst').innerHTML=m}
       const o=box.querySelector('#incOut');if(o)o.innerHTML=incomeHtml(box.querySelector('#incYm').value,box.querySelector('#incDoc').value);
       const pf=box.querySelector('#pfOut');if(pf)pf.innerHTML=perfHtml(box.querySelector('#pfYm').value,box.querySelector('#pfAsst').value);
+      const rc=box.querySelector('#rcOut');if(rc)rc.innerHTML=rcptHtml(box.querySelector('#rcYm').value,box.querySelector('#rcDoc').value);
       const c2=box.querySelector('#clOut');if(c2)c2.innerHTML=closedHtml(box.querySelector('#clYm').value,box.querySelector('#clDoc').value,box.querySelector('#clAsst').value)};
     // 需要的資料先讀進來再畫：月份統計只讀該月；「無繳費且過期比例」要用到所有單
     const loading=box.querySelector('h3');let busy=0;
     const refresh=()=>{draw();const v=id=>box.querySelector(id)?.value;
-      const need=cur0==='exp'?[expR?loadRange(expR.f,expR.t):null]:[loadMonth(v('#incYm')),loadMonth(v('#clYm')),loadMonth(v('#pfYm'))];
+      const need=cur0==='exp'?[expR?loadRange(expR.f,expR.t):null]:[loadMonth(v('#incYm')),loadMonth(v('#clYm')),loadMonth(v('#pfYm')),loadMonth(v('#rcYm'))];
       busy++;loading.dataset.busy='1';Promise.all(need).then(()=>{if(--busy===0)delete loading.dataset.busy;if(box.isConnected)draw()})};
     refresh();box.addEventListener('input',refresh);box.addEventListener('change',refresh);
     box.addEventListener('click',e=>{
@@ -2660,6 +2699,7 @@ function openStats(){
       if(b&&b.dataset.tab){show(cur0=b.dataset.tab);refresh();return}
       if(b&&b.dataset.x==='expgo'){expR={f:box.querySelector('#stFrom').value,t:box.querySelector('#stTo').value};refresh();return}
       if(e.target.closest('[data-x="close"]')){close();return}
+      if(b&&b.dataset.x==='rccsv'){rcptCsv(box.querySelector('#rcYm').value,box.querySelector('#rcDoc').value);return}
       if(b&&b.dataset.x==='pfcsv'){perfCsv(box.querySelector('#pfYm').value,box.querySelector('#pfAsst').value);return}
       if(b&&b.dataset.x==='clcsv'){closedCsv(box.querySelector('#clYm').value,box.querySelector('#clDoc').value,box.querySelector('#clAsst').value);return}
       if(b&&b.dataset.x==='csv'){incomeCsv(box.querySelector('#incYm').value,box.querySelector('#incDoc').value);return}
@@ -2997,7 +3037,7 @@ const addPlanDoc=d=>{let p;try{p=freezeUnits(JSON.parse(d.data().json))}catch(e)
 function ensureAllLoaded(){
   if(!fs||allLoaded)return Promise.resolve();
   return allLoading||(allLoading=fs.collection('tpPlans').get().then(snap=>{
-    const ups=[];snap.docs.forEach(d=>{const p=addPlanDoc(d);if(p&&canEdit()&&d.data().createdDay===undefined)ups.push(d.ref.update(idxFields(p)))});
+    const ups=[];snap.docs.forEach(d=>{const p=addPlanDoc(d);if(p&&canEdit()&&d.data().rcptMonths===undefined)ups.push(d.ref.update(idxFields(p)))});
     allLoaded=true;renderList();
     if(canPrice()&&settings.idxV!==IDX_V)Promise.all(ups).then(()=>{settings.idxV=IDX_V;saveSettings()}).catch(()=>{});
   }).catch(e=>{allLoading=null;alert('載入舊單失敗：'+e.message)}));
@@ -3008,7 +3048,7 @@ function loadMonth(ym){
   if(!fs||allLoaded||!ym)return Promise.resolve();
   if(settings.idxV!==IDX_V)return ensureAllLoaded();
   if(!loadedMonths.has(ym)){const col=fs.collection('tpPlans');
-    loadedMonths.set(ym,Promise.all([col.where('payMonths','array-contains',ym).get(),col.where('closedYm','==',ym).get()])
+    loadedMonths.set(ym,Promise.all([col.where('payMonths','array-contains',ym).get(),col.where('closedYm','==',ym).get(),col.where('rcptMonths','array-contains',ym).get()])
       .then(sn=>{sn.forEach(x=>x.docs.forEach(addPlanDoc));renderList()}).catch(e=>{loadedMonths.delete(ym);alert('讀取統計資料失敗：'+e.message)}))}
   return loadedMonths.get(ym);
 }
