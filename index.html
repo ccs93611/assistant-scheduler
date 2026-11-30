@@ -916,6 +916,7 @@ body.gated .shell{display:none;}
       <button type="button" class="tab-grp-btn" aria-haspopup="menu" aria-expanded="false">出勤</button>
       <div class="tab-menu" role="menu" hidden>
         <button role="menuitem" data-tab="att" id="attTabBtn">助理出勤</button>
+        <button role="menuitem" data-tab="attrules" id="attRulesTabBtn">出勤規則</button>
         <button role="menuitem" data-tab="otrev" id="otRevTabBtn">加班審核</button>
       </div>
     </div>
@@ -1231,7 +1232,7 @@ body.gated .shell{display:none;}
         <div class="card">
           <div class="lv-title-row"><h2 id="attTitle" style="margin:0">出勤統計</h2><span style="flex:1"></span><button class="small primary" data-padd="" data-pany="1" data-w>＋ 補登打卡</button> <button class="small" id="attToPay" data-w>帶入薪資（遲到、早退、加班）</button></div>
           <p class="desc">每一診都要打上班卡與下班卡。「應出勤」只算到今天為止、扣除請假的診次；「完整」是上下班卡都有的診數；出勤率＝完整 ÷ 應出勤。遲到＝上班卡晚於開診時間（超過寬限才算）；早退＝下班卡早於結束時間。<span class="mgr-only">點人員看每天的明細、補登或作廢打卡。</span></p>
-          <p class="hint att-bad" id="attAbsNote" style="margin:0 0 8px" hidden>尚未設定「曠職起算日」，目前不計算曠職。請到下方「出勤規則 → 遲到與早退」設定開始計算曠職的日期。</p>
+          <p class="hint att-bad" id="attAbsNote" style="margin:0 0 8px" hidden>尚未設定「曠職起算日」，目前不計算曠職。請到「出勤 → 出勤規則」的「遲到與早退」設定開始計算曠職的日期。</p>
           <div class="scroll-x"><table class="list" id="attTable"></table></div>
         </div>
         <div class="card" id="attDetail" hidden></div>
@@ -1261,11 +1262,6 @@ body.gated .shell{display:none;}
           </div>
           <div class="scroll-x" id="attLogBox" style="max-height:480px;overflow-y:auto"><table class="list" id="attLog"></table></div>
         </div>
-        <div class="card" id="attRulesCard">
-          <div class="lv-title-row"><h2 style="margin:0">出勤規則</h2><button type="button" class="small" id="attRulesEdit" data-w>修改</button></div>
-          <p class="desc">打卡裝置也會用這些設定顯示遲到／早退提示；不在可打卡時段內的上班卡、下班卡按鈕會變灰色無法選擇。晚班在「晚班可下班時間」之後打下班卡不算早退。</p>
-          <div id="attRules"></div>
-        </div>
         <div class="card" id="devCard">
           <div class="lv-title-row"><h2 style="margin:0">打卡裝置</h2><span style="flex:1"></span><a class="small btn-link" href="devices.html" onclick="openDevicesModal();return false" id="devPageLink" hidden title="打卡裝置、治療計劃單與耗材的設備認證（只有超級管理員）">🔐 設備認證頁</a> <a class="small btn-link" href="app.html" target="_blank" rel="noopener">下載打卡 App（最新版）</a></div>
           <p class="desc">在診所的平板開啟「新海打卡」App（或 <code id="kioskUrl"></code>），畫面會顯示裝置編號（App）或裝置代碼（用瀏覽器開啟時），在這裡核准後才能打卡；App 一律以裝置編號核准，裝置代碼變了也不用重新核准。臉部登錄在打卡裝置上進行（右上角 ⚙，需要下面的管理密碼）。</p>
@@ -1280,6 +1276,16 @@ body.gated .shell{display:none;}
     </section>
 
     <section id="tab-lottery" hidden><div id="lotRoot"></div></section>
+    <section id="tab-attrules" hidden>
+      <div class="stack">
+        <div class="card" id="attRulesCard">
+          <div class="lv-title-row"><h2 style="margin:0">出勤規則</h2><button type="button" class="small" id="attRulesEdit" data-w>修改</button></div>
+          <p class="desc">打卡裝置也會用這些設定顯示遲到／早退提示；不在可打卡時段內的上班卡、下班卡按鈕會變灰色無法選擇。晚班在「晚班可下班時間」之後打下班卡不算早退。</p>
+          <div id="attRules"></div>
+        </div>
+      </div>
+    </section>
+
     <section id="tab-pay" hidden>
       <div class="stack">
         <div class="card pay-month-bar">
@@ -2609,7 +2615,7 @@ function renderAll(){
   ['prevMonth','curMonth','thisMonth','nextMonth','undoBtn','tplBtn','autoBtn','clearMonthBtn','clearDocBtn','exportBtn'].forEach(id=>$(id).style.display=prefs.tab==='schedule'&&(canWrite||!['undoBtn','tplBtn','autoBtn','clearMonthBtn','clearDocBtn'].includes(id))?'':'none'); // 沒有排班權限時排班用的按鈕直接隱藏
   $('undoBtn').disabled=!canWrite||!schedHist.length||viewingLocked();
   if(prefs.tab==='pay'&&!canSeePay())prefs.tab='schedule';
-  $('attTabBtn').hidden=!(canWrite||viewOnlyAssistant());
+  $('attTabBtn').hidden=!(canWrite||viewOnlyAssistant());$('attRulesTabBtn').hidden=!canWrite;if(prefs.tab==='attrules'&&!canWrite)prefs.tab='schedule';
   [['assistant','leaveTabBtn','助理請假'],['doctor','docleaveTabBtn','醫師請假']].forEach(([role,bid,lb])=>{const n=leaveReqs.filter(r=>r.status==='pending'&&(canWrite||r.staffId===myStaffId())&&byId(r.staffId)?.role===role).length+(role==='assistant'?fcReqs.filter(r=>r.status==='pending'&&(canWrite||r.staffId===myStaffId())).length:0),m=role==='assistant'?missingProofs().length:0;$(bid).textContent=n||m?`${lb}（${[n?n:'',m?`缺證明 ${m}`:''].filter(Boolean).join('・')}）`:lb;});
   {const show=canSeeOtRev(),n=otRevList('pending').length;$('otRevTabBtn').hidden=!show;$('otRevTabBtn').textContent=n?`加班審核（${n}）`:'加班審核';if(prefs.tab==='otrev'&&!show)prefs.tab='schedule';}
   if(prefs.tab==='att'&&!canWrite&&!viewOnlyAssistant())prefs.tab='schedule';
@@ -2620,7 +2626,7 @@ function renderAll(){
   document.querySelectorAll('nav.tabs button').forEach(t=>t.setAttribute('aria-selected',String(t.dataset.tab===prefs.tab)));
   document.body.classList.toggle('view-only',viewOnly());document.body.classList.toggle('low-perm',lowPerm());
   if(lowPerm()){const ok=viewTabs();document.querySelectorAll('nav.tabs button[data-tab]').forEach(b=>{if(!ok.includes(b.dataset.tab))b.hidden=true;});if(!ok.includes(prefs.tab))prefs.tab='schedule';}
-  else document.querySelectorAll('nav.tabs button[data-tab]').forEach(b=>{if(!['pay','payrules','nathol','att','otrev','cscheck','implant','invis'].includes(b.dataset.tab))b.hidden=false;});
+  else document.querySelectorAll('nav.tabs button[data-tab]').forEach(b=>{if(!['pay','payrules','nathol','att','attrules','otrev','cscheck','implant','invis'].includes(b.dataset.tab))b.hidden=false;});
   // 排休抽籤：暫時只開放給超級管理員（之後要開放時拿掉這段即可）
   {const lb=document.querySelector('nav.tabs button[data-tab="lottery"]');if(!superOK()){lb.hidden=true;if(prefs.tab==='lottery')prefs.tab='schedule';}}
   // 下拉分頁群組：按鈕顯示「群組名・目前分頁」與底下各分頁括號內數字的加總（例如待審、缺證明）；底下分頁都看不到時整組隱藏
@@ -2631,7 +2637,7 @@ function renderAll(){
     // 只有一項看得到時不用下拉：按鈕直接顯示那一頁的名稱（含括號數字），點了就切過去
     g.classList.toggle('single',vis.length===1);btn.setAttribute('aria-haspopup',vis.length===1?'false':'menu');
     btn.innerHTML=vis.length===1?esc(vis[0].textContent):`${esc(g.dataset.grp)}${curName&&curName!==g.dataset.grp?'・'+esc(curName):''}${badge?`（${badge}）`:''}<span class="dd-car">▾</span>`;});
-  ['schedule','docleave','leave','lottery','holidays','stats','duty','att','otrev','cscheck','implant','invis','pay','payrules','nathol','settings','rules'].forEach(t=>$('tab-'+t).hidden=t!==prefs.tab);
+  ['schedule','docleave','leave','lottery','holidays','stats','duty','att','attrules','otrev','cscheck','implant','invis','pay','payrules','nathol','settings','rules'].forEach(t=>$('tab-'+t).hidden=t!==prefs.tab);
   const counts=monthCounts(mi);
   renderPool(counts,mi);
   if(prefs.tab==='schedule') renderSchedule(mi);
@@ -2653,6 +2659,7 @@ function renderAll(){
   if(db&&(prefs.tab==='schedule')!==presOn||presOn&&presLast!==monthInfo().ym+schedViewOf()){presLast=monthInfo().ym+schedViewOf();setTimeout(presenceTick,0);}
   renderPresence();
   if(prefs.tab==='att') renderAtt(mi);
+  if(prefs.tab==='attrules') renderAttRules();
   if(prefs.tab==='otrev') renderOtRev();
   if(prefs.tab==='cscheck') renderCs();
   if(prefs.tab==='implant') renderImplant();
@@ -6193,6 +6200,40 @@ function openPunchPhoto(id){
   ov.addEventListener('keydown',e=>{if(e.key==='ArrowLeft'){e.preventDefault();step(-1);}else if(e.key==='ArrowRight'){e.preventDefault();step(1);}});
   show();
 }
+function renderAttRules(){
+  const C=attCfg();
+  // 出勤規則：分成四組，每組欄位等寬對齊；說明放在欄位下方
+  // 平常鎖定（欄位不能改），按「修改」才能編輯，改完按「鎖定」
+  {const dis=canWrite&&attRulesUnlocked?'':' disabled';
+  $('attRulesEdit').textContent=attRulesUnlocked?'鎖定':'修改';$('attRulesEdit').classList.toggle('primary',attRulesUnlocked);$('attRulesCard').classList.toggle('ar-locked',!attRulesUnlocked);
+  const num=(k,label,hint,attrs='step="1" min="0"')=>`<div class="ar-field"><label for="ar-${k}">${label}</label><input id="ar-${k}" type="number" data-attcfg="${k}" value="${esc(C[k])}" ${attrs}${dis}><small>${hint}</small></div>`;
+  const date=(k,label,hint)=>`<div class="ar-field"><label for="ar-${k}">${label}</label><input id="ar-${k}" type="date" data-attcfg="${k}" value="${esc(C[k]||'')}"${dis}><small>${hint}</small></div>`;
+  const time=(k,label,hint)=>`<div class="ar-field"><label for="ar-${k}">${label}</label><input id="ar-${k}" type="time" data-attcfg="${k}" value="${esc(C[k]||'')}"${dis}><small>${hint}</small></div>`;
+  const chk=(k,label,hint)=>`<div class="ar-field ar-chk"><label for="ar-${k}">${label}</label><span class="ar-box"><input id="ar-${k}" type="checkbox" data-attcfg="${k}" ${C[k]?'checked':''}${dis}></span><small>${hint}</small></div>`;
+  const grp=(title,body)=>`<section class="ar-group"><h4>${title}</h4><div class="ar-grid">${body}</div></section>`;
+  if(!$('attRules').contains(document.activeElement))$('attRules').innerHTML=
+    grp('遲到與早退',
+      num('graceIn','遲到寬限（分鐘）','晚於開診超過這個分鐘數才算遲到，算遲到時從開診起算全部分鐘')+
+      num('graceOut','早退寬限（分鐘）','早於結束超過這個分鐘數才算早退')+
+      time('nightOut','晚班可下班時間','之後打下班卡不算早退；清空則以 21:30 為準')+
+      date('absentFrom','曠職起算日','這天起，上下班卡都沒打又沒請假的診算曠職；空白＝不計曠職'))+
+    grp('可打卡時段',
+      num('inBefore','上班卡：開診前（分鐘）','開診前多久開始可以打上班卡')+
+      num('inAfter','上班卡：開診後（分鐘）','開診後多久內還可以打上班卡')+
+      num('outBefore','下班卡：結束前（分鐘）','結束前多久開始可以打下班卡')+
+      num('outAfter','下班卡：結束後（分鐘）','結束後多久內還可以打下班卡'))+
+    grp('打卡裝置',
+      num('thr','臉部辨識門檻','0.4–0.9，越高越嚴格；建議 0.55–0.65','step="0.01" min="0.4" max="0.9"')+
+      num('dupMin','重複打卡限制（分鐘）','同一班同一種卡在這段時間內不能重複打；0＝不限制')+
+      chk('photo','打卡時保存臉部小照片','打卡時存一張小照片，供核對代打卡')+
+      chk('noScreen','偵測到手機或螢幕就拒絕打卡','臉出現在手機、平板、筆電或螢幕畫面裡時不能打卡；臉太靠近鏡頭時也會請對方退後，避免看不到手機邊框')+
+      chk('scrDebug','打卡機顯示螢幕特徵分數（校正用）','在打卡機畫面左下角顯示摩爾紋、反光、發光、閃爍與總分，方便現場用真人與手機比較')+
+      num('scrThr','螢幕特徵門檻','0～1；總分達到這個值算「疑似螢幕」，打卡紀錄會標紅','step="0.05" min="0" max="1"')+
+      chk('scrBlock','螢幕特徵太明顯就拒絕打卡（實驗）','總分達到門檻時拒絕打卡；請先開「顯示分數」現場校正門檻，確認真人不會被擋再開啟'))+
+    grp('加班',
+      num('otAsk','詢問加班（分鐘）','下班晚於結束超過這個分鐘數，詢問是否申請加班；0＝不詢問')+
+      num('revokeDays','撤銷核准期限（天）','核准後幾天內可以撤銷核准；0＝不限制'));}
+}
 function renderAtt(mi){
   attSubscribe(mi);
   if(lowPerm())attSel=myStaffId();
@@ -6239,38 +6280,6 @@ function renderAtt(mi){
   }
   renderAttLog(mi);
   renderOt(mi);
-  // 規則
-  // 出勤規則：分成四組，每組欄位等寬對齊；說明放在欄位下方
-  // 平常鎖定（欄位不能改），按「修改」才能編輯，改完按「鎖定」
-  {const dis=canWrite&&attRulesUnlocked?'':' disabled';
-  $('attRulesEdit').textContent=attRulesUnlocked?'鎖定':'修改';$('attRulesEdit').classList.toggle('primary',attRulesUnlocked);$('attRulesCard').classList.toggle('ar-locked',!attRulesUnlocked);
-  const num=(k,label,hint,attrs='step="1" min="0"')=>`<div class="ar-field"><label for="ar-${k}">${label}</label><input id="ar-${k}" type="number" data-attcfg="${k}" value="${esc(C[k])}" ${attrs}${dis}><small>${hint}</small></div>`;
-  const date=(k,label,hint)=>`<div class="ar-field"><label for="ar-${k}">${label}</label><input id="ar-${k}" type="date" data-attcfg="${k}" value="${esc(C[k]||'')}"${dis}><small>${hint}</small></div>`;
-  const time=(k,label,hint)=>`<div class="ar-field"><label for="ar-${k}">${label}</label><input id="ar-${k}" type="time" data-attcfg="${k}" value="${esc(C[k]||'')}"${dis}><small>${hint}</small></div>`;
-  const chk=(k,label,hint)=>`<div class="ar-field ar-chk"><label for="ar-${k}">${label}</label><span class="ar-box"><input id="ar-${k}" type="checkbox" data-attcfg="${k}" ${C[k]?'checked':''}${dis}></span><small>${hint}</small></div>`;
-  const grp=(title,body)=>`<section class="ar-group"><h4>${title}</h4><div class="ar-grid">${body}</div></section>`;
-  if(!$('attRules').contains(document.activeElement))$('attRules').innerHTML=
-    grp('遲到與早退',
-      num('graceIn','遲到寬限（分鐘）','晚於開診超過這個分鐘數才算遲到，算遲到時從開診起算全部分鐘')+
-      num('graceOut','早退寬限（分鐘）','早於結束超過這個分鐘數才算早退')+
-      time('nightOut','晚班可下班時間','之後打下班卡不算早退；清空則以 21:30 為準')+
-      date('absentFrom','曠職起算日','這天起，上下班卡都沒打又沒請假的診算曠職；空白＝不計曠職'))+
-    grp('可打卡時段',
-      num('inBefore','上班卡：開診前（分鐘）','開診前多久開始可以打上班卡')+
-      num('inAfter','上班卡：開診後（分鐘）','開診後多久內還可以打上班卡')+
-      num('outBefore','下班卡：結束前（分鐘）','結束前多久開始可以打下班卡')+
-      num('outAfter','下班卡：結束後（分鐘）','結束後多久內還可以打下班卡'))+
-    grp('打卡裝置',
-      num('thr','臉部辨識門檻','0.4–0.9，越高越嚴格；建議 0.55–0.65','step="0.01" min="0.4" max="0.9"')+
-      num('dupMin','重複打卡限制（分鐘）','同一班同一種卡在這段時間內不能重複打；0＝不限制')+
-      chk('photo','打卡時保存臉部小照片','打卡時存一張小照片，供核對代打卡')+
-      chk('noScreen','偵測到手機或螢幕就拒絕打卡','臉出現在手機、平板、筆電或螢幕畫面裡時不能打卡；臉太靠近鏡頭時也會請對方退後，避免看不到手機邊框')+
-      chk('scrDebug','打卡機顯示螢幕特徵分數（校正用）','在打卡機畫面左下角顯示摩爾紋、反光、發光、閃爍與總分，方便現場用真人與手機比較')+
-      num('scrThr','螢幕特徵門檻','0～1；總分達到這個值算「疑似螢幕」，打卡紀錄會標紅','step="0.05" min="0" max="1"')+
-      chk('scrBlock','螢幕特徵太明顯就拒絕打卡（實驗）','總分達到門檻時拒絕打卡；請先開「顯示分數」現場校正門檻，確認真人不會被擋再開啟'))+
-    grp('加班',
-      num('otAsk','詢問加班（分鐘）','下班晚於結束超過這個分鐘數，詢問是否申請加班；0＝不詢問')+
-      num('revokeDays','撤銷核准期限（天）','核准後幾天內可以撤銷核准；0＝不限制'));}
   // 裝置
   // 有裝置編號（App）的平板一律以裝置編號為準、不看裝置代碼：同一台平板只列一列，核准／停用都綁裝置編號
   // 沒有裝置編號（瀏覽器開啟）的才用裝置代碼核准
