@@ -6337,7 +6337,7 @@ function devRows(){
     const from=[...(ks.length?['k']:[]),...new Set(ts.map(x=>x.from||'tp'))];
     const by=[th,h,...ts,...ks].find(x=>x&&x.approved&&x.approvedBy);
     return {...r,hid,h,th,k,t,ks,ts,on,wait:!!(ks.length||ts.length)&&!everOk,at,model,name,from,by};
-  }).sort((x,y)=>(y.wait-x.wait)||(y.at-x.at));
+  }).sort((x,y)=>(!x.name-!y.name)||x.name.localeCompare(y.name,'zh-Hant',{numeric:true})||(y.at-x.at)); // 依名稱排序，未命名的放最後
 }
 const devIdText=r=>r.hid?`裝置編號 <b>${esc(hwShort(r.hid))}</b>${r.model?`（${esc(r.model)}）`:''}`:`代碼 <b>${esc(r.t?.code||(r.k?devShort(r.kIds[0]):devCode(r.tIds[0])))}</b>`;
 function renderDevices(){
