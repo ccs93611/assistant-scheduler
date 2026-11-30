@@ -247,7 +247,9 @@ service cloud.firestore {
     }
     function grabOn(ym) {
       let G = get(/databases/$(database)/documents/grab/$(ym)).data;
-      return G.status == 'open' && request.time.toMillis() >= G.openAt && mySid() in G.participants;
+      // closeAt（停搶時間，0＝管理者手動結束）到了就不能再改
+      return G.status == 'open' && request.time.toMillis() >= G.openAt && mySid() in G.participants
+        && (G.get('closeAt', 0) == 0 || request.time.toMillis() < G.closeAt);
     }
     match /grabDay/{id} {
       allow read: if canView();
