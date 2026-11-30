@@ -243,6 +243,7 @@ table.grid{border-collapse:collapse; width:100%; min-width:1000px;}
 .pal.ul{border-left-width:2px;border-bottom-width:2px;}.pal.ur{border-right-width:2px;border-bottom-width:2px;}
 .pal.ll{border-left-width:2px;border-top-width:2px;}.pal.lr{border-right-width:2px;border-top-width:2px;}
 .att-mute{color:var(--faint);}
+.note-at{font-size:.66rem; line-height:1.2; color:var(--faint); white-space:nowrap; margin-top:1px;} /* 請假列表備註的填寫時間 */
 /* 排休抽籤 */
 .lot-bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 20px;background:var(--accent-soft);border-radius:10px;padding:10px 14px;margin:0 0 12px;}
 .lot-cd b{font-variant-numeric:tabular-nums;font-size:1.1rem;color:var(--accent);}
@@ -2734,6 +2735,8 @@ const schedViewOf=()=>schedAuto?(baselines[monthInfo().ym]?'live':'orig'):(prefs
 // 目前畫面是否為不能編輯的狀態：已定案的原始班表，或尚未產生的異動班表
 const viewingLocked=()=>{if(prefs.tab!=='schedule')return false;const b=baselines[monthInfo().ym];return schedViewOf()==='orig'?!!b:!b;};
 const fmtAt=t=>{const d=new Date(t);return `${d.getFullYear()}/${d.getMonth()+1}/${d.getDate()} ${pad(d.getHours())}:${pad(d.getMinutes())}`;};
+// 請假列表的備註下方以小字顯示填寫時間（今年省略年份）
+const noteAtHtml=l=>{const t=l&&l.note?(l.noteAt||l.reqAt||l.createdAt):0;if(!t)return '';const d=new Date(t);return `<div class="note-at" title="備註填寫時間 ${fmtAt(t)}">${d.getFullYear()===new Date().getFullYear()?'':d.getFullYear()+'/'}${d.getMonth()+1}/${d.getDate()} ${pad(d.getHours())}:${pad(d.getMinutes())}</div>`;};
 function renderSchedule(mi){
   const view=schedViewOf(),b=baselines[mi.ym];
   document.querySelectorAll('#schedViewSeg [data-view]').forEach(x=>x.setAttribute('aria-pressed',String(x.dataset.view===view)));
@@ -2881,7 +2884,7 @@ function renderFamilyCare(mi){
         <td style="white-space:nowrap"><input type="time" data-e="start" value="${l.start||''}" aria-label="開始時間" style="width:auto"> – <input type="time" data-e="end" value="${l.end||''}" aria-label="結束時間" style="width:auto"></td>
         <td class="num" data-e="calc">${l.hours} 小時</td><td><input data-e="note" value="${esc(l.note||'')}" aria-label="備註"></td>
         <td class="num" style="white-space:nowrap"><button class="small primary" data-fcsave="${l.id}">儲存</button> <button class="small" data-fccancel>取消</button></td></tr>`;
-      return `<tr data-date="${l.date}" data-fcid="${l.id}"${l._req?' class="fc-req"':''}><td>${md(d)}（${DAYS[(d.getDay()+6)%7]}）</td>${canWrite?`<td>${esc(fullName(byId(l.staffId)))}</td>`:''}<td>${sh?sh.name:'—'}</td><td>${l.start&&l.end?`${l.start}–${l.end}`:'—'}</td><td class="num">${l.hours} 小時${l.mid?'<br><small class="att-mute">中途至當診結束</small>':''}${proofBadge(l.staffId,l.date,'家庭照顧假')}</td><td>${esc(l.note||'')}</td><td class="num" style="white-space:nowrap">${(()=>{const pr=l._req?l:fcPendOf(l),own=canLeaveFor(l.staffId);
+      return `<tr data-date="${l.date}" data-fcid="${l.id}"${l._req?' class="fc-req"':''}><td>${md(d)}（${DAYS[(d.getDay()+6)%7]}）</td>${canWrite?`<td>${esc(fullName(byId(l.staffId)))}</td>`:''}<td>${sh?sh.name:'—'}</td><td>${l.start&&l.end?`${l.start}–${l.end}`:'—'}</td><td class="num">${l.hours} 小時${l.mid?'<br><small class="att-mute">中途至當診結束</small>':''}${proofBadge(l.staffId,l.date,'家庭照顧假')}</td><td>${esc(l.note||'')}${noteAtHtml(l)}</td><td class="num" style="white-space:nowrap">${(()=>{const pr=l._req?l:fcPendOf(l),own=canLeaveFor(l.staffId);
         if(l._req)return `<span class="pill warn">待審核</span>${own?` <button class="small" data-fcwd="${l.id}">撤回</button>`:''}`;
         const tag=pr?`<span class="pill warn">${pr.kind==='cancel'?'等待核准刪除':'等待核准變更'}</span> `:'';
         if(pr&&!canWrite)return tag+(own?`<button class="small" data-fcwd="${pr.id}">撤回申請</button>`:'');
@@ -3145,7 +3148,7 @@ function renderLeave(mi,roles){
             <td><input data-e="note" value="${esc(l.note||'')}" aria-label="備註"></td><td></td>
             <td class="num" style="white-space:nowrap"><button class="small primary" data-lvsave="${l.id}">儲存</button> <button class="small" data-lvcancel>取消</button></td></tr>`;
         }
-        return `<tr data-date="${l.date}" data-lvid="${l.id}"${faded(l)?` class="faded" title="${whenOf(l)==='after'?'事後':'事前'}登記的請假，請切換到「${whenOf(l)==='after'?'事後':'事前'}」修改"`:''}><td>${md(d)}（${DAYS[dow]}）</td>${canWrite?`<td>${esc(fullName(byId(l.staffId)))}</td>`:''}<td>${shTxt}</td><td>${l.type?`<span class="pill${role==='doctor'?' doc':''}">${esc(l.type)}</span>`:''}${role==='assistant'&&l.type==='生理假'?(s=>s?` <span class="pill warn">${s>=(l.shifts||[]).length?'視同病假':`${s} 診視同病假`}</span>`:'')(menSickShifts(l)):''}${role==='assistant'&&!faded(l)?proofBadge(l.staffId,l.date,l.type):''}</td><td>${esc(l.note||'')}</td>
+        return `<tr data-date="${l.date}" data-lvid="${l.id}"${faded(l)?` class="faded" title="${whenOf(l)==='after'?'事後':'事前'}登記的請假，請切換到「${whenOf(l)==='after'?'事後':'事前'}」修改"`:''}><td>${md(d)}（${DAYS[dow]}）</td>${canWrite?`<td>${esc(fullName(byId(l.staffId)))}</td>`:''}<td>${shTxt}</td><td>${l.type?`<span class="pill${role==='doctor'?' doc':''}">${esc(l.type)}</span>`:''}${role==='assistant'&&l.type==='生理假'?(s=>s?` <span class="pill warn">${s>=(l.shifts||[]).length?'視同病假':`${s} 診視同病假`}</span>`:'')(menSickShifts(l)):''}${role==='assistant'&&!faded(l)?proofBadge(l.staffId,l.date,l.type):''}</td><td>${esc(l.note||'')}${noteAtHtml(l)}</td>
           <td>${clash.length?`<span class="pill warn">已排${SHIFTS.filter(s=>clash.includes(s.id)).map(s=>s.short).join('、')}班</span>`:'<span class="pill">無衝突</span>'}${pendOf(l)?`<div><span class="pill warn">${pendOf(l).kind==='cancel'?'等待核准刪除':'等待核准變更'}</span></div>`:''}</td>
           <td class="num" style="white-space:nowrap">${faded(l)?`<span class="pill">${whenOf(l)==='after'?'事後':'事前'}</span>`:!canWrite&&needReview(l.staffId)&&pastLeave(l)?`<span class="att-mute" style="font-size:.75rem">已過去</span>`:pendOf(l)&&!canWrite?(viewOnly()?'':`<button class="small" data-lrwithdraw="${pendOf(l).id}">撤回申請</button>`):canLeaveFor(l.staffId)?`<button class="small" data-editleave="${l.id}">變更</button> <button class="small danger" data-delleave="${l.id}">刪除</button>`:''}</td></tr>`;
       }).join(''):`<tr><td colspan="${canWrite?7:6}" class="empty">${lvFiltered?'沒有符合篩選的紀錄。':`${lr.label}還沒有${ROLE[role]}${word}紀錄。`}</td></tr>`)+'</tbody>';
@@ -7370,7 +7373,7 @@ $('fcTable').addEventListener('click',e=>{
     {const clash=fcVsLeave(old.staffId,q('date'),{start:q('start'),end:q('end'),shift:q('shift')||null});if(clash){toast(clash,'warn');return;}}
     if(!q('note').trim()){toast('請填寫家庭照顧假的事由。','warn');return;}
     editingFc=null;
-    store.putFc(Object.assign({},old,{date:q('date'),shift:q('shift')||null,start:q('start'),end:q('end'),hours:c.hours,mid:!!c.mid,note:q('note').trim()}));
+    store.putFc(Object.assign({},old,{date:q('date'),shift:q('shift')||null,start:q('start'),end:q('end'),hours:c.hours,mid:!!c.mid,note:q('note').trim()},q('note').trim()!==(old.note||'')?{noteAt:Date.now()}:{}));
     toast(needReview(old.staffId)?`已送出變更家庭照顧假的申請（${c.hours} 小時），管理者核准前原本的紀錄仍然有效。`:`已變更家庭照顧假，共 ${c.hours} 小時。`);return;
   }
   const b=e.target.closest('[data-delfc]');if(b){const o=familyCare.find(x=>x.id===b.dataset.delfc);store.delFc(b.dataset.delfc);if(o&&needReview(o.staffId))toast('已送出刪除家庭照顧假的申請，管理者核准前原本的紀錄仍然有效。');}
@@ -7414,7 +7417,7 @@ document.querySelectorAll('.leave-table').forEach(tb=>tb.addEventListener('click
     if(leaves.some(x=>x.id!==old.id&&x.staffId===old.staffId&&x.date===date)){toast(`${codeOf(old.staffId)} 在 ${date.slice(5).replace('-','/')} 已經有${byId(old.staffId)?.role==='doctor'?'休假':'請假'}紀錄。`,'warn');return;}
     if(byId(old.staffId)?.role==='assistant'){const clash=leaveVsFc(old.staffId,date,isWholeDay(old)?SHIFTS.map(s=>s.id):shifts);if(clash){toast(clash,'warn');return;}}
     editingLeave=null;
-    store.putLeave(Object.assign({},old,{date,shifts,type:row.querySelector('[data-e=type]').value,note:row.querySelector('[data-e=note]').value.trim()}));
+    store.putLeave(Object.assign({},old,{date,shifts,type:row.querySelector('[data-e=type]').value,note:row.querySelector('[data-e=note]').value.trim()},row.querySelector('[data-e=note]').value.trim()!==(old.note||'')?{noteAt:Date.now()}:{}));
     toast(byId(old.staffId)?.role==='doctor'?'已變更休假。':'已變更請假。');return;
   }
   const b=e.target.closest('[data-delleave]');if(b&&contLeave(leaves.find(x=>x.id===b.dataset.delleave))){const l=leaves.find(x=>x.id===b.dataset.delleave);if(needReview(l.staffId)&&pastLeave(l)){toast(pastMsg,'warn');return;}cancelCont(l);return;}
