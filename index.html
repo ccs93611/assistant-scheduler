@@ -283,7 +283,7 @@ table.nh-table tr.nh-del td{background:var(--warn-soft);}
 .lot-chips i{width:16px;height:16px;border-radius:50%;background:var(--doc);box-shadow:inset 0 0 0 3px rgba(255,255,255,.35);}
 .lot-chips i.used{background:transparent;box-shadow:inset 0 0 0 2px var(--doc);}
 .lot-chips span{color:var(--sub);font-size:.8rem;margin-left:6px;}
-.lot-cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin-top:14px;padding:8px;border:1.5px solid var(--day-line);border-radius:12px;background:var(--slot);}
+.lot-cal{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px;margin-top:14px;padding:8px;border:1.5px solid var(--day-line);border-radius:12px;background:var(--slot);}
 .lot-dow{text-align:center;font-size:.8rem;font-weight:700;color:var(--accent-ink);background:var(--accent);border-radius:6px;padding:4px 0;margin-bottom:2px;}
 .lot-day{position:relative;min-height:74px;border:1px solid var(--day-line);border-radius:8px;padding:4px 5px;background:var(--panel);font-size:.72rem;}
 .lot-day.off{background:var(--slot);color:var(--faint);}
@@ -316,7 +316,17 @@ table.nh-table tr.nh-del td{background:var(--warn-soft);}
 .game-pick{display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px; margin:0 0 14px;} .game-pick .seg button{padding:5px 16px; font-size:.85rem;} .game-pick small{color:var(--faint); font-size:.72rem;}
 .grab-cal .lot-day.can{border-color:var(--accent); box-shadow:inset 0 0 0 1px var(--accent);}
 .grab-cal .lot-day.can:hover{background:var(--accent-soft);}
-.lot-day.full{opacity:.45;}
+.lot-day.full,.lot-day.dim{opacity:.45;}
+.grab-lock-btn{order:9;} .grab-lock-btn.on{border-color:var(--warn);color:var(--warn);}
+/* 鎖定全螢幕：狀態列＋月曆固定滿版、不能捲動（點擊照常），格子平均分配高度 */
+body.grab-locked{overflow:hidden; overscroll-behavior:none;}
+.grab-play.locked{position:fixed; inset:0; z-index:45; background:var(--bg); display:flex; flex-direction:column; overflow:hidden; touch-action:none; overscroll-behavior:none;
+  padding:calc(env(safe-area-inset-top,0px) + 8px) calc(env(safe-area-inset-right,0px) + 8px) calc(env(safe-area-inset-bottom,0px) + 8px) calc(env(safe-area-inset-left,0px) + 8px);}
+.grab-play.locked .lot-bar{margin:0 0 6px; padding:8px 10px; gap:4px 14px;}
+.grab-play.locked .grab-lock-btn{order:-1;}
+.grab-play.locked .grab-cal{flex:1; min-height:0; margin-top:0; grid-template-rows:auto repeat(var(--rows),minmax(0,1fr));}
+.grab-play.locked .lot-day{min-height:0; overflow:hidden;}
+.grab-play.locked > .hint{margin:4px 0 0; font-size:.7rem;}
 .grab-full{color:var(--warn);}
 .grab-go b{color:var(--warn);}
 .lot-bar button.on{border-color:var(--ok);color:var(--ok);}
@@ -407,7 +417,11 @@ tr.row-flash td{animation:rowFlash 2.6s ease-out;}
 .lot-count b{display:block;font-size:min(40vw,220px);line-height:1.1;font-weight:800;text-shadow:0 6px 30px rgba(0,0,0,.4);}
 .lot-count b.pop{animation:lotPop .9s ease-out;}
 @keyframes lotPop{0%{transform:scale(1.8);opacity:0}25%{transform:scale(1);opacity:1}100%{transform:scale(.85);opacity:.9}}
-@media (max-width:600px){.lot-day{min-height:60px;font-size:.62rem;padding:3px;}}
+@media (max-width:600px){.lot-day{min-height:52px;font-size:.62rem;padding:3px;}
+  /* 手機：格子窄，名額不換行、拿掉「剩」字，圓點移到右下角不蓋日期，醫師班表不顯示 */
+  .lot-cal{gap:3px;padding:4px;} .lot-q{white-space:nowrap;letter-spacing:-.02em;} .gq-l{display:none;}
+  .lot-chip{display:none;} .lot-cal .lot-docs{display:none;} /* 自己的日子已經有框線與代號，不另外標圓點 */
+  .lot-win span{padding:0 2px;}}
 
 .att-row{cursor:pointer;}
 .att-row:hover td{background:var(--accent-soft);}
@@ -2726,7 +2740,7 @@ function renderAll(){
   if(prefs.tab==='pay') renderPay(mi,counts);
   if(prefs.tab==='payrules') renderPayRules(mi);
   if(prefs.tab==='nathol') renderNatHol(mi);
-  if(prefs.tab==='lottery') renderGame();
+  if(prefs.tab==='lottery') renderGame();else if(grabLock)grabLockSet(false);
   if(monthLeavePaint)monthLeavePaint();
   if(monthReviewPaint)monthReviewPaint();
   if(db&&(prefs.tab==='schedule')!==presOn||presOn&&presLast!==monthInfo().ym+schedViewOf()){presLast=monthInfo().ym+schedViewOf();setTimeout(presenceTick,0);}
@@ -3994,18 +4008,18 @@ function renderLottery(){
       return `<div class="lot-p${b?.ready&&c?' ready':''}${c?'':' none'}${s.id===me?' me':''}"><b>${esc(codeOf(s.id))}</b>${c?`<span class="lot-pc">${Array.from({length:c},(_,i)=>`<i class="${i<u?'used':''}"></i>`).join('')}</span><span>${u}／${c-u}</span>${b?.ready?'<em>✔</em>':''}`:'<span>沒有籌碼</span>'}</div>`;}).join('')}</div>`;
   }
   // 月曆
-  const ds=lotDates(ym),first=parseYmd(ds[0]),pre=(first.getDay()+6)%7,wonCnt=lotWonCount(L);
+  const ds=lotDates(ym),first=parseYmd(ds[0]),pre=(first.getDay()+6)%7%6,wonCnt=lotWonCount(L);
   const curBets=L.status==='open'?Object.values(lotBets).filter(b=>b.ym===ym&&b.round===L.round):[];
   const demand={};curBets.forEach(b=>(b.dates||[]).forEach(k=>demand[k]=(demand[k]||0)+1));
   const myBet=L.status==='open'?lotBetOf(ym,L.round,me):null,myWon=L.won?.[me]||[];
-  h+=`<div class="lot-cal">${DAYS.map(d=>`<div class="lot-dow">${d}</div>`).join('')}${'<div></div>'.repeat(pre)}`;
-  ds.forEach(k=>{
+  h+=`<div class="lot-cal">${DAYS.slice(0,6).map(d=>`<div class="lot-dow">${d}</div>`).join('')}${'<div></div>'.repeat(pre)}`;
+  ds.forEach(k=>{if(parseYmd(k).getDay()===0)return; // 週日沒上班，月曆不列
     const q=L.quotas?.[k]||0,left=q-(wonCnt[k]||0),winners=Object.entries(L.won||{}).filter(([,a])=>a.includes(k)).map(([s])=>s),mine=myBet?.dates?.includes(k);
     const can=L.status==='open'&&L.participants.includes(me)&&left>0&&!myWon.includes(k);
     const cls=['lot-day',q?'':'off',mine?'mine':'',myWon.includes(k)?'won':'',can?'can':''].filter(Boolean).join(' ');
     h+=`<div class="${cls}" ${can?`data-lotday="${k}"`:''}><div class="lot-d">${Number(k.slice(8))}</div>`+
       (L.status==='setup'&&admin?`<div class="lot-q">名額 <input class="lot-qi" type="number" min="0" max="20" step="1" inputmode="numeric" data-lotqi="${k}" value="${q}"></div>`:
-       q?`<div class="lot-q">名額 ${left}／${q}</div>${L.status==='open'&&demand[k]&&(admin||L.showBets===true)?`<div class="lot-dem${demand[k]>left?' hot':''}">${demand[k]} 人想要</div>`:''}`:'<div class="lot-q att-mute">不開放</div>')+
+       q?`<div class="lot-q"><span class="gq-l">名額 </span>${left}／${q}</div>${L.status==='open'&&demand[k]&&(admin||L.showBets===true)?`<div class="lot-dem${demand[k]>left?' hot':''}">${demand[k]} 人想要</div>`:''}`:'<div class="lot-q att-mute">不開放</div>')+
       (winners.length?`<div class="lot-win">${winners.map(s=>`<span class="${s===me?'me':''}">${esc(codeOf(s))}</span>`).join('')}</div>`:'')+
       (mine?'<div class="lot-chip">●</div>':'')+
       (admin?lotDocsHtml(ym,k):'')+'</div>';
@@ -4107,7 +4121,7 @@ $('tab-lottery').addEventListener('change',e=>{
 // grab/{YYYY-MM}：{ym,status:'setup'|'open'|'closed'|'confirmed',max（每人最多搶幾天）,defQuota,quotas{日期:名額},participants[],openAt（開搶時間 ms）}
 // grabDay/{YYYY-MM}_{日期}：{ym,date,sids[]（依搶到的先後）}；grabMine/{YYYY-MM}_{sid}：{ym,sid,dates[]}
 // 搶一天＝同一個交易裡把自己加進 grabDay、把日期加進 grabMine；安全規則檢查名額、每人上限與開搶時間，名額滿了就搶不到
-let grabBusy=false,grabShownOpen=null;
+let grabBusy=false,grabShownOpen=null,grabLock=false; // grabLock：鎖定全螢幕
 const grabSids=(ym,k)=>grabDays[`${ym}_${k}`]?.sids||[];
 const grabMineOf=(ym,sid)=>grabMines[`${ym}_${sid}`]?.dates||[];
 const grabPast=G=>!!G&&G.status==='open'&&G.closeAt>0&&Date.now()>=G.closeAt; // 停搶時間到了
@@ -4141,28 +4155,30 @@ function renderGrab(){
   }
   const started=grabStarted(G),myDates=grabMineOf(ym,me),isP=G.participants.includes(me);
   grabShownOpen=S+started;
+  if(S!=='open'&&grabLock)grabLockSet(false);
+  h+=`<div class="grab-play${grabLock?' locked':''}" id="grabPlay">`;
   if(S==='open'){
-    h+=`<div class="lot-bar"><div><b>開搶時間</b> ${fmtAt(G.openAt)}・<b>停搶</b> ${G.closeAt>0?fmtAt(G.closeAt):'管理者手動結束'}${admin?` <button class="small" data-grabact="${started?'end':'close'}">${started?'結束搶假':'關閉搶假'}</button>`:''}</div>`+
+    h+=`<div class="lot-bar"><button type="button" class="small grab-lock-btn${grabLock?' on':''}" data-grablock>${grabLock?'✕ 解除鎖定':'⛶ 鎖定全螢幕'}</button><div><b>開搶時間</b> ${fmtAt(G.openAt)}・<b>停搶</b> ${G.closeAt>0?fmtAt(G.closeAt):'管理者手動結束'}${admin?` <button class="small" data-grabact="${started?'end':'close'}">${started?'結束搶假':'關閉搶假'}</button>`:''}</div>`+
       (started?`<div class="lot-cd grab-go"><b>開搶中！</b>${G.closeAt>0?` 停搶倒數 <b data-grabcd="${G.closeAt}">${lotFmtLeft(Math.max(0,G.closeAt-Date.now()))}</b>`:''}</div>`:`<div class="lot-cd">開搶倒數 <b data-grabcd="${G.openAt}">${lotFmtLeft(Math.max(0,G.openAt-Date.now()))}</b></div>`)+
       (isP?`<div class="lot-chips">你搶到：${Array.from({length:G.max},(_,i)=>`<i class="${i<myDates.length?'':'used'}"></i>`).join('')} <span>${myDates.length}／${G.max} 天</span></div>`:'')+'</div>';
   }
   // 月曆
-  const ds=lotDates(ym),pre=(parseYmd(ds[0]).getDay()+6)%7;
-  h+=`<div class="lot-cal grab-cal">${DAYS.map(d=>`<div class="lot-dow">${d}</div>`).join('')}${'<div></div>'.repeat(pre)}`;
-  ds.forEach(k=>{
+  const ds=lotDates(ym),pre=(parseYmd(ds[0]).getDay()+6)%7%6,nRows=Math.ceil((pre+ds.filter(k=>parseYmd(k).getDay()!==0).length)/6);
+  h+=`<div class="lot-cal grab-cal" style="--rows:${nRows}">${DAYS.slice(0,6).map(d=>`<div class="lot-dow">${d}</div>`).join('')}${'<div></div>'.repeat(pre)}`;
+  ds.forEach(k=>{if(parseYmd(k).getDay()===0)return; // 週日沒上班，月曆不列
     const q=G.quotas?.[k]||0,ss=grabSids(ym,k),left=q-ss.length,mine=ss.includes(me);
     const can=started&&isP&&(mine||(left>0&&myDates.length<G.max));
-    const cls=['lot-day',q?'':'off',mine?'mine':'',q&&left<=0&&!mine?'full':'',can?'can':''].filter(Boolean).join(' ');
+    const cls=['lot-day',q?'':'off',mine?'mine':'',q&&left<=0&&!mine?'full':'',can?'can':'',started&&isP&&q&&left>0&&!can?'dim':''].filter(Boolean).join(' '); // dim：開搶中自己不能點（已搶滿天數）
     h+=`<div class="${cls}" ${can?`data-grabday="${k}"`:''}><div class="lot-d">${Number(k.slice(8))}</div>`+
       (G.status==='setup'&&admin?`<div class="lot-q">名額 <input class="lot-qi" type="number" min="0" max="20" step="1" inputmode="numeric" data-grabqi="${k}" value="${q}"></div>`
-       :q?`<div class="lot-q">${left>0?`剩 ${left}／${q}`:'<b class="grab-full">已滿</b>'}</div>`:'<div class="lot-q att-mute">不開放</div>')+
+       :q?`<div class="lot-q">${left>0?`<span class="gq-l">剩 </span>${left}／${q}`:'<b class="grab-full">已滿</b>'}</div>`:'<div class="lot-q att-mute">不開放</div>')+
       (ss.length?`<div class="lot-win">${ss.map(s=>`<span class="${s===me?'me':''}">${esc(codeOf(s))}</span>`).join('')}</div>`:'')+
       (mine?'<div class="lot-chip">●</div>':'')+
       (admin?lotDocsHtml(ym,k):'')+'</div>';
   });
   h+='</div>';
   if(S==='open'&&isP)h+=`<p class="hint">${started?'點日子搶下來；搶到的日子再點一次可以放掉。':'開搶時間到才能點。'}每人最多 ${G.max} 天；「剩 1／2」＝還剩 1 個名額（共 2 個），名額滿了就不能點。</p>`;
-  h+='</div>';
+  h+='</div></div>';
   // 管理者設定
   if(admin&&G.status==='setup'){
     const people=staff.filter(s=>s.role==='assistant'&&s.active!==false).sort(sortStaff);
@@ -4200,6 +4216,13 @@ function gameSwitch(to){
     store.grab(ym,null);
   }
 }
+function grabLockSet(on){
+  grabLock=on;document.body.classList.toggle('grab-locked',on);
+  const el=document.documentElement;
+  try{if(on&&!document.fullscreenElement&&el.requestFullscreen)el.requestFullscreen({navigationUI:'hide'}).catch(()=>{});
+      else if(!on&&document.fullscreenElement)document.exitFullscreen().catch(()=>{});}catch(e){}
+}
+document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement&&grabLock){grabLockSet(false);renderAll();}}); // 用返回鍵離開全螢幕＝解除鎖定
 function grabPatch(p){const G=grabs[lotYm];if(!G)return;store.grab(lotYm,Object.assign({},G,p));}
 const grabPeople=()=>staff.filter(s=>s.role==='assistant'&&s.active!==false).map(s=>s.id);
 function grabAct(a){
@@ -4259,6 +4282,7 @@ function grabTick(){
 }
 $('tab-lottery').addEventListener('click',e=>{
   const gp=e.target.closest('[data-gamepick]');if(gp&&canWrite){gameSwitch(gp.dataset.gamepick);return;}
+  if(e.target.closest('[data-grablock]')){grabLockSet(!grabLock);renderAll();return;}
   if(e.target.closest('[data-grabnew]')){if(!canWrite||lotteries[lotYm]||grabs[lotYm])return;const ym=lotYm,c=lotCfg(ym);
     const ppl=staff.filter(s=>s.role==='assistant'&&s.active!==false&&!isTraining(s.id)).map(s=>s.id);
     store.grab(ym,{ym,status:'setup',max:c.chips,defQuota:c.defQuota,quotas:lotDefaultQuotas(ym,c.defQuota),participants:ppl,openAt:lotDrawDefault(ym),createdBy:myId||'本機',createdAt:Date.now()});return;}
