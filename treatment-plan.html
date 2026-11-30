@@ -1454,7 +1454,7 @@ $('#main').addEventListener('change',e=>{
     if(v){const newOrtho=!!hit&&hit.cat==='矯正',others=p.items.filter(i=>i!==it&&i.name);
       if(others.some(i=>isOrthoItem(i)!==newOrtho)){alert(newOrtho?'矯正類項目只能和矯正類開在同一張計劃單。\n這張單已有其他種類的項目，請另開一張單。':'這張單是矯正類計劃單，只能加入矯正類項目。\n其他種類請另開一張單。');t.value=it.name||'';return}
       // 8 項矯正療程（LH日式矯正全口／半口／局部、Invisalign隱適美各方案）一張單只能有一項
-      if(hit&&ORTHO_MAIN.has(hit.name)&&others.some(i=>!i.custom&&ORTHO_MAIN.has(i.name))){alert('一張計劃單只能有一項矯正療程（LH日式矯正全口／半口／局部、Invisalign隱適美各方案）。');t.value=it.name||'';return}
+      if(hit&&ORTHO_MAIN.has(hit.name)&&others.some(i=>!i.custom&&ORTHO_MAIN.has(i.name))){alert('一張計劃單只能有一項矯正療程（LH日式矯正全口／半口／局部、LH 2 by 4、Invisalign隱適美各方案）。');t.value=it.name||'';return}
       if(hit&&QTY_ONE.has(hit.name)){it.qty=1;it.qtyManual=true}}
     // 原本是牙位自動帶入並鎖住的項目（DSD、活動假牙、噴砂美白…），換成別的項目時先清空牙位
     {const pl=!it.custom&&jawLock(it.name);const nn=hit?hit.name:v;if(pl&&pl.fill&&nn!==it.name){applyTeeth(it,{teeth:[],pontics:[],bridgeTeeth:[],bridgeGroups:[]});it.teethText=null;it.teethBad=null}}
@@ -2439,8 +2439,8 @@ function statsTable(role,from,to,inclChanged){
 // 月收入：該月各醫師的繳費明細（依繳費日期；前單轉入不算當月收入，退費以負數列入）
 // 月收入表裡「矯正」欄的項目（維持器不算，列在一般收入）
 // 矯正療程單：含以下任一項目的計劃單，第一次繳費的那個月計一次抽成（預設每單 500 元，⚙ 抽成比例可改），不等結單
-const ORTHO_MAIN=new Set(['LH日式矯正-全口','LH日式矯正-半口','LH日式矯正-局部','Invisalign隱適美-Comprehensive全方位方案','Invisalign隱適美-Moderate中度方案','Invisalign隱適美-Lite輕度方案','Invisalign隱適美-Express快速方案','Invisalign隱適美-First兒童早期矯正']);
-// 數量固定為 1 單位的項目：8 項矯正療程與兩項矯正分析
+const ORTHO_MAIN=new Set(['LH日式矯正-全口','LH日式矯正-半口','LH日式矯正-局部','LH 2 by 4 兒童早期矯正(單顎)','LH 2 by 4 兒童早期矯正(雙顎)','Invisalign隱適美-Comprehensive全方位方案','Invisalign隱適美-Moderate中度方案','Invisalign隱適美-Lite輕度方案','Invisalign隱適美-Express快速方案','Invisalign隱適美-First兒童早期矯正']);
+// 數量固定為 1 單位的項目：10 項矯正療程與兩項矯正分析
 const QTY_ONE=new Set([...ORTHO_MAIN,'LH日式矯正分析','Invisalign隱適美-數位治療計劃分析']);
 const qtyOne=it=>!it.custom&&QTY_ONE.has(it.name);
 const isOrthoPlan=p=>p.items.some(i=>!i.custom&&ORTHO_MAIN.has(i.name));
@@ -2611,7 +2611,7 @@ function openStats(){
       </div>
       <div id="incOut"></div></div>
     <div data-pane="closed">
-      <p class="hint">統計結單日期在該月的計劃單（結單、計畫變更）。總金額＝實際已繳金額，依繳費紀錄選的項目分到各種類（沒選項目或自訂項目歸「其他」；「前單轉入」不重複計算）；抽成依「⚙ → 抽成比例」的設定：選 % 為總金額 × 比例，選「元」為每張單該種類固定金額。矯正療程單（LH日式矯正、Invisalign隱適美療程）例外：第一次繳費的月份就列入，每單固定抽成，金額欄為第一次繳費金額。</p>
+      <p class="hint">統計結單日期在該月的計劃單（結單、計畫變更）。總金額＝實際已繳金額，依繳費紀錄選的項目分到各種類（沒選項目或自訂項目歸「其他」；「前單轉入」不重複計算）；抽成依「⚙ → 抽成比例」的設定：選 % 為總金額 × 比例，選「元」為每張單該種類固定金額。矯正療程單（LH日式矯正、LH 2 by 4、Invisalign隱適美療程）例外：第一次繳費的月份就列入，每單固定抽成，金額欄為第一次繳費金額。</p>
       <div class="st-filters">
         <label>月份 <input type="month" id="clYm" value="${ym0}"></label>
         <label>醫師 <select id="clDoc"><option value="">全部醫師</option>${docs().map(d=>`<option>${esc(d)}</option>`).join('')}</select></label>
@@ -2734,7 +2734,7 @@ function openSettings(tab){
       <div class="hint">用於「📊 統計 → 醫師支出助理獎金(月)」。</div>
       ${canPrice()?'':'<div class="ro-note">只有治療計劃單「管理」權限可以修改抽成比例。</div>'}
       <h4 style="margin:16px 0 4px">矯正療程單</h4>
-      <div class="hint">含 LH日式矯正（全口／半口／局部）或 Invisalign隱適美（全方位／中度／輕度／快速／兒童早期矯正）的計劃單，第一次繳費的那個月就計抽成，每單固定金額，不等結單；由計畫變更延續的新單不重複計算。</div>
+      <div class="hint">含 LH日式矯正（全口／半口／局部）、LH 2 by 4 兒童早期矯正（單顎／雙顎）或 Invisalign隱適美（全方位／中度／輕度／快速／兒童早期矯正）的計劃單，第一次繳費的那個月就計抽成，每單固定金額，不等結單；由計畫變更延續的新單不重複計算。</div>
       <div class="price-row comm-row"><span>每單抽成</span><span class="comm-in"><input class="num" type="number" min="0" step="1" data-orthocomm value="${orthoPlanComm()}" style="text-align:right" ${canPrice()?'':'disabled'}><span class="hint" style="align-self:center">元／單</span></span></div>
       <h4 style="margin:16px 0 4px">各項目抽成</h4>
       <div class="hint">選「%」時抽成＝該項目已繳金額 × 比例；選「元/單位」時抽成＝數量 × 金額（該項目有繳費才計）。留空＝不抽成。自訂項目與繳費時未選項目的金額不抽成。</div>
