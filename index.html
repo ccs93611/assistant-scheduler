@@ -228,6 +228,20 @@ table.grid{border-collapse:collapse; width:100%; min-width:1000px;}
 .ar-desc{margin:0 0 8px;font-size:.72rem;color:var(--faint);}
 .ar-group h4{margin:0 0 8px;font-size:.82rem;font-weight:700;color:var(--sub);padding-bottom:4px;border-bottom:1px solid var(--line);}
 .ar-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:12px 16px;}
+.nh-sec h4{display:flex;align-items:center;gap:10px;}
+.nh-yr{display:inline-flex;align-items:center;gap:6px;font-weight:400;}
+table.nh-table{width:auto;min-width:min(640px,100%);}
+table.nh-table td{vertical-align:middle;}
+table.nh-table td.nh-d{white-space:nowrap;}
+table.nh-table td.nh-s{min-width:14em;}
+table.nh-table td.nh-act{white-space:nowrap;text-align:right;}
+table.nh-table tr.nh-del td.nh-s{color:var(--faint);}
+table.nh-table tr.nh-del td.nh-s .pill{text-decoration:none;}
+table.nh-table tr.nh-add td,table.nh-table tr.nh-ren td{background:var(--accent-soft,#eaf3ef);}
+table.nh-table tr.nh-del td{background:var(--warn-soft);}
+.pill.nh-pill-add,.pill.nh-pill-ren{background:var(--accent);color:var(--accent-ink);}
+.nh-add-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px;}
+.nh-add-row input[type=text]{width:13em;}
 .ar-field{display:flex;flex-direction:column;gap:4px;}
 .ar-field>label{font-size:.78rem;color:var(--ink);font-weight:500;}
 .ar-field input[type=number],.ar-field input[type=time],.ar-field input[type=date]{width:66%;min-width:110px;}
@@ -3251,7 +3265,31 @@ function nationalHolidays(y){
   const F2=FESTIVALS[y+1];if(F2){const c2=parseYmd(`${y+1}-${F2.春節}`);[-2,-1].forEach(o=>{const d=new Date(c2);d.setDate(d.getDate()+o);if(d.getFullYear()===y)add(ymd(d),o===-1?'除夕':'除夕前一日');});}
   return natHolCache[y]=h;
 }
-const natHolidayOf=key=>nationalHolidays(Number(key.slice(0,4)))[key]||'';
+// 管理者手動調整：cfg.natHolAdj {YYYY-MM-DD: 名稱}；空字串＝這天不算國定假日，沒有列出的日期照程式建議
+const natHolAdj=()=>cfg.natHolAdj||{};
+const natHolidayOf=key=>{const a=natHolAdj();return key in a?a[key]:(nationalHolidays(Number(key.slice(0,4)))[key]||'');};
+let natHolYear=null; // 薪資規則「國定假日」區塊顯示的年份
+function natHolSection(y){
+  const sug=nationalHolidays(y),adj=natHolAdj();
+  const keys=[...new Set([...Object.keys(sug),...Object.keys(adj).filter(k=>k.startsWith(y+'-'))])].sort();
+  const wd=k=>DAYS[(parseYmd(k).getDay()+6)%7];
+  let nS=0,nA=0;
+  const rows=keys.map(k=>{const sn=sug[k]||'',has=k in adj,an=has?adj[k]:sn;if(sn)nS++;if(an)nA++;
+    const st=!has?'':!an?'del':!sn?'add':an!==sn?'ren':'';
+    const tag={del:'<span class="pill warn">不算</span>',add:'<span class="pill nh-pill-add">新增</span>',ren:'<span class="pill nh-pill-ren">改名</span>'}[st]||'';
+    return `<tr class="${st?'nh-'+st:''}"><td class="nh-d">${+k.slice(5,7)}/${+k.slice(8)}（${wd(k)}）</td><td class="nh-s"${st==='ren'?` title="建議：${esc(sn)}"`:''}>${esc(an||sn)} ${tag}</td>
+      <td class="nh-act">${an?`<button type="button" class="small danger" data-nhdel="${k}">不算</button>`:''}${has&&sn?` <button type="button" class="small" data-nhreset="${k}">恢復建議</button>`:''}</td></tr>`;}).join('');
+  return `<section class="ar-group nh-sec"><h4>國定假日（國定假日上班加給用）<span class="nh-yr"><button type="button" class="small" data-nhyr="${y-1}" aria-label="上一年">◀</button><b>${y} 年</b><button type="button" class="small" data-nhyr="${y+1}" aria-label="下一年">▶</button></span></h4>
+    <p class="ar-desc">程式依法定節日算出建議日期（不含逢週末的補假與調整放假），用來算國定假日上班加給。可以把某天設為不算，或新增日期（例如補假）；改日期請把原本那天設為不算，再新增新的日期。綠色＝新增、紅色＝不算。建議 ${nS} 天，調整後 ${nA} 天。</p>
+    <div class="scroll-x"><table class="list nh-table"><thead><tr><th>日期</th><th>名稱</th><th></th></tr></thead><tbody>${rows||'<tr><td colspan="3" class="att-mute">這一年沒有資料。</td></tr>'}</tbody></table></div>
+    <div class="nh-add-row"><input type="date" id="nhNewD" min="${y}-01-01" max="${y}-12-31" aria-label="新增國定假日的日期"><input type="text" id="nhNewN" placeholder="名稱，例如：補假" aria-label="新增國定假日的名稱"><button type="button" class="small primary" data-nhadd>新增日期</button></div></section>`;
+}
+function natHolSet(k,v){ // v：名稱；''＝不算；null＝恢復建議
+  const n=clone(cfg);n.natHolAdj=Object.assign({},n.natHolAdj||{});
+  const sn=nationalHolidays(Number(k.slice(0,4)))[k]||'';
+  if(v===null||(v===sn))delete n.natHolAdj[k];else if(v===''&&!sn)delete n.natHolAdj[k];else n.natHolAdj[k]=v;
+  document.activeElement?.blur();store.cfg(n);
+}
 const festivalsIn=ym=>Object.entries(FESTIVALS[ym.slice(0,4)]||{}).filter(([,d])=>d.slice(0,2)===ym.slice(5,7)).map(([n])=>n);
 // 生日月份：個資只有超級管理員讀得到，所以另外把月份（不含日期與年份）存在人員資料 staff.birthMonth，薪資才算得出生日禮金
 // 個資的生日改變時，把月份同步到人員資料（只寫月份）
@@ -3553,7 +3591,8 @@ function renderPay(mi,counts){
         f('absentNoAttend','有曠職不發出勤津貼','1＝是、0＝否'))+
       grp('各假別扣薪比例',
         PAY_TYPES.map(t=>`<div class="ar-field"><label for="ded-${t}">${t}</label><input id="ded-${t}" type="number" min="0" max="1" step="0.1" data-ded="${t}" value="${P.deduct[t]||0}"></div>`).join(''),
-        '請假扣款＝請假診數 × 每診設定薪資 × 比例（一個班算 1 診）。1＝全扣、0.5＝扣一半、0＝不扣。');
+        '請假扣款＝請假診數 × 每診設定薪資 × 比例（一個班算 1 診）。1＝全扣、0.5＝扣一半、0＝不扣。')+
+      natHolSection(natHolYear||Number(mi.ym.slice(0,4)));
     $('payDeduct').innerHTML='';
   }
 }
@@ -7609,6 +7648,16 @@ $('openMatrix').addEventListener('change',e=>{const k=e.target.dataset.open;if(!
 // 薪資標題旁的年月選擇：直接跳到該月份（和上方「上個月／下個月」同一個月份設定）
 $('payMonth').addEventListener('change',e=>{const v=e.target.value;if(!/^\d{4}-\d{2}$/.test(v))return;const [y,m]=v.split('-').map(Number);const t=new Date();prefs.monthOffset=(y-t.getFullYear())*12+(m-1-t.getMonth());savePrefs();document.querySelectorAll('[data-n=from]').forEach(x=>x.value='');e.target.blur();renderAll();});
 $('payTable').addEventListener('click',e=>{if(e.target.closest('[data-paybulk]')&&payAdmin()){openPayBulk();return;}const b=e.target.closest('[data-payedit]');if(b&&payAdmin())openPay(byId(b.dataset.payedit));});
+$('payRulesCard').addEventListener('click',e=>{
+  if(!payAdmin())return;
+  const yb=e.target.closest('[data-nhyr]');if(yb){natHolYear=+yb.dataset.nhyr;yb.blur();renderAll();return;}
+  const d=e.target.closest('[data-nhdel]');if(d){natHolSet(d.dataset.nhdel,'');toast(`${d.dataset.nhdel.slice(5).replace('-','/')} 不算國定假日。`);return;}
+  const r=e.target.closest('[data-nhreset]');if(r){natHolSet(r.dataset.nhreset,null);toast('已恢復建議。');return;}
+  if(e.target.closest('[data-nhadd]')){const k=$('nhNewD').value,nm=$('nhNewN').value.trim();
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(k)){toast('請選擇日期。','warn');return;}
+    if(natHolidayOf(k)){toast(`${k.slice(5).replace('-','/')} 已經是國定假日（${natHolidayOf(k)}）。`,'warn');return;}
+    const sn=nationalHolidays(Number(k.slice(0,4)))[k]||'';natHolSet(k,nm||sn||'國定假日');toast(`已新增 ${k.slice(5).replace('-','/')}${nm?' '+nm:''}。`);}
+});
 $('payRulesCard').addEventListener('change',e=>{
   const k=e.target.dataset.pr,t=e.target.dataset.ded;if((!k&&!t)||!payAdmin())return;const v=Number(e.target.value);
   // 寫入目前月份的規則（從這個月起生效）：先複製這個月目前生效的整套規則，再改這一項
