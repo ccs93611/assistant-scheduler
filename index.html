@@ -2822,6 +2822,14 @@ const viewingLocked=()=>{if(prefs.tab!=='schedule')return false;const b=baseline
 const fmtAt=t=>{const d=new Date(t);return `${d.getFullYear()}/${d.getMonth()+1}/${d.getDate()} ${pad(d.getHours())}:${pad(d.getMinutes())}`;};
 // 請假列表的備註下方以小字顯示填寫時間（今年省略年份）
 const noteAtHtml=l=>{const t=l&&l.note?(l.noteAt||l.reqAt||l.createdAt):0;if(!t)return '';const d=new Date(t);return `<div class="note-at" title="備註填寫時間 ${fmtAt(t)}">${d.getFullYear()===new Date().getFullYear()?'':d.getFullYear()+'/'}${d.getMonth()+1}/${d.getDate()} ${pad(d.getHours())}:${pad(d.getMinutes())}</div>`;};
+// 不是排班管理的人：跨月那一週裡，屬於還沒定案月份的日子不顯示（例如 11 月最後一週裡的 12/1–12/6）
+function pubWeeks(w,mi){
+  const out=Object.assign({},w);
+  mi.mondays.forEach(mon=>{const wk=ymd(mon),src=w[wk];if(!src)return;const hide=new Set();
+    for(let i=0;i<7;i++){const d=new Date(mon);d.setDate(mon.getDate()+i);if(!baselines[ymd(d).slice(0,7)])hide.add(i);}
+    if(hide.size)out[wk]=Object.fromEntries(Object.entries(src).filter(([k])=>{const m=/^[LTX]?(\d)_/.exec(k);return !m||!hide.has(+m[1]);}));});
+  return out;
+}
 function renderSchedule(mi){
   const view=schedViewOf(),b=baselines[mi.ym];
   document.querySelectorAll('#schedViewSeg [data-view]').forEach(x=>x.setAttribute('aria-pressed',String(x.dataset.view===view)));
@@ -2835,6 +2843,9 @@ function renderSchedule(mi){
   $('shiftLogBtn').style.display=canWrite?'':'none';
   $('selfLogBtn').hidden=!(effPerm()==='self'&&byId(myStaffId())?.role==='assistant');
   renderSwapCard();
+  // 還沒定案的月份不公布：排班管理以上才看得到（醫師、助理等其他人只看到提示）
+  const mgr=canWrite;
+  if(!mgr&&!b){$('origNote').hidden=false;$('origNote').textContent=`${mi.label}班表尚未公布，管理者定案後就能看到。`;$('weeks').classList.remove('orig');$('weeks').innerHTML='';return;}
   const note=view==='orig'
     ?(b?'已定案：原始班表鎖定，只能查看；要修改請切換到「異動班表」。':'')
     :(b?'':'這個月還沒有定案，所以還沒有異動班表。請先在「原始班表」排班，按「定案」後會複製一份到這裡。');
@@ -2842,9 +2853,9 @@ function renderSchedule(mi){
   const locked=view==='orig'?!!b:!b;
   $('weeks').classList.toggle('orig',locked);
   if(view==='live'&&!b){$('weeks').innerHTML='';return;}
-  if(!(view==='orig'&&b)){renderWeeks(mi);return;}
+  if(!(view==='orig'&&b)){if(mgr)renderWeeks(mi);else withWeeks(pubWeeks(weeks,mi),()=>renderWeeks(mi));return;}
   // 已定案的原始班表：暫時以存下的資料畫出唯讀的班表
-  const sw=weeks,sc=canWrite,ss=selectedId;weeks=b.weeks;canWrite=false;selectedId=null;
+  const sw=weeks,sc=canWrite,ss=selectedId;weeks=mgr?b.weeks:pubWeeks(b.weeks,mi);canWrite=false;selectedId=null;
   try{renderWeeks(mi);}finally{weeks=sw;canWrite=sc;selectedId=ss;}
 }
 // 班表格子裡的代號：醫師代號開頭的「Dr.」縮小、變淺，讓後面的名字較醒目
