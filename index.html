@@ -959,12 +959,6 @@ body.gated .shell{display:none;}
     <span class="cur-month-wrap"><button type="button" id="curMonth" class="cur-month" aria-live="polite" title="點一下選月份"></button><input type="month" id="curMonthPick" tabindex="-1" aria-hidden="true"></span>
     <button id="nextMonth" aria-label="下個月">下個月 ▶</button>
     <button id="thisMonth">回到本月</button>
-    <button id="undoBtn" data-w title="回復上一動作（Ctrl+Z）">↶ 回復上一動作</button>
-    <button id="tplBtn" data-w>帶入醫師班表</button>
-    <button id="autoBtn" class="primary" data-w>自動排班</button>
-    <button id="clearMonthBtn" class="danger" data-w>清空本月助理</button>
-    <button id="clearDocBtn" class="danger" data-w>清空本月醫師</button>
-    <button id="exportBtn">匯出班表</button>
   </div>
   <div id="banner"></div>
   <main>
@@ -989,12 +983,18 @@ body.gated .shell{display:none;}
         <div class="sched-main">
           <div class="sched-bar">
             <span class="seg" id="schedViewSeg" role="group" aria-label="原始或異動班表"><button type="button" data-view="orig" aria-pressed="true">原始班表</button><button type="button" data-view="live" aria-pressed="false">異動班表</button></span>
+            <button type="button" class="small" id="undoBtn" data-w title="回復上一動作（Ctrl+Z）">↶ 回復上一動作</button>
+            <button type="button" class="small" id="tplBtn" data-w>帶入醫師班表</button>
+            <button type="button" class="small primary" id="autoBtn" data-w>自動排班</button>
+            <button type="button" class="small danger" id="clearMonthBtn" data-w>清空本月助理</button>
+            <button type="button" class="small danger" id="clearDocBtn" data-w>清空本月醫師</button>
             <span class="hint" id="baseInfo" style="margin:0"></span>
             <button type="button" class="small" id="baselineBtn" data-w>定案</button>
             <button type="button" class="small" id="extraOpenBtn">開放加診</button>
             <button type="button" class="small" id="swapOpenBtn">開放換班</button>
             <button type="button" class="small" id="shiftLogBtn" data-slog>加診換班日誌</button>
             <span class="hint" id="baselineHint" style="margin:0">定案後可開放助理加診、換班</span>
+            <button type="button" class="small" id="exportBtn">匯出班表</button>
           </div>
           <div class="banner" id="origNote" hidden></div>
           <div class="card swap-card" id="swapCard" hidden></div>
@@ -2843,6 +2843,7 @@ function renderSchedule(mi){
   document.querySelectorAll('#schedViewSeg [data-view]').forEach(x=>x.setAttribute('aria-pressed',String(x.dataset.view===view)));
   $('baseInfo').textContent=b?`${mi.label}已於 ${fmtAt(b.at)} 定案`:`${mi.label}尚未定案`;
   $('baselineBtn').textContent=b?'重新定案':'定案';
+  $('baseInfo').style.display=$('baselineBtn').style.display=view==='live'?'none':''; // 定案只在原始班表
   {const o=extraOpen[mi.ym],xb=$('extraOpenBtn'),on=!!o,wait=on&&!openNow(o);xb.style.display=canWrite&&view==='live'?'':'none';xb.disabled=!b&&!on;xb.title=b||on?(wait?`已排定 ${fmtAt(o.from)} 開放加診，按一下可以取消排定`:''):'請先定案，才能開放助理自行加診';
    xb.textContent=wait?`⏰ ${fmtOpenAt(o.from)} 開放加診`:on?'停止開放加診':'開放加診';xb.classList.toggle('xopen-on',on&&!wait);xb.classList.toggle('open-wait',wait);}
   {const o=swapOpen[mi.ym],sb=$('swapOpenBtn'),on=!!o,wait=on&&!openNow(o);sb.style.display=canWrite&&view==='live'?'':'none';sb.disabled=!b&&!on;sb.title=b||on?(wait?`已排定 ${fmtAt(o.from)} 開放換班，按一下可以取消排定`:''):'請先定案，才能開放助理換班';
