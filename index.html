@@ -104,7 +104,7 @@ header.top{
 h1{font-size:1.5rem; margin:0; font-weight:700; letter-spacing:.5px; text-wrap:balance;}
 .month-label{color:var(--sub); font-size:.95rem; margin-top:2px; font-variant-numeric:tabular-nums;}
 .ctrl{display:flex; gap:8px; flex-wrap:wrap; align-items:center;}
-.month-bar{padding-block:10px 0;} .month-bar[hidden]{display:none;}
+.month-bar{padding-block:10px 0; padding-left:238px;} /* 和班表（左側名單 220px＋間距 18px 之後）切齊 */ .month-bar[hidden]{display:none;}
 .sync{font-size:.72rem; color:var(--faint); display:flex; align-items:center; gap:6px;}
 .sync i{width:7px; height:7px; border-radius:50%; background:var(--faint); display:inline-block;}
 .zoomctl{display:inline-flex; gap:2px; align-items:center; margin-left:auto;} /* 靠最右邊 */ .zoomctl .small{padding:2px 8px; min-width:2em;} #zoomReset{min-width:3.4em; font-variant-numeric:tabular-nums;}
@@ -196,6 +196,7 @@ body.self-extra-on #weeks .pos .gap.sx-ok:hover{background:var(--extra-bd);}
 /* 原始班表／異動班表 */
 .sched-main{flex:1; min-width:0; display:flex; flex-direction:column; gap:10px;}
 .sched-bar{display:flex; align-items:center; gap:10px; flex-wrap:wrap;}
+.sched-bar #exportBtn{margin-left:auto; margin-right:10px;} /* 匯出班表靠右，和下面週卡的按鈕對齊 */
 .sched-bar .seg button{padding:5px 14px; font-size:.82rem;}
 #origNote[hidden]{display:none;}
 .weeks.orig .week{border-style:dashed;}
@@ -876,6 +877,7 @@ body.gated .shell{display:none;}
 
 @media (max-width:860px){
   .sched{flex-direction:column;}
+  .month-bar{padding-left:0;}
   .sched-main{width:100%;}
   .pool{width:100%; position:static;}
   .pool .chips{flex-direction:row; flex-wrap:wrap;}
