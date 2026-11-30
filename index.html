@@ -317,6 +317,7 @@ table.nh-table tr.nh-del td{background:var(--warn-soft);}
 .grab-cal .lot-day.can{border-color:var(--accent); box-shadow:inset 0 0 0 1px var(--accent);}
 .grab-cal .lot-day.can:hover{background:var(--accent-soft);}
 .lot-day.full,.lot-day.dim{opacity:.45;}
+.gc-table td{vertical-align:top;font-size:.82rem;} .gc-pick label{display:flex;align-items:center;gap:4px;white-space:nowrap;cursor:pointer;}
 .grab-lock-btn{order:9;} .grab-lock-btn.on{border-color:var(--warn);color:var(--warn);}
 /* 鎖定全螢幕：狀態列＋月曆固定滿版、不能捲動（點擊照常），格子平均分配高度 */
 body.grab-locked{overflow:hidden; overscroll-behavior:none;}
@@ -4087,8 +4088,7 @@ $('tab-lottery').addEventListener('click',e=>{
   if(e.target.closest('[data-lotshow]')&&canWrite){const L=lotteries[lotYm];lotPatch({showBets:!L.showBets});toast(!L.showBets?'玩家現在看得到檯面上的籌碼。':'已隱藏檯面上的籌碼，玩家只看得到自己的。');return;}
   if(e.target.closest('[data-lotverify]')){lotVerify(lotteries[lotYm]).then(r=>toast(r.ok?'驗證通過：每一輪重新計算的結果都和公布的一樣。':`驗證失敗：第 ${r.round} 輪重算結果不同。`,r.ok?'':'warn'));return;}
   if(e.target.closest('[data-lotconfirm]')){const L=lotteries[lotYm];
-    const adds=[];Object.entries(L.won||{}).forEach(([sid,ks])=>ks.forEach(k=>{if(!leaves.some(l=>l.staffId===sid&&l.date===k))adds.push({id:uid('l'),staffId:sid,date:k,shifts:SHIFTS.map(s=>s.id),type:'排休',note:'排休抽籤',when:'before',createdAt:Date.now()});}));
-    dialog(`<h3>確認登記排休</h3><p>把抽中的 ${adds.length} 天登記為「排休」（事前、全天）。已經有請假紀錄的日子會略過。</p>`,()=>{store.leavesBulk(adds,[]);lotPatch({status:'confirmed',confirmedAt:Date.now(),confirmedBy:myId||'本機'});toast(`已登記 ${adds.length} 天排休。`);},'確認登記');return;}
+    gameConfirm(L.won,'排休抽籤','抽中',()=>lotPatch({status:'confirmed',confirmedAt:Date.now(),confirmedBy:myId||'本機'}));return;}
   const rd=e.target.closest('[data-lotready]');
   if(rd){const L=lotteries[lotYm],me=myStaffId();if(!L||L.status!=='open'||Date.now()>=L.roundEndsAt)return;
     if(rd.dataset.lotready==='0'&&L.roundEndsAt-Date.now()<=1000){toast('已經開始倒數，不能取消了。','warn');return;}
@@ -4117,6 +4117,26 @@ $('tab-lottery').addEventListener('change',e=>{
   if(k==='defQuota'){lotPatch({defQuota:v,quotas:lotDefaultQuotas(lotYm,v)});return;}
   lotPatch({[k]:v});
 });
+// 排休遊戲結果登記為排休（事前、全天）；那天已經有請假紀錄的，列出來讓管理者決定保留原本的或改成排休
+function gameConfirm(won,note,label,onDone){
+  const adds=[],clash=[];
+  Object.entries(won||{}).forEach(([sid,ks])=>ks.forEach(k=>{
+    const nl={id:uid('l'),staffId:sid,date:k,shifts:SHIFTS.map(s=>s.id),type:'排休',note,when:'before',createdAt:Date.now()};
+    const old=leaves.filter(l=>l.staffId===sid&&l.date===k);
+    if(old.length)clash.push({nl,old});else adds.push(nl);
+  }));
+  const oldTxt=l=>{const sh=(l.shifts||[]).length>=SHIFTS.length?'全天':SHIFTS.filter(x=>(l.shifts||[]).includes(x.id)).map(x=>x.short).join('');return `${esc(l.type||'請假')}${sh?'・'+sh:''}${l.note?`（${esc(l.note)}）`:''}`;};
+  const rows=clash.map((c,i)=>{const p=byId(c.nl.staffId),d=parseYmd(c.nl.date);return `<tr><td>${esc(p?fullName(p):c.nl.staffId)}</td><td>${md(d)}（${DAYS[(d.getDay()+6)%7]}）</td><td>${c.old.map(oldTxt).join('<br>')}</td>
+    <td class="gc-pick"><label><input type="radio" name="gc${i}" value="keep" checked> 保留原本</label><label><input type="radio" name="gc${i}" value="new"> 改成排休</label></td></tr>`;}).join('');
+  dialog(`<h3>確認登記排休</h3><p>把${label}的 ${adds.length+clash.length} 天登記為「排休」（事前、全天）。</p>${clash.length?`<p class="att-bad">其中 ${clash.length} 天那個人已經有請假紀錄，請選擇要保留哪一個：</p>
+    <div class="scroll-x"><table class="list gc-table"><thead><tr><th>人員</th><th>日期</th><th>原本的請假</th><th>保留</th></tr></thead><tbody>${rows}</tbody></table></div>
+    <p class="hint" style="margin:6px 0 0">保留原本＝不登記這天的排休；改成排休＝刪除原本的請假紀錄，改登記排休。</p>`:''}`,ov=>{
+    const del=[],more=[];
+    clash.forEach((c,i)=>{if(ov.querySelector(`[name=gc${i}]:checked`)?.value==='new'){del.push(...c.old.map(l=>l.id));more.push(c.nl);}});
+    store.leavesBulk(adds.concat(more),del);onDone();
+    toast(`已登記 ${adds.length+more.length} 天排休${more.length?`（其中 ${more.length} 天取代原本的請假）`:''}${clash.length-more.length?`；保留原本請假 ${clash.length-more.length} 天`:''}。`);
+  },'確認登記');
+}
 // ---------- 排休遊戲：搶假 ----------
 // grab/{YYYY-MM}：{ym,status:'setup'|'open'|'closed'|'confirmed',max（每人最多搶幾天）,defQuota,quotas{日期:名額},participants[],openAt（開搶時間 ms）}
 // grabDay/{YYYY-MM}_{日期}：{ym,date,sids[]（依搶到的先後）}；grabMine/{YYYY-MM}_{sid}：{ym,sid,dates[]}
@@ -4237,8 +4257,7 @@ function grabAct(a){
   if(a==='end'){dialog('<h3>結束搶假</h3><p>結束後助理不能再搶或放掉日子。結束後確認結果，再按「確認登記排休」。</p>',()=>{grabPatch({status:'closed',closedAt:Date.now()});toast('已結束搶假。');},'結束搶假');return;}
   if(a==='reopen'){dialog(`<h3>重新開放搶假</h3><p>重新開放後助理可以繼續搶或放掉日子（已經搶到的保留）。${G.closeAt>0&&G.closeAt<=Date.now()?'停搶時間已經過了，重新開放後改成手動結束。':''}</p>`,()=>{grabPatch({status:'open',openAt:Math.min(G.openAt,Date.now()),closeAt:G.closeAt>Date.now()?G.closeAt:0});toast('已重新開放。');},'重新開放');return;}
   if(a==='confirm'){if(grabSt(G)!=='closed')return;
-    const adds=[];Object.entries(grabWon(ym)).forEach(([sid,ks])=>ks.forEach(k=>{if(!leaves.some(l=>l.staffId===sid&&l.date===k))adds.push({id:uid('l'),staffId:sid,date:k,shifts:SHIFTS.map(s=>s.id),type:'排休',note:'排休搶假',when:'before',createdAt:Date.now()});}));
-    dialog(`<h3>確認登記排休</h3><p>把搶到的 ${adds.length} 天登記為「排休」（事前、全天）。已經有請假紀錄的日子會略過。</p>`,()=>{store.leavesBulk(adds,[]);grabPatch({status:'confirmed',confirmedAt:Date.now(),confirmedBy:myId||'本機'});toast(`已登記 ${adds.length} 天排休。`);},'確認登記');return;}
+    gameConfirm(grabWon(ym),'排休搶假','搶到',()=>grabPatch({status:'confirmed',confirmedAt:Date.now(),confirmedBy:myId||'本機'}));return;}
   if(a==='del'){dialog(`<h3>刪除排休搶假</h3><p>刪除 ${lotYmLabel(ym)} 的搶假設定與所有人搶到的日子（已經登記的排休不會刪除）。</p>`,()=>{store.grabClear(ym);store.grab(ym,null);},'刪除',true);return;}
 }
 function grabClick(k){
