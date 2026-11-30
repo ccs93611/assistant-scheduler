@@ -162,8 +162,10 @@ body.self-swap-on #weeks .item.sw-picked{outline:3px solid var(--accent); outlin
 #extraOpenBtn.xopen-on{background:var(--extra-bd); border-color:var(--extra-bd); color:#fff;}
 .self-extra-btn{margin-top:12px; width:100%; background:var(--extra-bd); border-color:var(--extra-bd); color:#fff; font-weight:600;}
 .self-extra-btn[aria-pressed="true"]{box-shadow:0 0 0 3px var(--extra); }
-body.self-extra-on #weeks .pos .gap.sx-ok{cursor:pointer; background:var(--extra); outline:2px dashed var(--extra-bd); outline-offset:-2px;}
-body.self-extra-on #weeks .pos .gap.sx-ok:hover{background:var(--extra-bd);}
+/* 加診模式：自己可以加的缺口亮紅色，不能加的變黯淡 */
+body.self-extra-on #weeks .pos .gap{opacity:.3;}
+body.self-extra-on #weeks .pos .gap.sx-ok{opacity:1; cursor:pointer; background:color-mix(in srgb,var(--warn) 22%,transparent); border:2px solid var(--warn);}
+body.self-extra-on #weeks .pos .gap.sx-ok:hover{background:color-mix(in srgb,var(--warn) 45%,transparent);}
 .pool h2{font-size:.8rem; letter-spacing:.08em; color:var(--sub); margin:0 0 8px; font-weight:500;}
 .pool h2 + .chips{margin-bottom:16px;}
 .chips{display:flex; flex-direction:column; gap:6px;}
@@ -1170,7 +1172,8 @@ body.gated .shell{display:none;}
       <div class="stack">
         <div class="card">
           <h2>統計期間</h2>
-          <p class="desc">預設為上方選擇的月份，也可以自訂任意日期區間，下方所有數據都會依這段期間重新計算。</p>
+          <div class="mnav" style="margin-bottom:10px"><button type="button" data-mstep="-1" aria-label="上個月">◀ 上個月</button><span class="cur-month-wrap"><button type="button" class="cur-month" data-mpick title="點一下選月份"></button><input type="month" id="stMonth" tabindex="-1" aria-label="選擇年月"></span><button type="button" data-mstep="1" aria-label="下個月">下個月 ▶</button><button type="button" data-mstep="0">回到本月</button></div>
+          <p class="desc">預設為選擇的月份，也可以自訂任意日期區間，下方所有數據都會依這段期間重新計算。</p>
           <form class="form-row" id="rangeForm">
             <div class="field"><label for="stFrom">開始日期</label><input type="date" id="stFrom"></div>
             <div class="field"><label for="stTo">結束日期</label><input type="date" id="stTo"></div>
@@ -6657,10 +6660,11 @@ $('nextMonth').onclick=()=>{prefs.monthOffset++;savePrefs();document.querySelect
 // 出勤、薪資頁的月份切換（和班表同樣格式）：上個月／下個月／回到本月，點月份直接選
 document.addEventListener('click',e=>{
   const st=e.target.closest('[data-mstep]');
-  if(st){const n=+st.dataset.mstep;prefs.monthOffset=n?prefs.monthOffset+n:0;savePrefs();document.querySelectorAll('[data-n=from]').forEach(x=>x.value='');renderAll();return;}
+  if(st){const n=+st.dataset.mstep;statCustom=null;prefs.monthOffset=n?prefs.monthOffset+n:0;savePrefs();document.querySelectorAll('[data-n=from]').forEach(x=>x.value='');renderAll();return;}
   const pk=e.target.closest('[data-mpick]');
   if(pk){const p=pk.parentNode.querySelector('input[type=month]');p.value=monthInfo().ym;try{p.showPicker();}catch(err){p.focus();p.click();}}
 });
+$('stMonth').addEventListener('change',e=>{const v=e.target.value;if(!/^\d{4}-\d{2}$/.test(v))return;const [y,m]=v.split('-').map(Number),t=new Date();statCustom=null;prefs.monthOffset=(y-t.getFullYear())*12+(m-1-t.getMonth());savePrefs();renderAll();});
 // 點月份直接選月份
 $('curMonth').onclick=()=>{const p=$('curMonthPick');p.value=monthInfo().ym;try{p.showPicker();}catch(e){p.focus();p.click();}};
 $('curMonthPick').addEventListener('change',e=>{const v=e.target.value;if(!/^\d{4}-\d{2}$/.test(v))return;const [y,m]=v.split('-').map(Number),t=new Date();prefs.monthOffset=(y-t.getFullYear())*12+(m-1-t.getMonth());savePrefs();document.querySelectorAll('[data-n=from]').forEach(x=>x.value='');renderAll();});
