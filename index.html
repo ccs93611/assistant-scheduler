@@ -228,7 +228,7 @@ table.grid{border-collapse:collapse; width:100%; min-width:1000px;}
 .ar-desc{margin:0 0 8px;font-size:.72rem;color:var(--faint);}
 .ar-group h4{margin:0 0 8px;font-size:.82rem;font-weight:700;color:var(--sub);padding-bottom:4px;border-bottom:1px solid var(--line);}
 .ar-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:12px 16px;}
-.nh-sec h4{display:flex;align-items:center;gap:10px;}
+.nh-sec .lv-title-row{display:flex;align-items:center;gap:12px;margin-bottom:6px;}
 .nh-yr{display:inline-flex;align-items:center;gap:6px;font-weight:400;}
 table.nh-table{width:auto;min-width:min(640px,100%);}
 table.nh-table td{vertical-align:middle;}
@@ -919,7 +919,14 @@ body.gated .shell{display:none;}
         <button role="menuitem" data-tab="otrev" id="otRevTabBtn">加班審核</button>
       </div>
     </div>
-    <button role="tab" data-tab="pay" id="payTabBtn">薪資</button>
+    <div class="tab-grp" data-grp="薪資">
+      <button type="button" class="tab-grp-btn" aria-haspopup="menu" aria-expanded="false">薪資</button>
+      <div class="tab-menu" role="menu" hidden>
+        <button role="menuitem" data-tab="pay" id="payTabBtn">薪資</button>
+        <button role="menuitem" data-tab="payrules" id="payRulesTabBtn">薪資計算規則</button>
+        <button role="menuitem" data-tab="nathol" id="natHolTabBtn">國定假日</button>
+      </div>
+    </div>
     <button role="tab" data-tab="settings">人員名單</button>
     <div class="tab-grp" data-grp="耗材">
       <button type="button" class="tab-grp-btn" aria-haspopup="menu" aria-expanded="false">耗材</button>
@@ -1278,13 +1285,23 @@ body.gated .shell{display:none;}
         <div class="card pay-month-bar">
           <label for="payMonth"><b>選擇年月</b></label>
           <input type="month" id="payMonth">
-          <span class="hint" style="margin:0">下方的薪資與薪資計算規則都依這個月份。</span>
+          <span class="hint" style="margin:0">下方的薪資依這個月份。</span>
         </div>
         <div class="card">
           <div class="lv-title-row"><h2 id="payTitle" style="margin:0">薪資</h2><span style="flex:1"></span><span id="payPubBox"></span></div>
           <p class="desc" id="payDesc"></p>
           <div class="scroll-x"><table class="list pay-table" id="payTable"></table></div>
           <div class="pay-pub-foot" id="payPubFoot"></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="tab-payrules" hidden>
+      <div class="stack">
+        <div class="card pay-month-bar">
+          <label for="payRulesMonth"><b>選擇年月</b></label>
+          <input type="month" id="payRulesMonth">
+          <span class="hint" style="margin:0">規則從選擇的月份起生效；之後沒有另外修改的月份會沿用。</span>
         </div>
         <div class="card" id="payRulesCard">
           <h2 id="payRulesTitle">薪資計算規則</h2>
@@ -1293,6 +1310,12 @@ body.gated .shell{display:none;}
           <div id="payRules" class="ar-wrap"></div>
           <div id="payDeduct" hidden></div>
         </div>
+      </div>
+    </section>
+
+    <section id="tab-nathol" hidden>
+      <div class="stack">
+        <div class="card" id="natHolCard"><div id="natHol"></div></div>
       </div>
     </section>
 
@@ -2580,7 +2603,7 @@ function renderAll(){
   {const n=swapReqs.filter(r=>r.status==='pending'&&r.to===myStaffId()).length,tb=document.querySelector('nav.tabs button[data-tab="schedule"]');if(tb)tb.textContent=n?`班表（${n}）`:'班表';}
   {const ok=canSelfExtra();if(!ok)selfExtraMode=false;const b=$('selfExtraBtn');b.hidden=!ok;b.setAttribute('aria-pressed',String(selfExtraMode));b.textContent=selfExtraMode?'結束加診模式':'我要加診';
    document.body.classList.toggle('self-extra-on',selfExtraMode&&prefs.tab==='schedule'&&schedViewOf()==='live');markSelfExtra();}
-  $('payTabBtn').hidden=!canSeePay();$('devPageLink').hidden=!superOK(); // 設備認證頁只有超級管理員能用
+  $('payTabBtn').hidden=!canSeePay();$('payRulesTabBtn').hidden=$('natHolTabBtn').hidden=!payAdmin();if(['payrules','nathol'].includes(prefs.tab)&&!payAdmin())prefs.tab='schedule';$('devPageLink').hidden=!superOK(); // 設備認證頁只有超級管理員能用
   // 排班相關按鈕（含上個月／本月／下個月）只在「班表」分頁顯示；其他分頁各自有月份或年份切換
   $('curMonth').textContent=monthInfo().label; // 上個月／下個月之間顯示目前班表的年月
   ['prevMonth','curMonth','thisMonth','nextMonth','undoBtn','tplBtn','autoBtn','clearMonthBtn','clearDocBtn','exportBtn'].forEach(id=>$(id).style.display=prefs.tab==='schedule'&&(canWrite||!['undoBtn','tplBtn','autoBtn','clearMonthBtn','clearDocBtn'].includes(id))?'':'none'); // 沒有排班權限時排班用的按鈕直接隱藏
@@ -2597,18 +2620,18 @@ function renderAll(){
   document.querySelectorAll('nav.tabs button').forEach(t=>t.setAttribute('aria-selected',String(t.dataset.tab===prefs.tab)));
   document.body.classList.toggle('view-only',viewOnly());document.body.classList.toggle('low-perm',lowPerm());
   if(lowPerm()){const ok=viewTabs();document.querySelectorAll('nav.tabs button[data-tab]').forEach(b=>{if(!ok.includes(b.dataset.tab))b.hidden=true;});if(!ok.includes(prefs.tab))prefs.tab='schedule';}
-  else document.querySelectorAll('nav.tabs button[data-tab]').forEach(b=>{if(!['pay','att','otrev','cscheck','implant','invis'].includes(b.dataset.tab))b.hidden=false;});
+  else document.querySelectorAll('nav.tabs button[data-tab]').forEach(b=>{if(!['pay','payrules','nathol','att','otrev','cscheck','implant','invis'].includes(b.dataset.tab))b.hidden=false;});
   // 排休抽籤：暫時只開放給超級管理員（之後要開放時拿掉這段即可）
   {const lb=document.querySelector('nav.tabs button[data-tab="lottery"]');if(!superOK()){lb.hidden=true;if(prefs.tab==='lottery')prefs.tab='schedule';}}
   // 下拉分頁群組：按鈕顯示「群組名・目前分頁」與底下各分頁括號內數字的加總（例如待審、缺證明）；底下分頁都看不到時整組隱藏
   document.querySelectorAll('nav.tabs .tab-grp:not([data-links])').forEach(g=>{const items=[...g.querySelectorAll('.tab-menu [data-tab]')],vis=items.filter(b=>!b.hidden),cur=vis.find(b=>b.dataset.tab===prefs.tab),btn=g.querySelector('.tab-grp-btn');
-    const badge=vis.reduce((a,b)=>a+((b.textContent.match(/（(.*)）/)||[,''])[1].match(/d+/g)||[]).reduce((x,y)=>x+Number(y),0),0);
+    const badge=vis.reduce((a,b)=>a+((b.textContent.match(/（(.*)）/)||[,''])[1].match(/\d+/g)||[]).reduce((x,y)=>x+Number(y),0),0);
     g.hidden=!vis.length;btn.setAttribute('aria-selected',String(!!cur));
     const curName=cur?cur.textContent.replace(/（.*$/,''):''; // 跟群組同名的分頁（出勤）不重複顯示
     // 只有一項看得到時不用下拉：按鈕直接顯示那一頁的名稱（含括號數字），點了就切過去
     g.classList.toggle('single',vis.length===1);btn.setAttribute('aria-haspopup',vis.length===1?'false':'menu');
     btn.innerHTML=vis.length===1?esc(vis[0].textContent):`${esc(g.dataset.grp)}${curName&&curName!==g.dataset.grp?'・'+esc(curName):''}${badge?`（${badge}）`:''}<span class="dd-car">▾</span>`;});
-  ['schedule','docleave','leave','lottery','holidays','stats','duty','att','otrev','cscheck','implant','invis','pay','settings','rules'].forEach(t=>$('tab-'+t).hidden=t!==prefs.tab);
+  ['schedule','docleave','leave','lottery','holidays','stats','duty','att','otrev','cscheck','implant','invis','pay','payrules','nathol','settings','rules'].forEach(t=>$('tab-'+t).hidden=t!==prefs.tab);
   const counts=monthCounts(mi);
   renderPool(counts,mi);
   if(prefs.tab==='schedule') renderSchedule(mi);
@@ -2622,6 +2645,8 @@ function renderAll(){
   if(prefs.tab==='rules') renderRules();
   if(prefs.tab==='holidays') renderHolidays();
   if(prefs.tab==='pay') renderPay(mi,counts);
+  if(prefs.tab==='payrules') renderPayRules(mi);
+  if(prefs.tab==='nathol') renderNatHol(mi);
   if(prefs.tab==='lottery') renderLottery();
   if(monthLeavePaint)monthLeavePaint();
   if(monthReviewPaint)monthReviewPaint();
@@ -3268,7 +3293,7 @@ function nationalHolidays(y){
 // 管理者手動調整：cfg.natHolAdj {YYYY-MM-DD: 名稱}；空字串＝這天不算國定假日，沒有列出的日期照程式建議
 const natHolAdj=()=>cfg.natHolAdj||{};
 const natHolidayOf=key=>{const a=natHolAdj();return key in a?a[key]:(nationalHolidays(Number(key.slice(0,4)))[key]||'');};
-let natHolYear=null; // 薪資規則「國定假日」區塊顯示的年份
+let natHolYear=null; // 「國定假日」分頁顯示的年份
 function natHolSection(y){
   const sug=nationalHolidays(y),adj=natHolAdj();
   const keys=[...new Set([...Object.keys(sug),...Object.keys(adj).filter(k=>k.startsWith(y+'-'))])].sort();
@@ -3279,10 +3304,14 @@ function natHolSection(y){
     const tag={del:'<span class="pill warn">不算</span>',add:'<span class="pill nh-pill-add">新增</span>',ren:'<span class="pill nh-pill-ren">改名</span>'}[st]||'';
     return `<tr class="${st?'nh-'+st:''}"><td class="nh-d">${+k.slice(5,7)}/${+k.slice(8)}（${wd(k)}）</td><td class="nh-s"${st==='ren'?` title="建議：${esc(sn)}"`:''}>${esc(an||sn)} ${tag}</td>
       <td class="nh-act">${an?`<button type="button" class="small danger" data-nhdel="${k}">不算</button>`:''}${has&&sn?` <button type="button" class="small" data-nhreset="${k}">恢復建議</button>`:''}</td></tr>`;}).join('');
-  return `<section class="ar-group nh-sec"><h4>國定假日（國定假日上班加給用）<span class="nh-yr"><button type="button" class="small" data-nhyr="${y-1}" aria-label="上一年">◀</button><b>${y} 年</b><button type="button" class="small" data-nhyr="${y+1}" aria-label="下一年">▶</button></span></h4>
-    <p class="ar-desc">程式依法定節日算出建議日期（不含逢週末的補假與調整放假），用來算國定假日上班加給。可以把某天設為不算，或新增日期（例如補假）；改日期請把原本那天設為不算，再新增新的日期。綠色＝新增、紅色＝不算。建議 ${nS} 天，調整後 ${nA} 天。</p>
+  return `<div class="nh-sec"><div class="lv-title-row"><h2 style="margin:0">國定假日</h2><span class="nh-yr"><button type="button" class="small" data-nhyr="${y-1}" aria-label="上一年">◀</button><b>${y} 年</b><button type="button" class="small" data-nhyr="${y+1}" aria-label="下一年">▶</button></span></div>
+    <p class="desc">程式依法定節日算出建議日期（不含逢週末的補假與調整放假），用來算國定假日上班加給。可以把某天設為不算，或新增日期（例如補假）；改日期請把原本那天設為不算，再新增新的日期。綠色＝新增、紅色＝不算。建議 ${nS} 天，調整後 ${nA} 天。</p>
     <div class="scroll-x"><table class="list nh-table"><thead><tr><th>日期</th><th>名稱</th><th></th></tr></thead><tbody>${rows||'<tr><td colspan="3" class="att-mute">這一年沒有資料。</td></tr>'}</tbody></table></div>
-    <div class="nh-add-row"><input type="date" id="nhNewD" min="${y}-01-01" max="${y}-12-31" aria-label="新增國定假日的日期"><input type="text" id="nhNewN" placeholder="名稱，例如：補假" aria-label="新增國定假日的名稱"><button type="button" class="small primary" data-nhadd>新增日期</button></div></section>`;
+    <div class="nh-add-row"><input type="date" id="nhNewD" min="${y}-01-01" max="${y}-12-31" aria-label="新增國定假日的日期"><input type="text" id="nhNewN" placeholder="名稱，例如：補假" aria-label="新增國定假日的名稱"><button type="button" class="small primary" data-nhadd>新增日期</button></div></div>`;
+}
+function renderNatHol(mi){
+  if(!payAdmin()||$('natHolCard').contains(document.activeElement))return;
+  $('natHol').innerHTML=natHolSection(natHolYear||Number(mi.ym.slice(0,4)));
 }
 function natHolSet(k,v){ // v：名稱；''＝不算；null＝恢復建議
   const n=clone(cfg);n.natHolAdj=Object.assign({},n.natHolAdj||{});
@@ -3509,7 +3538,7 @@ function renderPay(mi,counts){
   // 員工：這個月還沒發布就不顯示薪資
   if(!payAdmin()&&!pub){
     $('payDesc').textContent='這個月的薪資還沒發布，管理者發布後就能在這裡看到。';
-    $('payTable').innerHTML='';$('payRulesCard').hidden=true;return;
+    $('payTable').innerHTML='';return;
   }
   $('payDesc').textContent=payAdmin()
     ?'按「編輯」填寫每個人這個月的薪資項目，確認後按右上角「發布薪資」，助理才看得到自己這個月的薪資。本俸、勞保費、健保費、眷屬人數會自動帶入前一個月的數值；還沒儲存的月份顯示為「試算」。只有超級管理員看得到所有人的薪資，助理只看得到自己的。'
@@ -3558,7 +3587,11 @@ function renderPay(mi,counts){
     <tr>${th2('add')}${th2('sub')}</tr></thead><tbody>`+
     (rows||`<tr><td colspan="${COLS.length+3}" class="empty">${payAdmin()?'尚未建立助理。':'你的帳號還沒綁定到助理，請洽診所管理者。'}</td></tr>`)+'</tbody>'+
     (payAdmin()&&list.length>1?`<tfoot><tr><td class="pay-who"><b>合計</b></td>${COLS.map((c,i)=>`<td class="${cls(c)}">${c.g==='gross'||c.g==='net'?`<b>${money(sums[i])}</b>`:z(sums[i])}</td>`).join('')}<td></td>${payAdmin()?'<td></td>':''}</tr></tfoot>`:'');
-  $('payRulesCard').hidden=!payAdmin();
+}
+function renderPayRules(mi){
+  if(!payAdmin())return;
+  const P=payCfg(mi.ym);
+  if(document.activeElement!==$('payRulesMonth'))$('payRulesMonth').value=mi.ym;
   $('payRulesTitle').textContent=`${mi.label} 薪資計算規則`;
   $('payRulesFrom').textContent=P.from===mi.ym?`這個月有自己的規則；之後沒有另外修改的月份會沿用。`
     :P.from?`沿用 ${+P.from.slice(0,4)}年 ${+P.from.slice(5)}月起的規則；在這裡修改會從 ${mi.label}起生效。`
@@ -3591,8 +3624,7 @@ function renderPay(mi,counts){
         f('absentNoAttend','有曠職不發出勤津貼','1＝是、0＝否'))+
       grp('各假別扣薪比例',
         PAY_TYPES.map(t=>`<div class="ar-field"><label for="ded-${t}">${t}</label><input id="ded-${t}" type="number" min="0" max="1" step="0.1" data-ded="${t}" value="${P.deduct[t]||0}"></div>`).join(''),
-        '請假扣款＝請假診數 × 每診設定薪資 × 比例（一個班算 1 診）。1＝全扣、0.5＝扣一半、0＝不扣。')+
-      natHolSection(natHolYear||Number(mi.ym.slice(0,4)));
+        '請假扣款＝請假診數 × 每診設定薪資 × 比例（一個班算 1 診）。1＝全扣、0.5＝扣一半、0＝不扣。');
     $('payDeduct').innerHTML='';
   }
 }
@@ -7646,9 +7678,9 @@ $('openMatrix').addEventListener('change',e=>{const k=e.target.dataset.open;if(!
 
 // 薪資
 // 薪資標題旁的年月選擇：直接跳到該月份（和上方「上個月／下個月」同一個月份設定）
-$('payMonth').addEventListener('change',e=>{const v=e.target.value;if(!/^\d{4}-\d{2}$/.test(v))return;const [y,m]=v.split('-').map(Number);const t=new Date();prefs.monthOffset=(y-t.getFullYear())*12+(m-1-t.getMonth());savePrefs();document.querySelectorAll('[data-n=from]').forEach(x=>x.value='');e.target.blur();renderAll();});
+['payMonth','payRulesMonth'].forEach(id=>$(id).addEventListener('change',e=>{const v=e.target.value;if(!/^\d{4}-\d{2}$/.test(v))return;const [y,m]=v.split('-').map(Number);const t=new Date();prefs.monthOffset=(y-t.getFullYear())*12+(m-1-t.getMonth());savePrefs();document.querySelectorAll('[data-n=from]').forEach(x=>x.value='');e.target.blur();renderAll();}));
 $('payTable').addEventListener('click',e=>{if(e.target.closest('[data-paybulk]')&&payAdmin()){openPayBulk();return;}const b=e.target.closest('[data-payedit]');if(b&&payAdmin())openPay(byId(b.dataset.payedit));});
-$('payRulesCard').addEventListener('click',e=>{
+$('natHolCard').addEventListener('click',e=>{
   if(!payAdmin())return;
   const yb=e.target.closest('[data-nhyr]');if(yb){natHolYear=+yb.dataset.nhyr;yb.blur();renderAll();return;}
   const d=e.target.closest('[data-nhdel]');if(d){natHolSet(d.dataset.nhdel,'');toast(`${d.dataset.nhdel.slice(5).replace('-','/')} 不算國定假日。`);return;}
