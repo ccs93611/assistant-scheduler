@@ -862,6 +862,7 @@ body.gated .shell{display:none;}
 .export-sheet .gap{border-color:rgba(180,67,46,.55);}
 .export-sheet .pos.target{background:transparent;}
 .gate h1{margin-bottom:6px;}
+.gate-logo{display:block; width:72px; height:72px; border-radius:16px; margin:0 auto 12px;} /* 登入畫面的系統圖示 */
 .gate p{color:var(--sub); font-size:.88rem; margin:0 0 18px;}
 .gate .who{font-weight:500; color:var(--ink); word-break:break-all;}
 .gate .acts{display:flex; flex-direction:column; gap:8px;}
@@ -1470,8 +1471,9 @@ body.gated .shell{display:none;}
 </div>
 <div class="toasts" id="toasts" aria-live="polite"></div>
 <div class="gate" id="gate" hidden><div class="card">
+  <img src="icons/icon.svg" alt="" class="gate-logo" width="72" height="72">
   <h1>新海美學牙醫診所</h1>
-  <p id="gateMsg">排班系統</p>
+  <p id="gateMsg">作業系統</p>
   <div class="acts" id="gateActs"></div>
 </div></div>
 
