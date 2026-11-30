@@ -153,6 +153,10 @@ body.self-swap-on #weeks .item.sw-ok{cursor:pointer; outline:2px dashed var(--ac
 body.self-swap-on #weeks .item.sw-picked{outline:3px solid var(--accent); outline-offset:1px; box-shadow:0 0 0 4px var(--accent-soft);}
 .swap-card{margin-bottom:10px;}
 .swap-card table td{vertical-align:middle;}
+#extraOpenBtn.open-wait,#swapOpenBtn.open-wait{border-style:dashed; border-color:var(--accent); color:var(--accent);}
+.open-when{display:flex; flex-wrap:wrap; align-items:center; gap:8px 16px; margin-top:10px;}
+.open-when label{display:inline-flex; align-items:center; gap:4px; cursor:pointer;}
+.open-when input[type=datetime-local]{width:auto;}
 #extraOpenBtn.xopen-on{background:var(--extra-bd); border-color:var(--extra-bd); color:#fff;}
 .self-extra-btn{margin-top:12px; width:100%; background:var(--extra-bd); border-color:var(--extra-bd); color:#fff; font-weight:600;}
 .self-extra-btn[aria-pressed="true"]{box-shadow:0 0 0 3px var(--extra); }
@@ -1560,9 +1564,11 @@ function getTeach(wk,ck){const v=weeks[wk]?.['T'+ck];return Array.isArray(v)?v.f
 // 加診：weeks[wk]['X'+ck] 是該班以「加診」身分排入的助理 id
 function getExtra(wk,ck){const v=weeks[wk]?.['X'+ck];return Array.isArray(v)?v.filter(x=>typeof x==='string'):[];}
 let selfSwapMode=false,swapPick=null; // 「我要換班」模式；swapPick＝已選的自己那一診
-const canSelfSwap=()=>effPerm()==='self'&&byId(myStaffId())?.role==='assistant'&&platformWrite&&!!swapOpen[monthInfo().ym];
+// 開放加診／換班可以定時：obj.from＝開放時間（毫秒），時間到才算開放
+const openNow=o=>!!o&&!(o.from>Date.now());
+const canSelfSwap=()=>effPerm()==='self'&&byId(myStaffId())?.role==='assistant'&&platformWrite&&openNow(swapOpen[monthInfo().ym]);
 let selfExtraMode=false; // 「我要加診」模式（登記本人請假的助理）
-const canSelfExtra=()=>effPerm()==='self'&&byId(myStaffId())?.role==='assistant'&&platformWrite&&!!extraOpen[monthInfo().ym];
+const canSelfExtra=()=>effPerm()==='self'&&byId(myStaffId())?.role==='assistant'&&platformWrite&&openNow(extraOpen[monthInfo().ym]);
 let poolMode='basic'; // 左方「基本／加診」切換，只影響之後新排入的助理
 let leaveIdx=new Map();
 // 請假審核：助理、醫師自己登記（沒有排班管理以上權限）的請假／休假要等管理者核准才生效
@@ -2113,8 +2119,9 @@ const store={
     await queue('extraOpen/'+ym,()=>obj?db.doc('extraOpen/'+ym).set(obj):db.doc('extraOpen/'+ym).delete());
     for(const wk of wks){const ref=db.doc('extraOpenWk/'+wk);
       await queue('extraOpenWk/'+wk,()=>db.runTransaction(async t=>{const sn=await t.get(ref),m=Object.assign({},sn.exists?sn.data().months||{}:{});
-        if(obj)m[ym]=true;else delete m[ym];
-        if(Object.keys(m).length)t.set(ref,{months:m});else if(sn.exists)t.delete(ref);}));}
+        if(obj)m[ym]=obj.from||0;else delete m[ym];
+        const vs=Object.values(m).map(v=>v===true?0:Number(v)||0),from=vs.length?Math.min(...vs):0; // 這週最早的開放時間；0＝已開放
+        if(vs.length)t.set(ref,Object.assign({months:m},from>Date.now()?{from:new Date(from)}:{}));else if(sn.exists)t.delete(ref);}));}
   },
   async swapOpen(ym,obj,wks){
     if(obj)swapOpen[ym]=obj;else delete swapOpen[ym];renderAll();
@@ -2122,8 +2129,9 @@ const store={
     await queue('swapOpen/'+ym,()=>obj?db.doc('swapOpen/'+ym).set(obj):db.doc('swapOpen/'+ym).delete());
     for(const wk of wks){const ref=db.doc('swapOpenWk/'+wk);
       await queue('swapOpenWk/'+wk,()=>db.runTransaction(async t=>{const sn=await t.get(ref),m=Object.assign({},sn.exists?sn.data().months||{}:{});
-        if(obj)m[ym]=true;else delete m[ym];
-        if(Object.keys(m).length)t.set(ref,{months:m});else if(sn.exists)t.delete(ref);}));}
+        if(obj)m[ym]=obj.from||0;else delete m[ym];
+        const vs=Object.values(m).map(v=>v===true?0:Number(v)||0),from=vs.length?Math.min(...vs):0; // 這週最早的開放時間；0＝已開放
+        if(vs.length)t.set(ref,Object.assign({months:m},from>Date.now()?{from:new Date(from)}:{}));else if(sn.exists)t.delete(ref);}));}
   },
   async logShift(e){
     shiftLog=shiftLog.concat([e]);renderAll();
@@ -2819,10 +2827,11 @@ function renderSchedule(mi){
   document.querySelectorAll('#schedViewSeg [data-view]').forEach(x=>x.setAttribute('aria-pressed',String(x.dataset.view===view)));
   $('baseInfo').textContent=b?`${mi.label}已於 ${fmtAt(b.at)} 定案`:`${mi.label}尚未定案`;
   $('baselineBtn').textContent=b?'重新定案':'定案';
-  {const xb=$('extraOpenBtn'),on=!!extraOpen[mi.ym];xb.style.display=canWrite?'':'none';xb.disabled=!b&&!on;xb.title=b||on?'':'請先定案，才能開放助理自行加診';
-   xb.textContent=on?'停止開放加診':'開放加診';xb.classList.toggle('xopen-on',on);}
-  {const sb=$('swapOpenBtn'),on=!!swapOpen[mi.ym];sb.style.display=canWrite?'':'none';sb.disabled=!b&&!on;sb.title=b||on?'':'請先定案，才能開放助理換班';
-   sb.textContent=on?'停止開放換班':'開放換班';sb.classList.toggle('sopen-on',on);}
+  {const o=extraOpen[mi.ym],xb=$('extraOpenBtn'),on=!!o,wait=on&&!openNow(o);xb.style.display=canWrite?'':'none';xb.disabled=!b&&!on;xb.title=b||on?(wait?`已排定 ${fmtAt(o.from)} 開放加診，按一下可以取消排定`:''):'請先定案，才能開放助理自行加診';
+   xb.textContent=wait?`⏰ ${fmtOpenAt(o.from)} 開放加診`:on?'停止開放加診':'開放加診';xb.classList.toggle('xopen-on',on&&!wait);xb.classList.toggle('open-wait',wait);}
+  {const o=swapOpen[mi.ym],sb=$('swapOpenBtn'),on=!!o,wait=on&&!openNow(o);sb.style.display=canWrite?'':'none';sb.disabled=!b&&!on;sb.title=b||on?(wait?`已排定 ${fmtAt(o.from)} 開放換班，按一下可以取消排定`:''):'請先定案，才能開放助理換班';
+   sb.textContent=wait?`⏰ ${fmtOpenAt(o.from)} 開放換班`:on?'停止開放換班':'開放換班';sb.classList.toggle('sopen-on',on&&!wait);sb.classList.toggle('open-wait',wait);}
+  openTimerArm();
   $('shiftLogBtn').style.display=canWrite?'':'none';
   $('selfLogBtn').hidden=!(effPerm()==='self'&&byId(myStaffId())?.role==='assistant');
   renderSwapCard();
@@ -4946,7 +4955,7 @@ const sxTarget=g=>{const pos=g.closest('[data-pos]');if(!pos)return null;return 
 function selfExtraProblem(t){
   const me=myStaffId(),P=POS[t.pi],sh=SHIFTS.find(x=>x.id===t.sh),d=parseYmd(t.date),when=`${md(d)} ${sh?.name||''}`;
   if(schedViewOf()!=='live')return '加診只能在異動班表進行。';
-  if(!extraOpen[t.date.slice(0,7)])return `${+t.date.slice(5,7)} 月還沒開放加診。`;
+  if(!openNow(extraOpen[t.date.slice(0,7)]))return `${+t.date.slice(5,7)} 月還沒開放加診。`;
   if(P.role!=='assistant'&&t.pi!==FOLLOW)return `${P.label}只能排${ROLE[P.role]}。`;
   if(new Date(`${t.date}T${(sh?.time||'00:00').split('-')[0]}:00`)<=new Date())return `${when}已經開始或過去了，不能加診。`;
   if(getCell(t.wk,t.ck).some(a=>a.includes(me)))return `你在 ${when}已經有排班了。`;
@@ -4998,7 +5007,7 @@ const swSlotTxt=t=>{const d=parseYmd(t.date);return `${md(d)}（${DAYS[(d.getDay
 // 這一診能不能拿來換：可以回傳空字串
 function swapBase(t){
   if(schedViewOf()!=='live')return '換班只能在異動班表進行。';
-  if(!swapOpen[t.date.slice(0,7)])return `${+t.date.slice(5,7)} 月還沒開放換班。`;
+  if(!openNow(swapOpen[t.date.slice(0,7)]))return `${+t.date.slice(5,7)} 月還沒開放換班。`;
   if(byId(t.id)?.role!=='assistant')return '只能和助理換班。';
   const sh=SHIFTS.find(z=>z.id===t.sh);if(new Date(`${t.date}T${(sh?.time||'00:00').split('-')[0]}:00`)<=new Date())return '這一診已經開始或過去了。';
   if(isTraining(t.id)||getTeach(t.wk,t.ck).some(z=>z[0]===t.id||z[1]===t.id))return '有教育配對的診次不能換班，請洽排班管理者。';
@@ -5073,7 +5082,7 @@ $('swapCard').addEventListener('click',e=>{
   const me=myStaffId();
   const ok=e.target.closest('[data-swok]');if(ok){const r=swapReqs.find(x=>x.id===ok.dataset.swok);if(!r||r.to!==me)return;
     const still=getCell(r.a.wk,r.a.ck)[r.a.pi]?.includes(r.a.id)&&getCell(r.b.wk,r.b.ck)[r.b.pi]?.includes(r.b.id);
-    const bad=!still?'班表已經變動，這個換班申請失效了。':!swapOpen[r.a.date.slice(0,7)]||!swapOpen[r.b.date.slice(0,7)]?'這個月已經停止開放換班。':swapProblem(r.a,r.b);
+    const bad=!still?'班表已經變動，這個換班申請失效了。':!openNow(swapOpen[r.a.date.slice(0,7)])||!openNow(swapOpen[r.b.date.slice(0,7)])?'這個月已經停止開放換班。':swapProblem(r.a,r.b);
     if(bad){store.swapReq(Object.assign({},r,{status:'void',doneAt:Date.now()}));toast(bad,'warn');return;}
     dialog(`<h3>同意換班？</h3><p>${esc(codeOf(r.from))} 的 <b>${swSlotTxt(r.a)}</b><br>⇄ 你的 <b>${swSlotTxt(r.b)}</b></p><p>同意後馬上換班，你會接手對方的崗位。</p>`,()=>{
       swapItems(r.a,r.b,true);const now=Date.now();store.swapReq(Object.assign({},r,{status:'accepted',doneAt:now}));
@@ -6673,19 +6682,38 @@ $('autoBtn').onclick=()=>{if(origBlocked())return;
 // 清空本月：只清除本月日期的排班（跨月的週只動本月那幾天），可復原
 // 原始／異動班表切換、定案
 $('schedViewSeg').addEventListener('click',e=>{const b=e.target.closest('[data-view]');if(!b)return;schedAuto=false;prefs.schedView=b.dataset.view;savePrefs();selectedId=null;renderAll();});
+const fmtOpenAt=t=>{const d=new Date(t);return `${d.getMonth()+1}/${d.getDate()} ${pad(d.getHours())}:${pad(d.getMinutes())}`;};
+// 定時開放：時間到自動重畫（助理的「我要加診／換班」按鈕出現、管理者的按鈕變成「停止開放」）
+let openTimer=null;
+function openTimerArm(){
+  const now=Date.now(),ts=[...Object.values(extraOpen),...Object.values(swapOpen)].map(o=>o&&o.from).filter(t=>t>now);
+  clearTimeout(openTimer);openTimer=null;if(!ts.length)return;
+  openTimer=setTimeout(()=>{openTimer=null;renderAll();},Math.min(Math.min(...ts)-now+1000,2147483000));
+}
+// 開放對話框的「立即／定時」選項；回傳 null＝輸入有誤
+const openWhenHtml=()=>{const d=new Date(Date.now()+3600e3);d.setMinutes(0,0,0);const v=`${ymd(d)}T${pad(d.getHours())}:00`;
+  return `<div class="open-when"><label><input type="radio" name="opWhen" value="now" checked> 立即開放</label><label><input type="radio" name="opWhen" value="at"> 定時開放</label><input type="datetime-local" id="opAt" value="${v}" aria-label="開放時間"></div><p class="hint" style="margin:4px 0 0">定時開放：時間到才會開放，在那之前助理看不到「我要加診／換班」，按鈕上會顯示開放時間。</p>`;};
+function openWhenRead(ov){
+  if(ov.querySelector('[name=opWhen]:checked')?.value!=='at')return {};
+  const v=ov.querySelector('#opAt').value,t=v?new Date(v).getTime():NaN;
+  if(!(t>Date.now()+30e3)){toast('開放時間要晚於現在。','warn');return null;}
+  return {from:t};
+}
 $('swapOpenBtn').onclick=()=>{
   if(!canWrite)return;
   const mi=monthInfo(),on=!!swapOpen[mi.ym],wks=mi.mondays.map(m=>ymd(m));
+  if(on&&!openNow(swapOpen[mi.ym])){dialog(`<h3>取消排定開放換班・${mi.label}</h3><p>目前排定在 <b>${fmtAt(swapOpen[mi.ym].from)}</b> 開放換班。取消後就不會自動開放，要開放請再按「開放換班」。</p>`,()=>{store.swapOpen(mi.ym,null,wks);toast(`已取消排定開放 ${mi.label} 換班。`);},'取消排定',true,'返回');return;}
   if(on){dialog(`<h3>停止開放換班・${mi.label}</h3><p>停止後，助理就不能再提出或同意換班；已經換好的不受影響，還在等對方同意的申請會失效。</p>`,()=>{store.swapOpen(mi.ym,null,wks);toast(`已停止開放 ${mi.label} 換班。`);},'停止開放',true,'返回');return;}
   if(!baselines[mi.ym]){toast('請先定案，才能開放助理換班。','warn');return;}
-  dialog(`<h3>開放換班・${mi.label}</h3><p>開放後，權限為「登記本人請假」的助理可以在異動班表按「我要換班」，選自己的一診和別人的一診提出互換；對方同意後就直接換班（接手對方的崗位）。</p>`,()=>{const me=byId(myStaffId());store.swapOpen(mi.ym,{at:Date.now(),by:myId||'本機',byName:me?fullName(me):(myId||'管理者')},wks);toast(`已開放 ${mi.label} 換班。`);},'開放換班');
+  dialog(`<h3>開放換班・${mi.label}</h3><p>開放後，權限為「登記本人請假」的助理可以在異動班表按「我要換班」，選自己的一診和別人的一診提出互換；對方同意後就直接換班（接手對方的崗位）。</p>${openWhenHtml()}`,ov=>{const w=openWhenRead(ov);if(!w)return false;const me=byId(myStaffId());store.swapOpen(mi.ym,Object.assign({at:Date.now(),by:myId||'本機',byName:me?fullName(me):(myId||'管理者')},w),wks);toast(w.from?`已排定 ${fmtAt(w.from)} 開放 ${mi.label} 換班。`:`已開放 ${mi.label} 換班。`);},'開放換班');
 };
 $('extraOpenBtn').onclick=()=>{
   if(!canWrite)return;
   const mi=monthInfo(),on=!!extraOpen[mi.ym],wks=mi.mondays.map(m=>ymd(m));
+  if(on&&!openNow(extraOpen[mi.ym])){dialog(`<h3>取消排定開放加診・${mi.label}</h3><p>目前排定在 <b>${fmtAt(extraOpen[mi.ym].from)}</b> 開放加診。取消後就不會自動開放，要開放請再按「開放加診」。</p>`,()=>{store.extraOpen(mi.ym,null,wks);toast(`已取消排定開放 ${mi.label} 加診。`);},'取消排定',true,'返回');return;}
   if(on){dialog(`<h3>停止開放加診・${mi.label}</h3><p>停止後，助理就不能再自己加診；已經加的診次不受影響。</p>`,()=>{store.extraOpen(mi.ym,null,wks);toast(`已停止開放 ${mi.label} 加診。`);},'停止開放',true,'返回');return;}
   if(!baselines[mi.ym]){toast('請先定案，才能開放助理自行加診。','warn');return;}
-  dialog(`<h3>開放加診・${mi.label}</h3><p>開放後，權限為「登記本人請假」的助理可以在異動班表按「我要加診」，自己補上缺人或缺口（算作加診）。</p>`,()=>{const me=byId(myStaffId());store.extraOpen(mi.ym,{at:Date.now(),by:myId||'本機',byName:me?fullName(me):(myId||'管理者')},wks);toast(`已開放 ${mi.label} 加診。`);},'開放加診');
+  dialog(`<h3>開放加診・${mi.label}</h3><p>開放後，權限為「登記本人請假」的助理可以在異動班表按「我要加診」，自己補上缺人或缺口（算作加診）。</p>${openWhenHtml()}`,ov=>{const w=openWhenRead(ov);if(!w)return false;const me=byId(myStaffId());store.extraOpen(mi.ym,Object.assign({at:Date.now(),by:myId||'本機',byName:me?fullName(me):(myId||'管理者')},w),wks);toast(w.from?`已排定 ${fmtAt(w.from)} 開放 ${mi.label} 加診。`:`已開放 ${mi.label} 加診。`);},'開放加診');
 };
 $('baselineBtn').onclick=()=>{
   if(!canWrite)return;

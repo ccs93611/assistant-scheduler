@@ -78,11 +78,14 @@ service cloud.firestore {
       allow write: if canManage();
       // 「我要加診」：排班管理開放加診的週（extraOpenWk/{週一}），登記本人請假的人可以改既有週班表的一個診次（格子、跟診配對、加診名單，最多 3 個欄位）
       // 「換班」：排班管理開放換班的週（swapOpenWk/{週一}），最多改同一週兩個診次（各含格子、跟診配對、加診名單、教育配對，共 8 個欄位）
+      // 定時開放：週文件有 from（開放時間）時，要到那個時間才能改
       allow update: if perm() == 'self'
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['c', 'by', 'name', 'at'])
         && ((exists(/databases/$(database)/documents/extraOpenWk/$(wk))
+             && get(/databases/$(database)/documents/extraOpenWk/$(wk)).data.get('from', request.time) <= request.time
              && request.resource.data.c.diff(resource.data.c).affectedKeys().size() <= 3)
           || (exists(/databases/$(database)/documents/swapOpenWk/$(wk))
+             && get(/databases/$(database)/documents/swapOpenWk/$(wk)).data.get('from', request.time) <= request.time
              && request.resource.data.c.diff(resource.data.c).affectedKeys().size() <= 8));
     }
     // 誰正在編輯班表：presence/{uid}，只能寫自己的；排班管理以上才會寫入
