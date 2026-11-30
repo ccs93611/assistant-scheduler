@@ -104,6 +104,7 @@ header.top{
 h1{font-size:1.5rem; margin:0; font-weight:700; letter-spacing:.5px; text-wrap:balance;}
 .month-label{color:var(--sub); font-size:.95rem; margin-top:2px; font-variant-numeric:tabular-nums;}
 .ctrl{display:flex; gap:8px; flex-wrap:wrap; align-items:center;}
+.month-bar{padding-block:10px 0;} .month-bar[hidden]{display:none;}
 .sync{font-size:.72rem; color:var(--faint); display:flex; align-items:center; gap:6px;}
 .sync i{width:7px; height:7px; border-radius:50%; background:var(--faint); display:inline-block;}
 .zoomctl{display:inline-flex; gap:2px; align-items:center; margin-left:auto;} /* 靠最右邊 */ .zoomctl .small{padding:2px 8px; min-width:2em;} #zoomReset{min-width:3.4em; font-variant-numeric:tabular-nums;}
@@ -889,16 +890,6 @@ body.gated .shell{display:none;}
     <div class="ctrl">
       <span class="me" id="me" hidden><span id="meEmail"></span><button class="small" id="signOut">登出</button></span>
       <span class="sync" id="sync"><i></i><span>連線中…</span></span>
-      <button id="prevMonth" aria-label="上個月">◀ 上個月</button>
-      <span id="curMonth" class="cur-month" aria-live="polite"></span>
-      <button id="nextMonth" aria-label="下個月">下個月 ▶</button>
-      <button id="thisMonth">回到本月</button>
-      <button id="undoBtn" data-w title="回復上一動作（Ctrl+Z）">↶ 回復上一動作</button>
-      <button id="tplBtn" data-w>帶入醫師班表</button>
-      <button id="autoBtn" class="primary" data-w>自動排班</button>
-      <button id="clearMonthBtn" class="danger" data-w>清空本月助理</button>
-      <button id="clearDocBtn" class="danger" data-w>清空本月醫師</button>
-      <button id="exportBtn">匯出班表</button>
       <span class="zoomctl" role="group" aria-label="頁面縮放（只影響這台裝置）"><button class="small" id="zoomOut" aria-label="縮小頁面" title="縮小頁面">－</button><button class="small" id="zoomReset" title="恢復 100%">100%</button><button class="small" id="zoomIn" aria-label="放大頁面" title="放大頁面">＋</button></span>
     </div>
   </header>
@@ -959,6 +950,19 @@ body.gated .shell{display:none;}
       </div>
     </div>
   </nav>
+  <!-- 班表的月份與排班按鈕：放在分頁選單下面，只有班表頁顯示 -->
+  <div class="ctrl month-bar" id="monthBar">
+    <button id="prevMonth" aria-label="上個月">◀ 上個月</button>
+    <span id="curMonth" class="cur-month" aria-live="polite"></span>
+    <button id="nextMonth" aria-label="下個月">下個月 ▶</button>
+    <button id="thisMonth">回到本月</button>
+    <button id="undoBtn" data-w title="回復上一動作（Ctrl+Z）">↶ 回復上一動作</button>
+    <button id="tplBtn" data-w>帶入醫師班表</button>
+    <button id="autoBtn" class="primary" data-w>自動排班</button>
+    <button id="clearMonthBtn" class="danger" data-w>清空本月助理</button>
+    <button id="clearDocBtn" class="danger" data-w>清空本月醫師</button>
+    <button id="exportBtn">匯出班表</button>
+  </div>
   <div id="banner"></div>
   <main>
     <section id="tab-schedule" hidden>
@@ -2650,6 +2654,7 @@ function renderAll(){
   $('payTabBtn').hidden=!canSeePay();$('payRulesTabBtn').hidden=$('natHolTabBtn').hidden=!payAdmin();if(['payrules','nathol'].includes(prefs.tab)&&!payAdmin())prefs.tab='schedule';
   // 排班相關按鈕（含上個月／本月／下個月）只在「班表」分頁顯示；其他分頁各自有月份或年份切換
   $('curMonth').textContent=monthInfo().label; // 上個月／下個月之間顯示目前班表的年月
+  $('monthBar').hidden=prefs.tab!=='schedule';
   ['prevMonth','curMonth','thisMonth','nextMonth','undoBtn','tplBtn','autoBtn','clearMonthBtn','clearDocBtn','exportBtn'].forEach(id=>$(id).style.display=prefs.tab==='schedule'&&(canWrite||!['undoBtn','tplBtn','autoBtn','clearMonthBtn','clearDocBtn'].includes(id))?'':'none'); // 沒有排班權限時排班用的按鈕直接隱藏
   $('undoBtn').disabled=!canWrite||!schedHist.length||viewingLocked();
   if(prefs.tab==='pay'&&!canSeePay())prefs.tab='schedule';
