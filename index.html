@@ -2843,7 +2843,8 @@ function renderSchedule(mi){
   document.querySelectorAll('#schedViewSeg [data-view]').forEach(x=>x.setAttribute('aria-pressed',String(x.dataset.view===view)));
   $('baseInfo').textContent=b?`${mi.label}已於 ${fmtAt(b.at)} 定案`:`${mi.label}尚未定案`;
   $('baselineBtn').textContent=b?'重新定案':'定案';
-  $('baseInfo').style.display=$('baselineBtn').style.display=view==='live'?'none':''; // 定案只在原始班表
+  $('baseInfo').style.display=view==='live'?'none':''; // 定案只在原始班表
+  ['baselineBtn','baselineHint'].forEach(id=>$(id).style.display=canWrite&&view!=='live'?'':'none');
   {const o=extraOpen[mi.ym],xb=$('extraOpenBtn'),on=!!o,wait=on&&!openNow(o);xb.style.display=canWrite&&view==='live'?'':'none';xb.disabled=!b&&!on;xb.title=b||on?(wait?`已排定 ${fmtAt(o.from)} 開放加診，按一下可以取消排定`:''):'請先定案，才能開放助理自行加診';
    xb.textContent=wait?`⏰ ${fmtOpenAt(o.from)} 開放加診`:on?'停止開放加診':'開放加診';xb.classList.toggle('xopen-on',on&&!wait);xb.classList.toggle('open-wait',wait);}
   {const o=swapOpen[mi.ym],sb=$('swapOpenBtn'),on=!!o,wait=on&&!openNow(o);sb.style.display=canWrite&&view==='live'?'':'none';sb.disabled=!b&&!on;sb.title=b||on?(wait?`已排定 ${fmtAt(o.from)} 開放換班，按一下可以取消排定`:''):'請先定案，才能開放助理換班';
