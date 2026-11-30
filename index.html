@@ -226,6 +226,12 @@ table.grid{border-collapse:collapse; width:100%; min-width:1000px;}
 /* 出勤規則：分組、等寬欄位 */
 #attRules,#payRules{display:flex;flex-direction:column;gap:18px;}
 .ar-desc{margin:0 0 8px;font-size:.72rem;color:var(--faint);}
+table.dev-table th.c,table.dev-table td.c{text-align:center;}
+table.dev-table td.nw{white-space:nowrap;}
+table.dev-table td input[type=checkbox]{width:18px;height:18px;cursor:pointer;}
+.dev-sub{font-size:.72rem;}
+.dev-dl{font-size:.8rem;color:var(--sub);}
+.pill.dev-ok{background:var(--accent-soft);color:var(--accent);}
 .ar-group h4{margin:0 0 8px;font-size:.82rem;font-weight:700;color:var(--sub);padding-bottom:4px;border-bottom:1px solid var(--line);}
 .ar-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:12px 16px;}
 .nh-sec .lv-title-row{display:flex;align-items:center;gap:12px;margin-bottom:6px;}
@@ -397,7 +403,7 @@ tr.row-flash td{animation:rowFlash 2.6s ease-out;}
 body.low-perm [data-attclose],body.low-perm #attTable .att-face,body.low-perm .mgr-only{display:none;}
 /* 登記本人請假以下：請假只能請自己的，不顯示選擇人員的欄位 */
 body.low-perm .leave-form .field:has(> [data-n="staff"]),body.low-perm #fcForm .field:has(> #fcStaff){display:none;}
-body.low-perm #attRulesCard,body.low-perm #devCard,body.low-perm #attToPay,body.low-perm #tab-att button:disabled,body.low-perm #attLogSid,body.low-perm #otSid{display:none;}
+body.low-perm #attRulesCard,body.low-perm #attToPay,body.low-perm #tab-att button:disabled,body.low-perm #attLogSid,body.low-perm #otSid{display:none;}
 body.view-only #tab-leave form,body.view-only #tab-docleave form,body.view-only #tab-leave button:disabled,body.view-only #tab-docleave button:disabled{display:none;}
 .att-photo{display:block; width:min(320px,100%); height:auto; aspect-ratio:1; border-radius:12px; object-fit:cover; margin:8px auto;}
 .ph-nav{position:relative;}
@@ -938,6 +944,7 @@ body.gated .shell{display:none;}
     </div>
     <!-- 相關連結：其他頁面，點了開新視窗；治療計劃單、耗材登記只顯示給有權限的人（治療項目介紹、牙科常見疾病不用登入，所有人都看得到） -->
     <button role="tab" data-tab="invis" id="invTabBtn" hidden>隱適美</button>
+    <button role="tab" data-tab="devices" id="devTabBtn" hidden>設備管理</button>
     <div class="tab-grp" data-links>
       <button type="button" class="tab-grp-btn" aria-haspopup="menu" aria-expanded="false">相關連結<span class="dd-car">▾</span></button>
       <div class="tab-menu" role="menu" hidden>
@@ -1262,11 +1269,21 @@ body.gated .shell{display:none;}
           </div>
           <div class="scroll-x" id="attLogBox" style="max-height:480px;overflow-y:auto"><table class="list" id="attLog"></table></div>
         </div>
+      </div>
+    </section>
+
+    <section id="tab-lottery" hidden><div id="lotRoot"></div></section>
+    <section id="tab-devices" hidden>
+      <div class="stack">
         <div class="card" id="devCard">
-          <div class="lv-title-row"><h2 style="margin:0">打卡裝置</h2><span style="flex:1"></span><a class="small btn-link" href="devices.html" onclick="openDevicesModal();return false" id="devPageLink" hidden title="打卡裝置、治療計劃單與耗材的設備認證（只有超級管理員）">🔐 設備認證頁</a> <a class="small btn-link" href="app.html" target="_blank" rel="noopener">下載打卡 App（最新版）</a></div>
-          <p class="desc">在診所的平板開啟「新海打卡」App（或 <code id="kioskUrl"></code>），畫面會顯示裝置編號（App）或裝置代碼（用瀏覽器開啟時），在這裡核准後才能打卡；App 一律以裝置編號核准，裝置代碼變了也不用重新核准。臉部登錄在打卡裝置上進行（右上角 ⚙，需要下面的管理密碼）。</p>
-          <div class="scroll-x"><table class="list" id="devTable"></table></div>
-          <form class="form-row" id="kioskPinForm" style="margin-top:12px">
+          <div class="lv-title-row"><h2 style="margin:0">認證設備</h2><span class="att-mute" id="devCount"></span><span style="flex:1"></span><span class="dev-dl">App 下載：<a href="app.html" target="_blank" rel="noopener">新海打卡</a><span id="devDlMore">、<a href="app-cs.html" target="_blank" rel="noopener">新海耗材</a>、<a href="app-tp.html" target="_blank" rel="noopener">新海治療計劃單</a></span></span></div>
+          <p class="desc" id="devDesc"></p>
+          <div class="scroll-x"><table class="list dev-table" id="devTable"></table></div>
+        </div>
+        <div class="card" id="kioskPinCard">
+          <h2>打卡裝置管理密碼</h2>
+          <p class="desc">在打卡裝置上登錄臉部時（右上角 ⚙）要輸入這個密碼。</p>
+          <form class="form-row" id="kioskPinForm">
             <div class="field"><label for="kioskPin">裝置管理密碼（4–8 位數字）</label><input type="password" id="kioskPin" inputmode="numeric" pattern="\d{4,8}" autocomplete="new-password"></div>
             <button class="primary" type="submit" data-w>設定密碼</button>
             <span class="hint" id="kioskPinInfo" style="margin:0 0 8px"></span>
@@ -1275,7 +1292,6 @@ body.gated .shell{display:none;}
       </div>
     </section>
 
-    <section id="tab-lottery" hidden><div id="lotRoot"></div></section>
     <section id="tab-attrules" hidden>
       <div class="stack">
         <div class="card" id="attRulesCard">
@@ -1471,7 +1487,8 @@ let faceMeta={}; // faces/{staffId} 是否已登錄臉部 {staffId:{at,n}}（特
 let devices={}; // 打卡裝置 devices/{uid}={name,approved,at,hwId?,model?}
 let csPend=[],csHist=[]; // 耗材確認：待確認（醫師＝自己的；超級管理員＝全部）、所選月份的紀錄
 let revPunches=[]; // 加班審核分頁用：指定給自己（綁定的人員）審核的加班申請（不限月份）；所有人的申請在「出勤」分頁的「加班申請」
-let hwDevs={}; // 裝置編號 hw/{裝置編號}={approved,name,model,platform,at}（App 回報；核准後同一台平板換代碼也沿用）
+let hwDevs={},tpDevs={},tpHws={}; // tpDevices/{uid}、tpHw/{裝置編號}：治療計劃單與耗材的認證設備（只有超級管理員讀得到）
+const TPDEV_KEY='xinhai_tpdev_local_v1',TPHW_KEY='xinhai_tphw_local_v1'; // 本機測試：和 devices.html 共用 // 裝置編號 hw/{裝置編號}={approved,name,model,platform,at}（App 回報；核准後同一台平板換代碼也沿用）
 let kioskCfg={}; // kiosk/settings：出勤規則與裝置管理密碼
 let baselines={}; // 原始班表：baselines[YYYY-MM]={ym,at,by,weeks:{週一日期:cells}}，按「定案」時存下當月班表
 let prefs=loadPrefs();
@@ -2002,6 +2019,7 @@ const KIOSK_KEY=LOCAL_KEY.replace('clinic_roster_local_v1','clinic_kiosk_local_v
 function loadKioskLocal(){
   try{const d=JSON.parse(localStorage.getItem(KIOSK_KEY)||'null')||{};
     punches=d.punches||[];faceMeta=Object.fromEntries(Object.entries(d.faces||{}).map(([k,v])=>[k,{at:v.at,n:v.n}]));devices=d.devices||{};hwDevs=d.hw||{};kioskCfg=d.settings||{};
+    tpDevs=JSON.parse(localStorage.getItem(TPDEV_KEY)||'null')||{};tpHws=JSON.parse(localStorage.getItem(TPHW_KEY)||'null')||{};
   }catch(e){}
 }
 function saveKioskLocal(fn){try{const d=JSON.parse(localStorage.getItem(KIOSK_KEY)||'null')||{};fn(d);localStorage.setItem(KIOSK_KEY,JSON.stringify(d));}catch(e){}}
@@ -2381,6 +2399,16 @@ const store={
     if(!db){saveKioskLocal(d=>{d.hw=d.hw||{};if(obj)d.hw[id]=obj;else delete d.hw[id];});return;}
     return queue('hw/'+id,()=>obj?db.doc('hw/'+id).set(obj):db.doc('hw/'+id).delete());
   },
+  async tpDev(id,obj){
+    if(obj)tpDevs[id]=obj;else delete tpDevs[id];renderAll();
+    if(!db){try{localStorage.setItem(TPDEV_KEY,JSON.stringify(tpDevs));}catch(e){}return;}
+    return queue('tpDevices/'+id,()=>obj?db.doc('tpDevices/'+id).set(obj):db.doc('tpDevices/'+id).delete());
+  },
+  async tpHw(id,obj){
+    if(obj)tpHws[id]=obj;else delete tpHws[id];renderAll();
+    if(!db){try{localStorage.setItem(TPHW_KEY,JSON.stringify(tpHws));}catch(e){}return;}
+    return queue('tpHw/'+id,()=>obj?db.doc('tpHw/'+id).set(obj):db.doc('tpHw/'+id).delete());
+  },
   async device(id,obj){
     if(obj)devices[id]=obj;else delete devices[id];renderAll();
     if(!db){saveKioskLocal(d=>{d.devices=d.devices||{};if(obj)d.devices[id]=obj;else delete d.devices[id];});return;}
@@ -2461,6 +2489,8 @@ function start(acc){
   // 自己的權限被改掉時重新載入，讓畫面與資料讀取範圍跟著更新
   const recheck=d=>{if(isAdmin)return;if(!d||d.perm!==acc.perm||d.staffId!==acc.staffId)location.reload();};
   if(sup){
+    db.collection('tpDevices').onSnapshot(snap=>{tpDevs=docsTo(snap);renderAll();},e=>console.warn(e));
+    db.collection('tpHw').onSnapshot(snap=>{tpHws=docsTo(snap);renderAll();},e=>console.warn(e));
     db.collection('data/private/people').onSnapshot(snap=>{privateInfo=docsTo(snap);staff.forEach(s=>{if(privateInfo[s.id]?.birthday)syncBirthMonth(s.id,privateInfo[s.id].birthday);});renderAll();},e=>console.warn(e));
     db.collection('access').onSnapshot(snap=>{const m={};snap.docs.forEach(d=>{const v=d.data();if(v.staffId)m[v.staffId]={account:d.id,perm:v.perm,prevPerm:v.prevPerm||null,tp:v.tp||null,cs:v.cs||null,imp:v.imp||null,inv:v.inv||null};if(d.id===email)recheck(v);});if(!isAdmin&&!snap.docs.some(d=>d.id===email))recheck(null);accessLinks=m;renderAll();},e=>console.warn(e));
   }else db.doc('access/'+email).onSnapshot(s=>recheck(s.exists?s.data():null),e=>console.warn(e));
@@ -2609,13 +2639,13 @@ function renderAll(){
   {const n=swapReqs.filter(r=>r.status==='pending'&&r.to===myStaffId()).length,tb=document.querySelector('nav.tabs button[data-tab="schedule"]');if(tb)tb.textContent=n?`班表（${n}）`:'班表';}
   {const ok=canSelfExtra();if(!ok)selfExtraMode=false;const b=$('selfExtraBtn');b.hidden=!ok;b.setAttribute('aria-pressed',String(selfExtraMode));b.textContent=selfExtraMode?'結束加診模式':'我要加診';
    document.body.classList.toggle('self-extra-on',selfExtraMode&&prefs.tab==='schedule'&&schedViewOf()==='live');markSelfExtra();}
-  $('payTabBtn').hidden=!canSeePay();$('payRulesTabBtn').hidden=$('natHolTabBtn').hidden=!payAdmin();if(['payrules','nathol'].includes(prefs.tab)&&!payAdmin())prefs.tab='schedule';$('devPageLink').hidden=!superOK(); // 設備認證頁只有超級管理員能用
+  $('payTabBtn').hidden=!canSeePay();$('payRulesTabBtn').hidden=$('natHolTabBtn').hidden=!payAdmin();if(['payrules','nathol'].includes(prefs.tab)&&!payAdmin())prefs.tab='schedule';
   // 排班相關按鈕（含上個月／本月／下個月）只在「班表」分頁顯示；其他分頁各自有月份或年份切換
   $('curMonth').textContent=monthInfo().label; // 上個月／下個月之間顯示目前班表的年月
   ['prevMonth','curMonth','thisMonth','nextMonth','undoBtn','tplBtn','autoBtn','clearMonthBtn','clearDocBtn','exportBtn'].forEach(id=>$(id).style.display=prefs.tab==='schedule'&&(canWrite||!['undoBtn','tplBtn','autoBtn','clearMonthBtn','clearDocBtn'].includes(id))?'':'none'); // 沒有排班權限時排班用的按鈕直接隱藏
   $('undoBtn').disabled=!canWrite||!schedHist.length||viewingLocked();
   if(prefs.tab==='pay'&&!canSeePay())prefs.tab='schedule';
-  $('attTabBtn').hidden=!(canWrite||viewOnlyAssistant());$('attRulesTabBtn').hidden=!canWrite;if(prefs.tab==='attrules'&&!canWrite)prefs.tab='schedule';
+  $('attTabBtn').hidden=!(canWrite||viewOnlyAssistant());$('attRulesTabBtn').hidden=!canWrite;if(prefs.tab==='attrules'&&!canWrite)prefs.tab='schedule';$('devTabBtn').hidden=!canWrite;if(prefs.tab==='devices'&&!canWrite)prefs.tab='schedule';
   [['assistant','leaveTabBtn','助理請假'],['doctor','docleaveTabBtn','醫師請假']].forEach(([role,bid,lb])=>{const n=leaveReqs.filter(r=>r.status==='pending'&&(canWrite||r.staffId===myStaffId())&&byId(r.staffId)?.role===role).length+(role==='assistant'?fcReqs.filter(r=>r.status==='pending'&&(canWrite||r.staffId===myStaffId())).length:0),m=role==='assistant'?missingProofs().length:0;$(bid).textContent=n||m?`${lb}（${[n?n:'',m?`缺證明 ${m}`:''].filter(Boolean).join('・')}）`:lb;});
   {const show=canSeeOtRev(),n=otRevList('pending').length;$('otRevTabBtn').hidden=!show;$('otRevTabBtn').textContent=n?`加班審核（${n}）`:'加班審核';if(prefs.tab==='otrev'&&!show)prefs.tab='schedule';}
   if(prefs.tab==='att'&&!canWrite&&!viewOnlyAssistant())prefs.tab='schedule';
@@ -2626,7 +2656,7 @@ function renderAll(){
   document.querySelectorAll('nav.tabs button').forEach(t=>t.setAttribute('aria-selected',String(t.dataset.tab===prefs.tab)));
   document.body.classList.toggle('view-only',viewOnly());document.body.classList.toggle('low-perm',lowPerm());
   if(lowPerm()){const ok=viewTabs();document.querySelectorAll('nav.tabs button[data-tab]').forEach(b=>{if(!ok.includes(b.dataset.tab))b.hidden=true;});if(!ok.includes(prefs.tab))prefs.tab='schedule';}
-  else document.querySelectorAll('nav.tabs button[data-tab]').forEach(b=>{if(!['pay','payrules','nathol','att','attrules','otrev','cscheck','implant','invis'].includes(b.dataset.tab))b.hidden=false;});
+  else document.querySelectorAll('nav.tabs button[data-tab]').forEach(b=>{if(!['pay','payrules','nathol','att','attrules','devices','otrev','cscheck','implant','invis'].includes(b.dataset.tab))b.hidden=false;});
   // 排休抽籤：暫時只開放給超級管理員（之後要開放時拿掉這段即可）
   {const lb=document.querySelector('nav.tabs button[data-tab="lottery"]');if(!superOK()){lb.hidden=true;if(prefs.tab==='lottery')prefs.tab='schedule';}}
   // 下拉分頁群組：按鈕顯示「群組名・目前分頁」與底下各分頁括號內數字的加總（例如待審、缺證明）；底下分頁都看不到時整組隱藏
@@ -2637,7 +2667,7 @@ function renderAll(){
     // 只有一項看得到時不用下拉：按鈕直接顯示那一頁的名稱（含括號數字），點了就切過去
     g.classList.toggle('single',vis.length===1);btn.setAttribute('aria-haspopup',vis.length===1?'false':'menu');
     btn.innerHTML=vis.length===1?esc(vis[0].textContent):`${esc(g.dataset.grp)}${curName&&curName!==g.dataset.grp?'・'+esc(curName):''}${badge?`（${badge}）`:''}<span class="dd-car">▾</span>`;});
-  ['schedule','docleave','leave','lottery','holidays','stats','duty','att','attrules','otrev','cscheck','implant','invis','pay','payrules','nathol','settings','rules'].forEach(t=>$('tab-'+t).hidden=t!==prefs.tab);
+  ['schedule','docleave','leave','lottery','holidays','stats','duty','att','attrules','otrev','cscheck','implant','invis','devices','pay','payrules','nathol','settings','rules'].forEach(t=>$('tab-'+t).hidden=t!==prefs.tab);
   const counts=monthCounts(mi);
   renderPool(counts,mi);
   if(prefs.tab==='schedule') renderSchedule(mi);
@@ -2660,6 +2690,7 @@ function renderAll(){
   renderPresence();
   if(prefs.tab==='att') renderAtt(mi);
   if(prefs.tab==='attrules') renderAttRules();
+  if(prefs.tab==='devices') renderDevices();
   if(prefs.tab==='otrev') renderOtRev();
   if(prefs.tab==='cscheck') renderCs();
   if(prefs.tab==='implant') renderImplant();
@@ -6241,7 +6272,6 @@ function renderAtt(mi){
   $('attTitle').textContent=`${mi.label} 出勤統計`;
   $('attAbsNote').hidden=!!absentFrom()||!canWrite;
   $('attToPay').hidden=!payAdmin();
-  $('kioskUrl').textContent=KIOSK_URL;
   const C=attCfg(),pct=(a,b)=>b?Math.round(a/b*1000)/10+'%':'—';
   const ppl=attPeople(mi),res={};ppl.forEach(s=>res[s.id]=attMonth(mi,s.id));
   const bad=(n,t)=>n?`<span class="att-bad">${t}</span>`:`<span class="att-mute">0</span>`;
@@ -6280,25 +6310,92 @@ function renderAtt(mi){
   }
   renderAttLog(mi);
   renderOt(mi);
-  // 裝置
-  // 有裝置編號（App）的平板一律以裝置編號為準、不看裝置代碼：同一台平板只列一列，核准／停用都綁裝置編號
-  // 沒有裝置編號（瀏覽器開啟）的才用裝置代碼核准
-  const devs=Object.entries(devices).sort((a,b)=>(a[1].hwId||'~'+a[0]).localeCompare(b[1].hwId||'~'+b[0])||(b[1].at||0)-(a[1].at||0));
-  const seenHw=new Set(),rows=[];
-  devs.forEach(([id,d])=>{if(d.hwId){if(seenHw.has(d.hwId))return;seenHw.add(d.hwId);}rows.push([id,d]);});
-  const B=(attr,id,label,cls='')=>`<button class="small${cls}" ${attr}="${esc(id)}"${canWrite?'':' disabled'}>${label}</button>`;
-  $('devTable').innerHTML=`<thead><tr><th>裝置</th><th>名稱</th><th>狀態</th><th>登記時間</th><th></th></tr></thead><tbody>`+
-    (rows.length?rows.map(([id,d])=>{
-      const h=d.hwId?hwDevs[d.hwId]:null,via=devVia(id);
-      const st=via?'<span class="att-ok">已核准</span>':'<span class="att-bad">等待核准</span>';
-      const dev=d.hwId?`<b>${esc(hwShort(d.hwId))}</b>${d.model||h?.model?`<br><small class="att-mute">${esc(d.model||h.model)}</small>`:''}`
-        :`<b>${esc(devShort(id))}</b><br><small class="att-mute">瀏覽器開啟（裝置代碼）</small>`;
-      return `<tr><td>${dev}</td><td>${esc(h?.name||d.name||'（未命名）')}</td><td>${st}</td><td>${d.at?fmtAt(d.at):''}</td>
-        <td style="white-space:nowrap">${via?B('data-devoff',id,'停用'):B('data-devok',id,'核准',' primary')} ${B('data-devname',id,'改名稱')} ${B('data-devdel',id,'刪除',' danger')}</td></tr>`;
-    }).join('')
-      :'<tr><td colspan="5" class="att-mute">還沒有裝置。在平板開啟打卡 App 後，這裡會出現等待核准的裝置。</td></tr>')+'</tbody>';
-  $('kioskPinInfo').textContent=C.pinHash?'已設定密碼，輸入新密碼可以更換。':'尚未設定密碼：設定前無法在打卡裝置上登錄臉部。';
+
 }
+/* 設備管理：打卡、治療計劃單、耗材的認證設備合在同一張表（原本的設備認證頁 devices.html 與出勤頁的打卡裝置）
+   有裝置編號（App 才有）的設備以裝置編號為一列：打卡寫 hw/{裝置編號}、治療計劃單／耗材寫 tpHw/{裝置編號}（tp、cs）；這台平板的所有代碼都自動沿用。
+   沒有裝置編號（瀏覽器開啟）的設備以代碼為一列：打卡寫 devices/{uid}.approved、治療計劃單／耗材寫 tpDevices/{uid}（approved、tp、cs）。
+   治療計劃單與耗材只有超級管理員能看與開通；排班管理只看得到打卡。舊設備沒有 tp／cs 欄位，視為都開通。 */
+const DEV_SYS={k:'打卡',tp:'治療計劃單',cs:'耗材登記'},DEV_APPS={k:'打卡 App',tp:'治療計劃單',cs:'耗材登記'};
+const devCode=uid=>uid.slice(-6).toUpperCase();
+function devRows(){
+  const sup=superOK(),g=new Map(),get=key=>{if(!g.has(key))g.set(key,{key,kIds:[],tIds:[]});return g.get(key);};
+  Object.entries(devices).forEach(([id,d])=>get(d.hwId?'hw:'+d.hwId:'k:'+id).kIds.push(id));
+  if(sup)Object.entries(tpDevs).forEach(([id,d])=>get(d.hwId?'hw:'+d.hwId:'t:'+id).tIds.push(id));
+  Object.keys(hwDevs).forEach(h=>get('hw:'+h));if(sup)Object.keys(tpHws).forEach(h=>get('hw:'+h));
+  return [...g.values()].map(r=>{
+    const hid=r.key.startsWith('hw:')?r.key.slice(3):null;
+    const ks=r.kIds.map(id=>devices[id]),ts=r.tIds.map(id=>tpDevs[id]);
+    const h=hid?hwDevs[hid]||null:null,th=hid&&sup?tpHws[hid]||null:null,k=ks[0]||null,t=ts[0]||null;
+    let on;
+    // 打卡：有裝置編號就只看裝置編號（和打卡裝置的判斷一致）
+    if(hid)on={k:!!h?.approved,tp:!!th?.approved&&th.tp!==false||ts.some(x=>x.approved&&x.tp!==false),cs:!!th?.approved&&th.cs!==false||ts.some(x=>x.approved&&x.cs!==false)};
+    else on={k:k?!!k.approved:null,tp:t?!!t.approved&&t.tp!==false:null,cs:t?!!t.approved&&t.cs!==false:null};
+    const everOk=[h,th,...ks,...ts].some(x=>x&&(x.approved||x.approvedAt));
+    const at=Math.max(0,...ks.map(x=>x.at||0),...ts.map(x=>x.reqAt||0),h?.at||0);
+    const model=k?.model||t?.model||h?.model||th?.model||'',name=th?.name||h?.name||t?.name||k?.name||'';
+    const from=[...(ks.length?['k']:[]),...new Set(ts.map(x=>x.from||'tp'))];
+    const by=[th,h,...ts,...ks].find(x=>x&&x.approved&&x.approvedBy);
+    return {...r,hid,h,th,k,t,ks,ts,on,wait:!!(ks.length||ts.length)&&!everOk,at,model,name,from,by};
+  }).sort((x,y)=>(y.wait-x.wait)||(y.at-x.at));
+}
+const devIdText=r=>r.hid?`裝置編號 <b>${esc(hwShort(r.hid))}</b>${r.model?`（${esc(r.model)}）`:''}`:`代碼 <b>${esc(r.t?.code||(r.k?devShort(r.kIds[0]):devCode(r.tIds[0])))}</b>`;
+function renderDevices(){
+  const sup=superOK(),list=devRows(),wait=list.filter(r=>r.wait).length,ks=sup?['k','tp','cs']:['k'];
+  $('devCount').textContent=`共 ${list.length} 台${wait?`，等待核准 ${wait} 台`:''}`;
+  $('devDlMore').hidden=!sup;
+  $('devDesc').innerHTML=sup
+    ?`在平板開啟「新海打卡」「新海耗材」「新海治療計劃單」App（或用瀏覽器開啟打卡頁 <code>${esc(KIOSK_URL)}</code>、治療計劃單、耗材登記頁按「這台設備申請認證」），申請後會出現在這裡。App 會帶裝置編號，同一台平板只列一列，清除資料、重裝 App 換了代碼也自動沿用；用瀏覽器開啟的設備沒有裝置編號，以代碼為一列。<br>勾選＝核准並開通該系統，取消勾選＝停用。認證設備在治療計劃單算「編輯」、在耗材算「登記」。`
+    :`在診所的平板開啟「新海打卡」App（或 <code>${esc(KIOSK_URL)}</code>），畫面會顯示裝置編號（App）或裝置代碼（用瀏覽器開啟時），在這裡勾選核准後才能打卡。治療計劃單與耗材的設備由超級管理員開通。`;
+  const dis=canWrite?'':' disabled';
+  const box=(r,k)=>r.on[k]===null?'<span class="att-mute">—</span>':`<input type="checkbox" data-devsw="${k}" ${r.on[k]?'checked':''}${dis} aria-label="${r.on[k]?'停用':'開通'}${DEV_SYS[k]}" title="${r.on[k]?'取消勾選＝停用':'勾選＝核准'}${DEV_SYS[k]}">`;
+  $('devTable').innerHTML=`<thead><tr><th>設備</th><th>裝置編號／代碼</th><th>申請時間</th><th>狀態</th>${ks.map(k=>`<th class="c">${{k:'打卡',tp:'治療<br>計劃單',cs:'耗材'}[k]}</th>`).join('')}<th></th></tr></thead><tbody>`+
+    (list.length?list.map(r=>{
+      const any=ks.some(k=>r.on[k]),n=r.ks.length+r.ts.length;
+      const st=r.wait?'<span class="pill warn">等待核准</span>':any?'<span class="pill dev-ok">已認證</span>':'<span class="pill">未開通</span>';
+      return `<tr data-devkey="${esc(r.key)}"><td><b>${esc(r.name||'（未命名）')}</b>${r.model?`<div class="att-mute dev-sub">${esc(r.model)}</div>`:''}</td>
+        <td class="nw">${r.hid?`<b>${esc(hwShort(r.hid))}</b><div class="att-mute dev-sub">裝置編號</div>`:`<b>${esc(r.t?.code||(r.k?devShort(r.kIds[0]):devCode(r.tIds[0])))}</b><div class="att-mute dev-sub">代碼（瀏覽器開啟）</div>`}</td>
+        <td>${r.at?esc(fmtAt(r.at)):'<span class="att-mute">—</span>'}${r.from.length?`<div class="att-mute dev-sub">從${r.from.map(x=>DEV_APPS[x]||x).join('、')}申請</div>`:''}${r.hid&&n>1?`<div class="att-mute dev-sub">有 ${n} 筆申請（重裝 App 會換代碼，都自動沿用）</div>`:''}</td>
+        <td>${st}${any&&r.by?`<div class="att-mute dev-sub">${esc(r.by.approvedBy)} ${esc(fmtAt(r.by.approvedAt))}</div>`:''}</td>
+        ${ks.map(k=>`<td class="c">${box(r,k)}</td>`).join('')}
+        <td class="nw"><button class="small" data-devx="name"${dis}>改名稱</button> <button class="small danger" data-devx="del"${dis}>刪除</button></td></tr>`;
+    }).join(''):`<tr><td colspan="${5+ks.length}" class="att-mute">目前沒有設備。在平板開啟 App 後，這裡會出現等待核准的設備。</td></tr>`)+'</tbody>';
+  $('kioskPinInfo').textContent=attCfg().pinHash?'已設定密碼，輸入新密碼可以更換。':'尚未設定密碼：設定前無法在打卡裝置上登錄臉部。';
+}
+$('devTable').addEventListener('change',e=>{
+  const c=e.target.closest('[data-devsw]');if(!c||!canWrite)return;
+  const r=devRows().find(x=>x.key===c.closest('tr').dataset.devkey);if(!r)return;
+  const k=c.dataset.devsw,v=!r.on[k],label=DEV_SYS[k],nm=r.name||'這台設備';
+  c.checked=!c.checked; // 先還原，確認後由資料更新畫面
+  if(k!=='k'&&!superOK())return;
+  const by={approvedBy:myId||'',approvedAt:Date.now()},needName=v&&!r.name;
+  dialog(`<h3>${v?'開通':'停用'}${label}：${esc(nm)}${v?'':'？'}</h3>${v?`<p>${devIdText(r)}，請確認和平板上顯示的一樣。開通後這台設備不用登入即可使用${label}${r.hid?'，清除資料、重裝 App 換了代碼也自動沿用':'；用瀏覽器開啟的設備代碼變了要重新核准'}。</p>${needName?'<div class="field"><label for="devNm">設備名稱</label><input id="devNm" placeholder="例如：櫃台平板"></div>':''}`
+    :`<p>${devIdText(r)}。停用後這台設備會立刻無法使用${label}，之後可以重新勾選。</p>`}`,ov=>{
+    const name=(needName&&ov.querySelector('#devNm').value.trim())||r.name||'';if(needName&&!name){toast('請輸入設備名稱。','warn');return false;}
+    if(r.hid){
+      if(k==='k'){
+        store.hw(r.hid,Object.assign({at:Date.now()},r.h||{},{approved:v,name,model:r.model},v?by:{}));
+        r.kIds.forEach(id=>{const x=devices[id];if(!v&&x.approved)store.device(id,Object.assign({},x,{approved:false}));else if(v&&name&&x.name!==name)store.device(id,Object.assign({},x,{name}));});
+      }else{
+        // 第一次開通：只開這一個系統；之前以代碼開通過的沿用原本的狀態
+        const base=r.th?Object.assign({},r.th):Object.assign({approved:true,tp:r.on.tp,cs:r.on.cs},by);
+        store.tpHw(r.hid,Object.assign(base,{approved:true,[k]:v,name,model:r.model},v&&!r.th?.approvedAt?by:{}));
+        if(!v)r.tIds.forEach(id=>{const x=tpDevs[id];if(x.approved&&x[k]!==false)store.tpDev(id,Object.assign({},x,{[k]:false}));});
+      }
+    }else if(k==='k')store.device(r.kIds[0],Object.assign({},r.k,{approved:v},name?{name}:{},v?by:{}));
+    else{const t=r.t,next=t.approved?Object.assign({},t,{[k]:v}):Object.assign({},t,{approved:true,tp:k==='tp',cs:k==='cs'},by);store.tpDev(r.tIds[0],Object.assign(next,name?{name}:{}));}
+    toast(`已${v?'開通':'停用'}${label}。`);
+  },v?'開通':'停用',!v);
+});
+$('devTable').addEventListener('click',e=>{
+  const b=e.target.closest('[data-devx]');if(!b||!canWrite)return;
+  const r=devRows().find(x=>x.key===b.closest('tr').dataset.devkey);if(!r)return;const nm=r.name||'這台設備';
+  if(b.dataset.devx==='name')dialog(`<h3>設備名稱</h3><div class="field"><input id="devNm" value="${esc(r.name)}" aria-label="設備名稱"></div>`,ov=>{const name=ov.querySelector('#devNm').value.trim();if(!name)return false;
+    if(r.h)store.hw(r.hid,Object.assign({},r.h,{name}));if(r.th)store.tpHw(r.hid,Object.assign({},r.th,{name}));
+    r.kIds.forEach(id=>store.device(id,Object.assign({},devices[id],{name})));r.tIds.forEach(id=>store.tpDev(id,Object.assign({},tpDevs[id],{name})));toast('已改名稱。');},'儲存');
+  if(b.dataset.devx==='del')dialog(`<h3>刪除設備「${esc(nm)}」？</h3><p>刪除這台設備的所有認證${r.hid?'（含裝置編號與它申請過的代碼）':''}。之後這台設備要重新申請、重新核准。</p>`,()=>{
+    if(r.hid&&r.h)store.hw(r.hid,null);if(r.hid&&r.th)store.tpHw(r.hid,null);r.kIds.forEach(id=>store.device(id,null));r.tIds.forEach(id=>store.tpDev(id,null));toast('已刪除。');},'刪除',true);
+});
 async function kioskPinHash(pin){const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('xinhai-kiosk:'+pin));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('');}
 $('attMonth').addEventListener('change',e=>{const v=e.target.value;if(!/^\d{4}-\d{2}$/.test(v))return;const [y,m]=v.split('-').map(Number);const t=new Date();prefs.monthOffset=(y-t.getFullYear())*12+(m-1-t.getMonth());savePrefs();e.target.blur();renderAll();});
 $('attLogSid').addEventListener('change',e=>{attLog.sid=e.target.value;renderAll();});
@@ -6325,33 +6422,6 @@ $('kioskPinForm').addEventListener('submit',async e=>{
 });
 const devShort=id=>id.slice(0,6).toUpperCase();
 const hwShort=h=>(h.slice(0,3)+'-'+h.slice(4,10)).toUpperCase();
-// 這個代碼目前以什麼方式核准：'hw'（裝置編號）、'code'（代碼）或 null
-function devVia(id){const d=devices[id];if(!d)return null;if(d.hwId)return hwDevs[d.hwId]?.approved?'hw':null; /* 有裝置編號就只看裝置編號 */return d.approved?'code':null;}
-$('devTable').addEventListener('click',e=>{
-  const ok=e.target.closest('[data-devok]'),off=e.target.closest('[data-devoff]'),nm=e.target.closest('[data-devname]'),dl=e.target.closest('[data-devdel]');
-  if(ok){const id=ok.dataset.devok,d=devices[id];if(!d)return;const h=d.hwId?hwDevs[d.hwId]:null;
-    // 有裝置編號：直接以裝置編號核准（不看裝置代碼）；瀏覽器開啟的才以代碼核准
-    dialog(`<h3>核准打卡裝置</h3><p>${d.hwId?`裝置編號 <b>${esc(hwShort(d.hwId))}</b>${d.model?`（${esc(d.model)}）`:''}`:`裝置代碼 <b>${esc(devShort(id))}</b>`}。請確認和平板上顯示的一樣。</p>
-      <div class="field"><label>裝置名稱</label><input id="devNm" value="${esc(h?.name||d.name||'')}" placeholder="例如：櫃台平板"></div>
-      ${d.hwId?'<p class="hint">之後這台平板清除資料、重裝 App 也會自動沿用，不用再核准。</p>':'<p class="hint">這台裝置是用瀏覽器開啟，沒有裝置編號，只能以代碼核准；代碼變了要重新核准。</p>'}`,ov=>{
-      const name=ov.querySelector('#devNm').value.trim()||'打卡裝置',by={approvedBy:myId||'',approvedAt:Date.now()};
-      if(d.hwId){store.hw(d.hwId,Object.assign({at:Date.now()},h||{},{approved:true,name,model:d.model||h?.model||''},by));store.device(id,Object.assign({},d,{name}));}
-      else store.device(id,Object.assign({},d,{approved:true,name},by));
-      toast('已核准，裝置會自動進入打卡模式。');
-    },'核准');return;}
-  if(off){const id=off.dataset.devoff,d=devices[id];if(!d)return;
-    if(d.hwId){
-      dialog(`<h3>停用裝置</h3><p>停用裝置編號 <b>${esc(hwShort(d.hwId))}</b>。停用後這台平板不能打卡，直到重新核准。</p>`,()=>{
-        store.hw(d.hwId,Object.assign({},hwDevs[d.hwId],{approved:false}));Object.entries(devices).forEach(([k,x])=>{if(x.hwId===d.hwId&&x.approved)store.device(k,Object.assign({},x,{approved:false}));});toast('已停用這台裝置。');},'停用',true);}
-    else{store.device(id,Object.assign({},d,{approved:false}));toast('已停用這台裝置。');}
-    return;}
-  if(nm){const id=nm.dataset.devname,d=devices[id],h=d.hwId?hwDevs[d.hwId]:null;dialog(`<h3>裝置名稱</h3><div class="field"><input id="devNm" value="${esc(h?.name||d.name||'')}"></div>`,ov=>{const name=ov.querySelector('#devNm').value.trim();store.device(id,Object.assign({},d,{name}));if(h)store.hw(d.hwId,Object.assign({},h,{name}));},'儲存');return;}
-  if(dl){const id=dl.dataset.devdel,d=devices[id];if(!d)return;
-    if(d.hwId){
-      dialog(`<h3>刪除裝置</h3><p>刪除裝置編號 <b>${esc(hwShort(d.hwId))}</b>（${esc(hwDevs[d.hwId]?.name||d.name||'未命名')}）。刪除後這台平板不能打卡；之後重新開啟 App 會再出現在等待核准的清單。</p>`,()=>{
-        Object.entries(devices).forEach(([k,x])=>{if(x.hwId===d.hwId)store.device(k,null);});store.hw(d.hwId,null);toast('已刪除這台裝置。');},'刪除',true);}
-    else dialog(`<h3>刪除裝置代碼</h3><p>刪除代碼 <b>${esc(devShort(id))}</b>。刪除後這個代碼無法打卡；之後重新開啟會再出現在等待核准的清單。</p>`,()=>{store.device(id,null);},'刪除',true);}
-});
 $('tab-att').addEventListener('click',e=>{
   const row=e.target.closest('[data-attsid]');
   if(row&&!e.target.closest('button')){attSel=attSel===row.dataset.attsid?null:row.dataset.attsid;renderAll();if(attSel)$('attDetail').scrollIntoView({behavior:'smooth',block:'nearest'});return;}
