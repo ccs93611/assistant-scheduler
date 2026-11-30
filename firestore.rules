@@ -239,6 +239,52 @@ service cloud.firestore {
       return L.status == 'open' && L.round == round && mySid() in L.participants && request.time.toMillis() < L.roundEndsAt;
     }
 
+    // 排休搶假：grab/{YYYY-MM} 由管理者設定；開搶時間到後，參加的助理先搶先贏
+    // grabDay/{YYYY-MM}_{日期}.sids＝搶到這天的人；grabMine/{YYYY-MM}_{sid}.dates＝自己搶到的日子。兩份要在同一個交易裡一起改
+    match /grab/{ym} {
+      allow read: if canView();
+      allow write: if canManage();
+    }
+    function grabOn(ym) {
+      let G = get(/databases/$(database)/documents/grab/$(ym)).data;
+      return G.status == 'open' && request.time.toMillis() >= G.openAt && mySid() in G.participants;
+    }
+    match /grabDay/{id} {
+      allow read: if canView();
+      allow delete: if canManage();
+      allow create, update: if canManage() || (canView() && grabDayOk(id));
+    }
+    // 一次只能把自己加進去（名額沒滿、自己搶的天數沒超過上限）或把自己拿掉
+    function grabDayOk(id) {
+      let d = request.resource.data;
+      let old = resource == null ? [] : resource.data.sids;
+      let G = get(/databases/$(database)/documents/grab/$(d.ym)).data;
+      let mine = getAfter(/databases/$(database)/documents/grabMine/$(d.ym + '_' + mySid())).data.dates;
+      return id == d.ym + '_' + d.date && d.keys().hasOnly(['ym', 'date', 'sids']) && grabOn(d.ym)
+        && ((!(mySid() in old) && d.sids.size() == old.size() + 1 && d.sids.hasAll(old) && mySid() in d.sids
+             && d.sids.size() <= G.quotas[d.date] && d.date in mine && mine.size() <= G.max)
+          || (mySid() in old && old.size() == d.sids.size() + 1 && old.hasAll(d.sids) && !(mySid() in d.sids) && !(d.date in mine)));
+    }
+    match /grabMine/{id} {
+      allow read: if canView();
+      allow delete: if canManage();
+      allow create, update: if canManage() || (canView() && grabMineOk(id));
+    }
+    // 一次只能加或減一天，而且要和 grabDay 同步（加的那天自己在名單裡、減的那天自己不在）
+    function grabMineOk(id) {
+      let d = request.resource.data;
+      let old = resource == null ? [] : resource.data.dates;
+      let G = get(/databases/$(database)/documents/grab/$(d.ym)).data;
+      return id == d.ym + '_' + mySid() && d.sid == mySid() && d.keys().hasOnly(['ym', 'sid', 'dates']) && grabOn(d.ym)
+        && d.dates.size() <= G.max
+        && ((d.dates.size() == old.size() + 1 && d.dates.hasAll(old) && grabHas(d.ym, d.dates.removeAll(old)[0], true))
+          || (old.size() == d.dates.size() + 1 && old.hasAll(d.dates) && grabHas(d.ym, old.removeAll(d.dates)[0], false)));
+    }
+    function grabHas(ym, date, want) {
+      let p = /databases/$(database)/documents/grabDay/$(ym + '_' + date);
+      return existsAfter(p) ? (mySid() in getAfter(p).data.sids) == want : !want;
+    }
+
     // 薪資：只有超級管理員可看可改所有人；其他人（含排班管理）只能看自己的
     // pay/{staffId}_{YYYY-MM}：每人每月一筆
     // 薪資：員工只能讀自己「已發布月份」的薪資（payPublish/{YYYY-MM} 存在才算已發布）

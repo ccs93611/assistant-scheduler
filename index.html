@@ -311,6 +311,12 @@ table.nh-table tr.nh-del td{background:var(--warn-soft);}
 .lot-people label.on{border-color:var(--accent);background:var(--accent-soft);}
 .lot-people input{width:18px;height:18px;margin:0;accent-color:var(--accent);}
 .lot-people small{color:var(--faint);}
+.game-bar{margin-bottom:12px;} .game-bar .seg button{padding:6px 18px; font-size:.9rem;}
+.grab-cal .lot-day.can{border-color:var(--accent); box-shadow:inset 0 0 0 1px var(--accent);}
+.grab-cal .lot-day.can:hover{background:var(--accent-soft);}
+.lot-day.full{opacity:.45;}
+.grab-full{color:var(--warn);}
+.grab-go b{color:var(--warn);}
 .lot-bar button.on{border-color:var(--ok);color:var(--ok);}
 .ml-tag.pend.cancel{text-decoration:line-through;}
 .ml-tag.pend{background:transparent!important;border:1.5px dashed var(--sub)!important;color:var(--sub)!important;}
@@ -909,7 +915,7 @@ body.gated .shell{display:none;}
         <button role="menuitem" data-tab="holidays">診所休診</button>
         <button role="menuitem" data-tab="docleave" id="docleaveTabBtn">醫師請假</button>
         <button role="menuitem" data-tab="leave" id="leaveTabBtn">助理請假</button>
-        <button role="menuitem" data-tab="lottery">排休抽籤</button>
+        <button role="menuitem" data-tab="lottery">排休遊戲</button>
       </div>
     </div>
     <div class="tab-grp" data-grp="排班表">
@@ -1288,7 +1294,7 @@ body.gated .shell{display:none;}
       </div>
     </section>
 
-    <section id="tab-lottery" hidden><div id="lotRoot"></div></section>
+    <section id="tab-lottery" hidden><div class="game-bar"><span class="seg" id="gameSeg" role="group" aria-label="排休遊戲"><button type="button" data-game="lot" aria-pressed="true">抽籤</button><button type="button" data-game="grab" aria-pressed="false">搶假</button></span></div><div id="lotRoot"></div><div id="grabRoot" hidden></div></section>
     <section id="tab-devices" hidden>
       <div class="stack">
         <div class="card" id="devCard">
@@ -1493,7 +1499,8 @@ const ONE_WIN=['病假','公假','婚假','喪假','產檢假','陪產假（陪�
 // 整月排假時這些假別要詢問起訖日，改走請假表單的完整流程（事件、上限、證明）
 const RANGE_TYPES=['病假','事假','公假','婚假','喪假','產檢假','陪產假（陪產檢假）','彈性育嬰假','補休','不可上班','其他'];
 const REASON_TYPES=['事假','補休','不可上班','其他']; // 助理請這些假要在備註說明理由 // 助理自己送出、等待審核（pending）或被退回（rejected）的請假；leaves 只放已核准的
-let lotteries={},lotBets={}; // 排休抽籤 lottery/{YYYY-MM}、lotteryBets/{YYYY-MM}_{輪次}_{sid}
+let lotteries={},lotBets={},grabs={},grabDays={},grabMines={}; // 搶假 grab/{YYYY-MM}、grabDay/{YYYY-MM}_{日期}、grabMine/{YYYY-MM}_{sid}
+ // 排休抽籤 lottery/{YYYY-MM}、lotteryBets/{YYYY-MM}_{輪次}_{sid}
 let pevents=[]; // 個人假事件 {id,staffId,kind,date,rel,months,end,child,note}
 // 出勤（打卡裝置 kiosk.html 寫入）：只有排班管理以上會載入
 let punches=[]; // 打卡紀錄 {id,staffId,ts,date,src:'kiosk'|'manual',device,photo?,by?,note?,void?}，只載入出勤分頁選擇的月份
@@ -2063,8 +2070,8 @@ function lvDraftLater(l){
   if(l.pevents)pevents=l.pevents;if(l.proofs)proofs=l.proofs;
   if(l.leaves||l.pevents||l.proofs){buildLeaveIdx();renderAll();}
 }
-function saveLocal(){if(lvDraft){lvDraft.dirty=true;return;}try{localStorage.setItem(LOCAL_KEY,JSON.stringify({shiftLog,swapOpen,swapReqs,extraOpen,payPub,staff,cfg,weeks,leaves,familyCare:familyCare.concat(fcReqs),privateInfo,accessLinks,pay,makeups,pevents,baselines,lotteries,lotBets,leaveReqs,proofs}));}catch(e){}}
-function loadLocal(){try{const d=JSON.parse(localStorage.getItem(LOCAL_KEY)||'null');if(d){staff=d.staff||[];cfg=Object.assign(clone(DEFAULT_CFG),d.cfg||{});weeks=d.weeks||{};leaves=d.leaves||[];familyCare=(d.familyCare||[]).filter(x=>!x.status);fcReqs=(d.familyCare||[]).filter(x=>x.status);privateInfo=d.privateInfo||{};accessLinks=d.accessLinks||{};pay=d.pay||{};payPub=d.payPub||{};extraOpen=d.extraOpen||{};swapOpen=d.swapOpen||{};shiftLog=d.shiftLog||[];swapReqs=d.swapReqs||[];makeups=d.makeups||[];pevents=d.pevents||[];baselines=d.baselines||{};lotteries=d.lotteries||{};lotBets=d.lotBets||{};leaveReqs=d.leaveReqs||[];proofs=d.proofs||[];[leaves,leaveReqs,pevents,proofs].forEach(a=>a.forEach(normType));}}catch(e){}}
+function saveLocal(){if(lvDraft){lvDraft.dirty=true;return;}try{localStorage.setItem(LOCAL_KEY,JSON.stringify({shiftLog,swapOpen,swapReqs,extraOpen,payPub,staff,cfg,weeks,leaves,familyCare:familyCare.concat(fcReqs),privateInfo,accessLinks,pay,makeups,pevents,baselines,lotteries,lotBets,grabs,grabDays,grabMines,leaveReqs,proofs}));}catch(e){}}
+function loadLocal(){try{const d=JSON.parse(localStorage.getItem(LOCAL_KEY)||'null');if(d){staff=d.staff||[];cfg=Object.assign(clone(DEFAULT_CFG),d.cfg||{});weeks=d.weeks||{};leaves=d.leaves||[];familyCare=(d.familyCare||[]).filter(x=>!x.status);fcReqs=(d.familyCare||[]).filter(x=>x.status);privateInfo=d.privateInfo||{};accessLinks=d.accessLinks||{};pay=d.pay||{};payPub=d.payPub||{};extraOpen=d.extraOpen||{};swapOpen=d.swapOpen||{};shiftLog=d.shiftLog||[];swapReqs=d.swapReqs||[];makeups=d.makeups||[];pevents=d.pevents||[];baselines=d.baselines||{};lotteries=d.lotteries||{};grabs=d.grabs||{};grabDays=d.grabDays||{};grabMines=d.grabMines||{};lotBets=d.lotBets||{};leaveReqs=d.leaveReqs||[];proofs=d.proofs||[];[leaves,leaveReqs,pevents,proofs].forEach(a=>a.forEach(normType));}}catch(e){}}
 // Firestore 不接受巢狀陣列：週班表每一格（崗位陣列、跟診配對）以 JSON 字串存在 c.{格子} 欄位
 function encCells(cells){const o={};Object.entries(cells||{}).forEach(([k,v])=>o[k]=JSON.stringify(v));return o;}
 function decCells(data){if(data.cells)return clone(data.cells);const o={};Object.entries(data.c||{}).forEach(([k,v])=>{try{o[k]=JSON.parse(v);}catch(e){}});return o;}
@@ -2302,6 +2309,18 @@ const store={
     if(!db){saveLocal();return;}
     return queue('lottery/'+ym,()=>L?db.doc('lottery/'+ym).set(L):db.doc('lottery/'+ym).delete());
   },
+  // 排休搶假（G 為 null 時刪除）；grabClear 刪掉這個月所有人搶到的日子
+  async grab(ym,G){
+    if(G)grabs[ym]=G;else delete grabs[ym];renderAll();
+    if(!db){saveLocal();return;}
+    return queue('grab/'+ym,()=>G?db.doc('grab/'+ym).set(G):db.doc('grab/'+ym).delete());
+  },
+  async grabClear(ym){
+    const ds=Object.keys(grabDays).filter(id=>id.startsWith(ym+'_')),ms=Object.keys(grabMines).filter(id=>id.startsWith(ym+'_'));
+    ds.forEach(id=>delete grabDays[id]);ms.forEach(id=>delete grabMines[id]);renderAll();
+    if(!db){saveLocal();return;}
+    ds.forEach(id=>queue('grabDay/'+id,()=>db.doc('grabDay/'+id).delete()));ms.forEach(id=>queue('grabMine/'+id,()=>db.doc('grabMine/'+id).delete()));
+  },
   async lotBet(id,b){
     lotBets[id]=b;renderAll();
     if(!db){saveLocal();return;}
@@ -2502,6 +2521,9 @@ function start(acc){
    if(q)q.onSnapshot(snap=>{const ps=snap.docs.map(d=>normType(Object.assign({id:d.id},d.data())));if(lvDraft){lvDraft.later.proofs=ps;return;}proofs=ps;renderAll();if(mng)proofCleanup();},e=>console.warn(e));}
   db.collection('lottery').onSnapshot(snap=>{const m={};snap.docs.forEach(d=>m[d.id]=d.data());lotteries=m;renderAll();},e=>console.warn(e));
   db.collection('lotteryBets').onSnapshot(snap=>{const m={};snap.docs.forEach(d=>m[d.id]=d.data());lotBets=m;renderAll();},e=>console.warn(e));
+  db.collection('grab').onSnapshot(snap=>{const m={};snap.docs.forEach(d=>m[d.id]=d.data());grabs=m;renderAll();},e=>console.warn(e));
+  db.collection('grabDay').onSnapshot(snap=>{const m={};snap.docs.forEach(d=>m[d.id]=d.data());grabDays=m;renderAll();},e=>console.warn(e));
+  db.collection('grabMine').onSnapshot(snap=>{const m={};snap.docs.forEach(d=>m[d.id]=d.data());grabMines=m;renderAll();},e=>console.warn(e));
   db.collection('personalEvents').onSnapshot(snap=>{const pe=snap.docs.map(d=>normType(Object.assign({id:d.id},d.data())));if(lvDraft){lvDraft.later.pevents=pe;pevLoaded=true;return;}pevents=pe;pevLoaded=true;renderAll();if(loaded.leaves)setTimeout(pevCleanup,3000);},onErr);
   db.doc('config/main').onSnapshot(snap=>{cfg=Object.assign(clone(DEFAULT_CFG),snap.exists?clone(snap.data()):{});done('cfg');},onErr);
   // 自己的權限被改掉時重新載入，讓畫面與資料讀取範圍跟著更新
@@ -2702,7 +2724,7 @@ function renderAll(){
   if(prefs.tab==='pay') renderPay(mi,counts);
   if(prefs.tab==='payrules') renderPayRules(mi);
   if(prefs.tab==='nathol') renderNatHol(mi);
-  if(prefs.tab==='lottery') renderLottery();
+  if(prefs.tab==='lottery') renderGame();
   if(monthLeavePaint)monthLeavePaint();
   if(monthReviewPaint)monthReviewPaint();
   if(db&&(prefs.tab==='schedule')!==presOn||presOn&&presLast!==monthInfo().ym+schedViewOf()){presLast=monthInfo().ym+schedViewOf();setTimeout(presenceTick,0);}
@@ -3879,7 +3901,7 @@ async function lotDraw(ym){
 function lotTick(){
   const me=myStaffId();
   Object.values(lotteries).forEach(L=>{if(L.status!=='open'||!(canWrite||L.participants?.includes(me)))return;if(Date.now()>=L.roundEndsAt+LOT_CD)lotDraw(L.ym);else if(lotAllReady(L)&&L.roundEndsAt-Date.now()>1000)lotEarly(L.ym);});
-  lotCountdown();
+  lotCountdown();grabTick();
   // 倒數只更新文字，不重畫整頁
   document.querySelectorAll('[data-lotcd]').forEach(el=>{const t=Number(el.dataset.lotcd)-Date.now();el.textContent=t>0?lotFmtLeft(t):'倒數開獎中…';});
   lotReveal();
@@ -3901,7 +3923,7 @@ async function lotEarly(ym){
 // 截止後 5 秒：畫面正中間大字倒數，倒數完開獎
 function lotCountdown(){
   let ov=document.querySelector('.lot-count');const L=lotteries[lotYm],t=L?L.roundEndsAt-Date.now():0;
-  const show=prefs.tab==='lottery'&&L&&L.status==='open'&&t<=0&&t>-LOT_CD-20000;
+  const show=prefs.tab==='lottery'&&prefs.game!=='grab'&&L&&L.status==='open'&&t<=0&&t>-LOT_CD-20000;
   if(!show){ov?.remove();return;}
   document.querySelector('.lot-reveal')?.remove();
   if(!ov){ov=document.createElement('div');ov.className='lot-count';ov.innerHTML='<div><small></small><b></b></div>';document.body.appendChild(ov);}
@@ -3912,7 +3934,7 @@ function lotCountdown(){
 const lotFmtLeft=ms=>{const s=Math.ceil(ms/1000),d=Math.floor(s/86400),h=Math.floor(s%86400/3600),m=Math.floor(s%3600/60),x=s%60;return (d?`${d} 天 `:'')+`${pad(h)}:${pad(m)}:${pad(x)}`;};
 // 開獎動畫：看到新的一輪結果時，在抽籤分頁上播放
 function lotReveal(){
-  if(prefs.tab!=='lottery'||document.querySelector('.lot-reveal'))return;
+  if(prefs.tab!=='lottery'||prefs.game==='grab'||document.querySelector('.lot-reveal'))return;
   const L=lotteries[lotYm];if(!L)return;const n=(L.rounds||[]).length;
   if(!(L.ym in lotSeen)){lotSeen[L.ym]=n;return;} // 第一次載入不播
   if(n<=lotSeen[L.ym])return;
@@ -3954,7 +3976,7 @@ function renderLottery(){
   let h=`<div class="card"><div class="lv-title-row"><h2 style="margin:0">${lotYmLabel(ym)} 排休抽籤</h2><span class="lv-range"><button class="small" data-lotnav="-1">◀</button> <button class="small" data-lotnav="1">▶</button></span><span style="flex:1"></span>${L?`<span class="pill">${st[L.status]||L.status}</span>`:''}</div>
     <p class="desc">每人有固定枚數的籌碼，放在想排休的日子（一天一枚）。抽籤時間到，想要同一天的人超過名額就抽籤；沒抽中的籌碼退回，當場進行下一輪，在時限內放到還有名額的日子，直到籌碼用完或名額排滿。時限內沒放的籌碼視為放棄。</p>`;
   if(!L){
-    h+=admin?`<p>這個月的抽籤遊戲：<b>未開啟</b>。先設定每天的名額，設定好再開啟，助理才能開始放籌碼。</p><button class="primary" data-lotnew>設定 ${lotYmLabel(ym)} 名額</button>`:'<p class="att-mute">這個月還沒有開啟排休抽籤。</p>';
+    h+=grabs[ym]?`<p class="att-mute">${lotYmLabel(ym)}已經使用「搶假」，同一個月只能用一種排休遊戲。</p>`:admin?`<p>這個月的抽籤遊戲：<b>未開啟</b>。先設定每天的名額，設定好再開啟，助理才能開始放籌碼。</p><button class="primary" data-lotnew>設定 ${lotYmLabel(ym)} 名額</button>`:'<p class="att-mute">這個月還沒有開啟排休抽籤。</p>';
     root.innerHTML=h+'</div>'+lotCfgCard();return;
   }
   // 狀態列
@@ -4031,7 +4053,7 @@ function lotCfgCard(){
 function lotPatch(patch){const L=lotteries[lotYm];if(!L)return;store.lottery(lotYm,Object.assign({},L,patch));}
 $('tab-lottery').addEventListener('click',e=>{
   const nav=e.target.closest('[data-lotnav]');if(nav){const v=Number(nav.dataset.lotnav);if(v===0)lotYm=lotNextYm();else{const [y,m]=lotYm.split('-').map(Number);lotYm=ymd(new Date(y,m-1+v,1)).slice(0,7);}renderAll();return;}
-  if(e.target.closest('[data-lotnew]')){if(!canWrite)return;const ym=lotYm,c=lotCfg(ym),def=c.defQuota;
+  if(e.target.closest('[data-lotnew]')){if(!canWrite||grabs[lotYm])return;const ym=lotYm,c=lotCfg(ym),def=c.defQuota;
     const ppl=staff.filter(s=>s.role==='assistant'&&s.active!==false&&!isTraining(s.id)).map(s=>s.id);
     store.lottery(ym,{ym,status:'setup',chips:c.chips,defQuota:def,roundMin:c.roundMin,drawAt:lotDrawDefault(ym),quotas:lotDefaultQuotas(ym,def),participants:ppl,round:1,won:{},left:{},rounds:[],lock:{},createdBy:myId||'本機',createdAt:Date.now()});return;}
   const pa=e.target.closest('[data-lotpall]');if(pa&&canWrite){lotPatch({participants:pa.dataset.lotpall==='1'?staff.filter(s=>s.role==='assistant'&&s.active!==false).map(s=>s.id):[]});return;}
@@ -4080,6 +4102,153 @@ $('tab-lottery').addEventListener('change',e=>{
   const v=Number(e.target.value);if(!(v>=0)||(k!=='defQuota'&&!(v>=1))){toast('數值不正確。','warn');return;}
   if(k==='defQuota'){lotPatch({defQuota:v,quotas:lotDefaultQuotas(lotYm,v)});return;}
   lotPatch({[k]:v});
+});
+// ---------- 排休遊戲：搶假 ----------
+// grab/{YYYY-MM}：{ym,status:'setup'|'open'|'closed'|'confirmed',max（每人最多搶幾天）,defQuota,quotas{日期:名額},participants[],openAt（開搶時間 ms）}
+// grabDay/{YYYY-MM}_{日期}：{ym,date,sids[]（依搶到的先後）}；grabMine/{YYYY-MM}_{sid}：{ym,sid,dates[]}
+// 搶一天＝同一個交易裡把自己加進 grabDay、把日期加進 grabMine；安全規則檢查名額、每人上限與開搶時間，名額滿了就搶不到
+let grabBusy=false,grabShownOpen=null;
+const grabSids=(ym,k)=>grabDays[`${ym}_${k}`]?.sids||[];
+const grabMineOf=(ym,sid)=>grabMines[`${ym}_${sid}`]?.dates||[];
+const grabStarted=G=>!!G&&G.status==='open'&&Date.now()>=G.openAt;
+// 每個人搶到的日子（以 grabDay 為準）
+function grabWon(ym){const w={};Object.values(grabDays).filter(d=>d.ym===ym).forEach(d=>(d.sids||[]).forEach(s=>(w[s]=w[s]||[]).push(d.date)));Object.values(w).forEach(a=>a.sort());return w;}
+function renderGame(){
+  const g=prefs.game==='grab'?'grab':'lot';
+  document.querySelectorAll('#gameSeg [data-game]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.game===g)));
+  $('lotRoot').hidden=g!=='lot';$('grabRoot').hidden=g!=='grab';
+  if(g==='lot')renderLottery();else renderGrab();
+}
+function renderGrab(){
+  if(!lotYm)lotYm=lotNextYm();
+  const ym=lotYm,G=grabs[ym],me=myStaffId(),admin=canWrite,root=$('grabRoot');
+  const st={setup:'未開啟（助理還看不到）',open:'進行中',closed:'已結束，待管理者確認',confirmed:'已確認，已登記排休'};
+  let h=`<div class="card"><div class="lv-title-row"><h2 style="margin:0">${lotYmLabel(ym)} 排休搶假</h2><span class="lv-range"><button class="small" data-lotnav="-1">◀</button> <button class="small" data-lotnav="1">▶</button></span><span style="flex:1"></span>${G?`<span class="pill">${st[G.status]||G.status}</span>`:''}</div>
+    <p class="desc">開搶時間一到，點想排休的日子就搶下來，先搶先贏；每天名額滿了就不能再點。每人最多搶固定天數，搶到的日子可以再點一次放掉，讓給別人。</p>`;
+  if(!G){
+    h+=lotteries[ym]?`<p class="att-mute">${lotYmLabel(ym)}已經使用「抽籤」，同一個月只能用一種排休遊戲。</p>`
+      :admin?`<p>這個月的搶假：<b>未開啟</b>。先設定每天的名額，設定好再開啟，助理才能開始搶。</p><button class="primary" data-grabnew>設定 ${lotYmLabel(ym)} 搶假</button>`
+      :'<p class="att-mute">這個月還沒有開啟排休搶假。</p>';
+    root.innerHTML=h+'</div>';grabShownOpen=null;return;
+  }
+  if(G.status==='setup'){
+    if(!admin){root.innerHTML=h+'<p class="att-mute">管理者還在設定名額，開啟後就可以搶假。</p></div>';grabShownOpen=null;return;}
+    h+='<p class="hint">在月曆上直接填入每天的名額（填 0 ＝這天不開放），下方設定每人上限、開搶時間與參加人員，確認後按「開啟搶假」，助理才看得到。</p>';
+  }
+  const started=grabStarted(G),myDates=grabMineOf(ym,me),isP=G.participants.includes(me);
+  grabShownOpen=started;
+  if(G.status==='open'){
+    h+=`<div class="lot-bar"><div><b>開搶時間</b> ${fmtAt(G.openAt)}${admin?` <button class="small" data-grabact="${started?'end':'close'}">${started?'結束搶假':'關閉搶假'}</button>`:''}</div>`+
+      (started?'<div class="lot-cd grab-go"><b>開搶中！</b></div>':`<div class="lot-cd">開搶倒數 <b data-grabcd="${G.openAt}">${lotFmtLeft(Math.max(0,G.openAt-Date.now()))}</b></div>`)+
+      (isP?`<div class="lot-chips">你搶到：${Array.from({length:G.max},(_,i)=>`<i class="${i<myDates.length?'':'used'}"></i>`).join('')} <span>${myDates.length}／${G.max} 天</span></div>`:'')+'</div>';
+  }
+  // 月曆
+  const ds=lotDates(ym),pre=(parseYmd(ds[0]).getDay()+6)%7;
+  h+=`<div class="lot-cal grab-cal">${DAYS.map(d=>`<div class="lot-dow">${d}</div>`).join('')}${'<div></div>'.repeat(pre)}`;
+  ds.forEach(k=>{
+    const q=G.quotas?.[k]||0,ss=grabSids(ym,k),left=q-ss.length,mine=ss.includes(me);
+    const can=started&&isP&&(mine||(left>0&&myDates.length<G.max));
+    const cls=['lot-day',q?'':'off',mine?'mine':'',q&&left<=0&&!mine?'full':'',can?'can':''].filter(Boolean).join(' ');
+    h+=`<div class="${cls}" ${can?`data-grabday="${k}"`:''}><div class="lot-d">${Number(k.slice(8))}</div>`+
+      (G.status==='setup'&&admin?`<div class="lot-q">名額 <input class="lot-qi" type="number" min="0" max="20" step="1" inputmode="numeric" data-grabqi="${k}" value="${q}"></div>`
+       :q?`<div class="lot-q">${left>0?`剩 ${left}／${q}`:'<b class="grab-full">已滿</b>'}</div>`:'<div class="lot-q att-mute">不開放</div>')+
+      (ss.length?`<div class="lot-win">${ss.map(s=>`<span class="${s===me?'me':''}">${esc(codeOf(s))}</span>`).join('')}</div>`:'')+
+      (mine?'<div class="lot-chip">●</div>':'')+
+      (admin?lotDocsHtml(ym,k):'')+'</div>';
+  });
+  h+='</div>';
+  if(G.status==='open'&&isP)h+=`<p class="hint">${started?'點日子搶下來；搶到的日子再點一次可以放掉。':'開搶時間到才能點。'}每人最多 ${G.max} 天；「剩 1／2」＝還剩 1 個名額（共 2 個），名額滿了就不能點。</p>`;
+  h+='</div>';
+  // 管理者設定
+  if(admin&&G.status==='setup'){
+    const people=staff.filter(s=>s.role==='assistant'&&s.active!==false).sort(sortStaff);
+    const dt=t=>{const d=new Date(t);return `${ymd(d)}T${pad(d.getHours())}:${pad(d.getMinutes())}`;};
+    const nOpen=Object.values(G.quotas||{}).filter(n=>n>0).length,nSlot=Object.values(G.quotas||{}).reduce((a,n)=>a+n,0);
+    h+=`<div class="card lot-set"><h2>搶假設定</h2><p class="ar-desc">${lotYmLabel(ym)}：開放 ${nOpen} 天、共 ${nSlot} 個名額；${G.participants.length} 人參加，每人最多 ${G.max} 天</p>
+      <div class="lot-set-groups">
+      <div class="ar-group"><h4>名額</h4><div class="ar-grid">
+        <div class="ar-field"><label>每人最多搶幾天</label><input type="number" min="1" step="1" data-grabset="max" value="${G.max}"></div>
+        <div class="ar-field"><label>每天名額預設</label><input type="number" min="0" step="1" data-grabset="defQuota" value="${G.defQuota??lotCfg(ym).defQuota}"><small>修改會重設月曆上所有開放日的名額</small></div></div></div>
+      <div class="ar-group"><h4>時間</h4><div class="ar-grid">
+        <div class="ar-field"><label>開搶日期與時間</label><input type="datetime-local" data-grabset="openAt" value="${dt(G.openAt)}"><small>時間到助理才能開始點；開啟時已經過了就立刻開搶</small></div></div></div>
+      </div>
+      <div class="ar-group" style="margin-top:18px"><h4>參加人員（${G.participants.length}／${people.length} 人）<span class="lot-pall"><button class="small" data-grabpall="1">全選</button><button class="small" data-grabpall="0">全不選</button></span></h4>
+        <div class="lot-people">${people.map(s=>`<label class="${G.participants.includes(s.id)?'on':''}"><input type="checkbox" data-grabppl="${s.id}" ${G.participants.includes(s.id)?'checked':''}><span>${esc(fullName(s))}${isTraining(s.id)?' <small>（教育中）</small>':''}</span></label>`).join('')}</div></div>
+      <div class="lot-set-acts"><button class="primary" data-grabact="open">開啟搶假</button><button class="danger" data-grabact="del">刪除這次搶假</button></div></div>`;
+  }
+  // 結果
+  if(G.status!=='setup'){
+    const ppl=G.participants.map(byId).filter(Boolean).sort(sortStaff),won=grabWon(ym);
+    h+=`<div class="card"><div class="lv-title-row"><h2 style="margin:0">搶假結果</h2><span style="flex:1"></span>${admin&&G.status==='closed'?'<button class="small" data-grabact="reopen">重新開放</button> <button class="small primary" data-grabact="confirm">確認登記排休</button>':''}${admin&&G.status!=='confirmed'?' <button class="small danger" data-grabact="del">刪除</button>':''}</div>
+      <table class="list"><thead><tr><th>人員</th><th>搶到的日子</th><th class="num">天數</th></tr></thead><tbody>${ppl.map(s=>{const w=won[s.id]||[];return `<tr><td>${esc(fullName(s))}</td><td>${w.map(k=>`${md(parseYmd(k))}（${DAYS[(parseYmd(k).getDay()+6)%7]}）`).join('、')||'<span class="att-mute">—</span>'}</td><td class="num">${w.length}／${G.max}</td></tr>`;}).join('')}</tbody></table></div>`;
+  }
+  root.innerHTML=h;
+}
+function grabPatch(p){const G=grabs[lotYm];if(!G)return;store.grab(lotYm,Object.assign({},G,p));}
+const grabPeople=()=>staff.filter(s=>s.role==='assistant'&&s.active!==false).map(s=>s.id);
+function grabAct(a){
+  const ym=lotYm,G=grabs[ym];if(!G)return;
+  if(a==='open'){
+    if(!G.participants.length){toast('請選擇參加人員。','warn');return;}
+    if(!Object.values(G.quotas||{}).some(n=>n>0)){toast('沒有開放的日子，請先設定名額。','warn');return;}
+    const now=G.openAt<=Date.now();
+    dialog(`<h3>開啟搶假</h3><p>${lotYmLabel(ym)}：${G.participants.length} 人參加，每人最多 ${G.max} 天，${now?'<b>開啟後立刻開搶</b>':`${fmtAt(G.openAt)} 開搶`}。開啟後助理就看得到月曆${now?'':'與開搶倒數；開搶前可以再關閉修改'}。</p>`,()=>{grabPatch({status:'open',openedAt:Date.now()});toast(now?'已開搶。':'已開啟，時間到助理就能開始搶。');},'開啟');return;}
+  if(a==='close'){if(grabStarted(G))return;dialog('<h3>關閉搶假</h3><p>關閉後助理看不到，可以重新修改名額與設定。</p>',()=>grabPatch({status:'setup'}),'關閉');return;}
+  if(a==='end'){dialog('<h3>結束搶假</h3><p>結束後助理不能再搶或放掉日子。結束後確認結果，再按「確認登記排休」。</p>',()=>{grabPatch({status:'closed',closedAt:Date.now()});toast('已結束搶假。');},'結束搶假');return;}
+  if(a==='reopen'){dialog('<h3>重新開放搶假</h3><p>重新開放後助理可以繼續搶或放掉日子（已經搶到的保留）。</p>',()=>{grabPatch({status:'open',openAt:Math.min(G.openAt,Date.now())});toast('已重新開放。');},'重新開放');return;}
+  if(a==='confirm'){
+    const adds=[];Object.entries(grabWon(ym)).forEach(([sid,ks])=>ks.forEach(k=>{if(!leaves.some(l=>l.staffId===sid&&l.date===k))adds.push({id:uid('l'),staffId:sid,date:k,shifts:SHIFTS.map(s=>s.id),type:'排休',note:'排休搶假',when:'before',createdAt:Date.now()});}));
+    dialog(`<h3>確認登記排休</h3><p>把搶到的 ${adds.length} 天登記為「排休」（事前、全天）。已經有請假紀錄的日子會略過。</p>`,()=>{store.leavesBulk(adds,[]);grabPatch({status:'confirmed',confirmedAt:Date.now(),confirmedBy:myId||'本機'});toast(`已登記 ${adds.length} 天排休。`);},'確認登記');return;}
+  if(a==='del'){dialog(`<h3>刪除排休搶假</h3><p>刪除 ${lotYmLabel(ym)} 的搶假設定與所有人搶到的日子（已經登記的排休不會刪除）。</p>`,()=>{store.grabClear(ym);store.grab(ym,null);},'刪除',true);return;}
+}
+function grabClick(k){
+  const ym=lotYm,G=grabs[ym],me=myStaffId();if(!grabStarted(G)||!G.participants.includes(me)||grabBusy)return;
+  if(grabSids(ym,k).includes(me)){dialog(`<h3>放掉 ${md(parseYmd(k))}？</h3><p>放掉後名額會讓出來，別人可以搶；之後要再搶回來要看還有沒有名額。</p>`,()=>{grabDo(ym,k,false);},'放掉',true);return;}
+  grabDo(ym,k,true);
+}
+async function grabDo(ym,k,add){
+  const me=myStaffId(),G=grabs[ym],dayId=`${ym}_${k}`,mineId=`${ym}_${me}`,q=G.quotas?.[k]||0;
+  const step=(sids,dates)=>{
+    if(add){if(sids.includes(me))return {r:'already'};if(sids.length>=q)return {r:'full'};if(dates.length>=G.max)return {r:'max'};return {r:'ok',sids:[...sids,me],dates:[...dates,k].sort()};}
+    if(!sids.includes(me))return {r:'gone'};return {r:'ok',sids:sids.filter(x=>x!==me),dates:dates.filter(x=>x!==k)};
+  };
+  grabBusy=true;let res;
+  try{
+    if(!db){const o=step(grabSids(ym,k),grabMineOf(ym,me));res=o.r;if(o.r==='ok'){grabDays[dayId]={ym,date:k,sids:o.sids};grabMines[mineId]={ym,sid:me,dates:o.dates};saveLocal();}}
+    else res=await db.runTransaction(async t=>{
+      const dr=db.doc('grabDay/'+dayId),mr=db.doc('grabMine/'+mineId),a=await t.get(dr),b=await t.get(mr);
+      const o=step(a.exists?a.data().sids||[]:[],b.exists?b.data().dates||[]:[]);if(o.r!=='ok')return o.r;
+      t.set(dr,{ym,date:k,sids:o.sids});t.set(mr,{ym,sid:me,dates:o.dates});return 'ok';});
+  }catch(e){console.warn('grab',e);res='err';}
+  finally{grabBusy=false;}
+  const d=md(parseYmd(k));
+  toast({ok:add?`搶到 ${d}！`:`已放掉 ${d}。`,full:`${d} 名額已滿，被搶走了。`,max:`你已經搶滿 ${G.max} 天，要搶別天請先放掉一天。`,already:'這天你已經搶到了。',gone:'這天已經不是你的了。',err:'沒有成功（可能還沒開搶或已經結束），請再試一次。'}[res],res==='ok'?'':'warn');
+  renderAll();
+}
+function grabTick(){
+  if(prefs.tab!=='lottery'||prefs.game!=='grab')return;const G=grabs[lotYm];if(!G||G.status!=='open')return;
+  if(grabStarted(G)!==grabShownOpen){renderAll();return;}
+  document.querySelectorAll('[data-grabcd]').forEach(el=>el.textContent=lotFmtLeft(Math.max(0,Number(el.dataset.grabcd)-Date.now())));
+}
+$('tab-lottery').addEventListener('click',e=>{
+  const gb=e.target.closest('[data-game]');if(gb){prefs.game=gb.dataset.game;savePrefs();renderAll();return;}
+  if(e.target.closest('[data-grabnew]')){if(!canWrite||lotteries[lotYm]||grabs[lotYm])return;const ym=lotYm,c=lotCfg(ym);
+    const ppl=staff.filter(s=>s.role==='assistant'&&s.active!==false&&!isTraining(s.id)).map(s=>s.id);
+    store.grab(ym,{ym,status:'setup',max:c.chips,defQuota:c.defQuota,quotas:lotDefaultQuotas(ym,c.defQuota),participants:ppl,openAt:lotDrawDefault(ym),createdBy:myId||'本機',createdAt:Date.now()});return;}
+  const pa=e.target.closest('[data-grabpall]');if(pa&&canWrite){grabPatch({participants:pa.dataset.grabpall==='1'?grabPeople():[]});return;}
+  const pp=e.target.closest('[data-grabppl]');if(pp&&canWrite){const G=grabs[lotYm],id=pp.dataset.grabppl;grabPatch({participants:pp.checked?[...new Set([...G.participants,id])]:G.participants.filter(x=>x!==id)});return;}
+  const ac=e.target.closest('[data-grabact]');if(ac&&canWrite){grabAct(ac.dataset.grabact);return;}
+  const d=e.target.closest('[data-grabday]');if(d)grabClick(d.dataset.grabday);
+});
+$('tab-lottery').addEventListener('change',e=>{
+  const qi=e.target.dataset.grabqi;
+  if(qi&&canWrite){const v=parseInt(e.target.value,10);if(!(v>=0&&v<=20)){toast('名額請填 0～20。','warn');e.target.value=grabs[lotYm].quotas?.[qi]||0;return;}
+    grabPatch({quotas:Object.assign({},grabs[lotYm].quotas,{[qi]:v})});return;}
+  const k=e.target.dataset.grabset;if(!k||!canWrite)return;
+  if(k==='openAt'){const t=new Date(e.target.value).getTime();if(!t){toast('請填開搶時間。','warn');return;}grabPatch({openAt:t});return;}
+  const v=Number(e.target.value);
+  if(k==='max'){if(!(v>=1)){toast('數值不正確。','warn');return;}grabPatch({max:v});return;}
+  if(k==='defQuota'){if(!(v>=0)){toast('數值不正確。','warn');return;}grabPatch({defQuota:v,quotas:lotDefaultQuotas(lotYm,v)});}
 });
 setInterval(lotTick,1000);
 setTimeout(()=>{if(!db)pevCleanup();},3000); // 本機模式：開啟後清掉空事件（正式模式在資料載入後執行）
