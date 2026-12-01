@@ -1352,7 +1352,7 @@ body.gated .shell{display:none;}
           <span class="hint" style="margin:0">下方的薪資依這個月份。</span>
         </div>
         <div class="card">
-          <div class="lv-title-row"><h2 id="payTitle" style="margin:0">薪資</h2><span style="flex:1"></span><span id="payPubBox"></span></div>
+          <div class="lv-title-row"><h2 id="payTitle" style="margin:0">薪資</h2><span id="payPubBox"></span><span style="flex:1"></span></div>
           <p class="desc" id="payDesc"></p>
           <div class="scroll-x"><table class="list pay-table" id="payTable"></table></div>
           <div class="pay-pub-foot" id="payPubFoot"></div>
@@ -3628,7 +3628,7 @@ document.addEventListener('click',e=>{if(!e.target.closest('[data-payimp]')||!pa
   const mi=monthInfo(),ppl=staff.slice().sort(sortStaff).filter(s=>s.role==='assistant'&&s.active!==false);
   const col=(k,title,on,note)=>`<div class="pim-col${on?'':' off'}"><div class="pim-head"><b>${title}</b>${on?`<span><button type="button" class="small" data-pimall="${k}">全選</button><button type="button" class="small" data-pimnone="${k}">全不選</button></span>`:''}</div>${note?`<p class="hint" style="margin:0 0 6px">${note}</p>`:''}
     ${ppl.map(s=>`<label><input type="checkbox" data-pim="${k}" value="${s.id}"${on?' checked':' disabled'}> ${esc(fullName(s))}</label>`).join('')}</div>`;
-  dialog(`<h3>帶入數據・${esc(mi.label)}</h3><p class="desc" style="margin:0 0 8px">每位助理要帶入的數據不同：在各欄勾選要帶入的人。</p>
+  dialog(`<h3>帶入出勤・${esc(mi.label)}</h3><p class="desc" style="margin:0 0 8px">每位助理要帶入的數據不同：在各欄勾選要帶入的人。</p>
     <div class="pim-cols">${col('att','出勤（遲到、早退、加班）',true)}${col('self','自費獎金（個人、團體）',false,'尚未開放，暫時不能帶入')}</div>`,ov=>{
     const v=[...ov.querySelectorAll('[data-pim="att"]:checked')].map(x=>x.value);
     if(!v.length){toast('請至少勾選一位要帶入的助理。','warn');return false;}
@@ -3645,7 +3645,7 @@ function renderPay(mi,counts){
   $('payTitle').textContent=`${mi.label} 薪資`;
   if(document.activeElement!==$('payMonth'))$('payMonth').value=mi.ym;
   const pub=payPub[mi.ym];
-  $('payPubBox').innerHTML=!payAdmin()?'':'<button class="small" data-payimp>帶入數據</button>';
+  $('payPubBox').innerHTML=!payAdmin()?'':'<button class="small" data-payimp>帶入出勤</button>';
   // 發布狀態與按鈕放在薪資表右下角
   $('payPubFoot').innerHTML=!payAdmin()?'':(pub
     ?`<span class="pill">已發布 ${fmtAt(pub.at)}</span> <button class="small" data-paypub="off">取消發布</button>`
