@@ -117,8 +117,10 @@ tr.editing td{background:var(--accent-soft)}
 .dd-menu{position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:40;max-height:320px;overflow:auto;background:var(--panel);border:1px solid var(--card-line);border-radius:8px;box-shadow:0 6px 18px rgba(0,0,0,.18);padding:4px}
 .dd-row{display:flex;align-items:center;gap:6px;border-radius:6px}.dd-row:hover,.dd-row.on{background:var(--accent-soft)}
 .dd-pick{flex:1;min-width:0;text-align:left;border:0;background:none;padding:8px 10px;font-size:15px}
-.img-btn.sm{width:26px;height:26px;font-size:14px;line-height:24px;margin-right:6px}
-.img-btn{flex:none;width:34px;height:34px;padding:0;border-radius:50%;background:var(--warn);border-color:var(--warn);color:#fff;font-weight:800;font-size:18px;line-height:32px}
+.img-btn{flex:none;width:36px;height:34px;padding:0;border-radius:8px;background:var(--warn);border-color:var(--warn);color:#fff;display:inline-flex;align-items:center;justify-content:center}
+.img-btn svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linejoin:round;stroke-linecap:round}
+.img-btn svg circle{fill:currentColor;stroke:none}
+.img-btn.sm{width:32px;height:28px;margin-right:6px}.img-btn.sm svg{width:20px;height:20px}
 .img-btn:hover{filter:brightness(1.1)}
 .img-modal{max-width:720px}.img-box{text-align:center;margin:8px 0}.img-box img{max-width:100%;max-height:65vh;border-radius:8px;border:1px solid var(--line)}
 .pr-img{margin-left:8px;border:1px solid var(--line);background:var(--panel);border-radius:999px;padding:0 8px;font-size:12px;color:var(--muted);vertical-align:middle}
@@ -193,7 +195,7 @@ window.OWNER_EMAILS = ['ccs93611@gmail.com']; // 要和 index.html、firestore.r
       <div class="field req"><label for="fBirth">病患生日</label><input type="date" id="fBirth" required></div>
       <div class="field req"><label for="fChart">病歷號</label><input id="fChart" required></div>
       <div class="field"><label for="fTooth">牙位</label><input id="fTooth" placeholder="例如 36、11-21"></div>
-      <div class="field req" style="grid-column:span 2"><label for="fItemBtn">耗材種類</label><div class="item-pick"><select id="fItem" hidden></select><div class="dd" id="fItemDD"><button type="button" class="dd-btn" id="fItemBtn" aria-haspopup="listbox" aria-expanded="false"><span id="fItemTxt">請選擇耗材種類</span><span class="dd-arr">▾</span></button><div class="dd-menu" id="fItemMenu" role="listbox" hidden></div></div><button type="button" class="img-btn" id="fItemImg" hidden title="看這個耗材的圖片" aria-label="看這個耗材的圖片">!</button></div></div>
+      <div class="field req" style="grid-column:span 2"><label for="fItemBtn">耗材種類</label><div class="item-pick"><select id="fItem" hidden></select><div class="dd" id="fItemDD"><button type="button" class="dd-btn" id="fItemBtn" aria-haspopup="listbox" aria-expanded="false"><span id="fItemTxt">請選擇耗材種類</span><span class="dd-arr">▾</span></button><div class="dd-menu" id="fItemMenu" role="listbox" hidden></div></div><button type="button" class="img-btn" id="fItemImg" hidden title="看這個耗材的圖片" aria-label="看這個耗材的圖片"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.5"/><circle cx="8.5" cy="10" r="1.8"/><path d="M4 17.5l5-5 3.5 3.5 2.5-2.5 5 5"/></svg></button></div></div>
       <div class="field req" id="fSpecF" hidden><label for="fSpec" id="fSpecL">長度</label><select id="fSpec"></select></div>
       <div class="field req" id="fScanF" hidden><label for="fScan" id="fScanL">操作人員</label><select id="fScan"></select></div>
       <div class="field req" id="fGridF" hidden style="grid-column:1/-1"><label id="fGridL">尺寸</label><div class="scroll-x"><div class="sg" id="fGrid"></div></div><div class="sub" id="fGridSel"></div></div>
@@ -472,7 +474,7 @@ const syncItemImg=()=>{const n=$('#fItem').value;$('#fItemImg').hidden=!hasImg(n
 // 自訂下拉清單：每個耗材一列，有圖片的右邊有「！」，點「！」看圖片、點名稱選這個耗材
 function openItemMenu(){
   const m=$('#fItemMenu'),cur=$('#fItem').value;
-  m.innerHTML=[...$('#fItem').options].filter(o=>o.value).map(o=>`<div class="dd-row${o.value===cur?' on':''}" role="option" aria-selected="${o.value===cur}"><button type="button" class="dd-pick" data-pick="${esc(o.value)}">${esc(o.value)}</button>${hasImg(o.value)?`<button type="button" class="img-btn sm" data-see="${esc(o.value)}" title="看「${esc(o.value)}」的圖片" aria-label="看圖片">!</button>`:''}</div>`).join('')||'<p class="hint" style="padding:8px">尚未設定耗材種類</p>';
+  m.innerHTML=[...$('#fItem').options].filter(o=>o.value).map(o=>`<div class="dd-row${o.value===cur?' on':''}" role="option" aria-selected="${o.value===cur}"><button type="button" class="dd-pick" data-pick="${esc(o.value)}">${esc(o.value)}</button>${hasImg(o.value)?`<button type="button" class="img-btn sm" data-see="${esc(o.value)}" title="看「${esc(o.value)}」的圖片" aria-label="看圖片"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.5"/><circle cx="8.5" cy="10" r="1.8"/><path d="M4 17.5l5-5 3.5 3.5 2.5-2.5 5 5"/></svg></button>`:''}</div>`).join('')||'<p class="hint" style="padding:8px">尚未設定耗材種類</p>';
   m.hidden=false;$('#fItemBtn').setAttribute('aria-expanded','true');
   (m.querySelector('.dd-row.on')||m.firstElementChild)?.scrollIntoView({block:'nearest'});
 }
