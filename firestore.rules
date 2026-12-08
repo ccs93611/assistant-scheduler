@@ -312,6 +312,18 @@ service cloud.firestore {
     }
     match /extraOpen/{ym}   { allow read: if canView(); allow write: if canManage(); }
     match /extraOpenWk/{wk} { allow read: if canView(); allow write: if canManage(); }
+    // 績效獎金扣除紀錄：超級管理員可看可改；所有助理都看得到全部紀錄
+    // 被扣的助理可以對自己的紀錄「申請取消」（只能加上 cancelReq，狀態 pending），審核前可以撤回（拿掉 cancelReq）
+    function isAssistant() { return mySid() != '' && get(/databases/$(database)/documents/staff/$(mySid())).data.role == 'assistant'; }
+    match /perfLog/{id} {
+      allow read: if isSuper() || (signedIn() && (resource.data.staffId == mySid() || isAssistant()));
+      allow create, delete: if isSuper();
+      allow update: if isSuper() || (signedIn() && resource.data.staffId == mySid() && mySid() != ''
+        && resource.data.get('cancelled', false) != true
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['cancelReq'])
+        && ((!('cancelReq' in resource.data) && request.resource.data.cancelReq.status == 'pending' && request.resource.data.cancelReq.by == mySid())
+          || (resource.data.get('cancelReq', {}).get('status', '') == 'pending' && !('cancelReq' in request.resource.data))));
+    }
     match /payPublish/{ym} {
       allow read: if canView();
       allow write: if isSuper();

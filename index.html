@@ -320,6 +320,10 @@ table.nh-table tr.nh-del td{background:var(--warn-soft);}
 .grab-cal .lot-day.can{border-color:var(--accent); box-shadow:inset 0 0 0 1px var(--accent);}
 .grab-cal .lot-day.can:hover{background:var(--accent-soft);}
 .lot-day.full,.lot-day.dim{opacity:.45;}
+.perf-table td{vertical-align:top;} .perf-table td:nth-child(-n+3),.perf-table td:nth-child(6),.perf-table td:nth-child(7){white-space:nowrap;} .perf-table tr.perf-off td{color:var(--faint);} .perf-table tr.perf-mine td:first-child{box-shadow:inset 3px 0 0 var(--accent);}
+.perf-q{font-size:.76rem;color:var(--sub);margin-top:3px;max-width:240px;white-space:pre-wrap;} .perf-acts{white-space:nowrap;} .perf-acts .small{margin:1px 0;} .perf-table .perf-reason{min-width:180px;max-width:360px;white-space:pre-wrap;}
+.perf-form{display:flex;flex-wrap:wrap;gap:10px 14px;} .perf-form .field{width:calc(50% - 7px);} .perf-form .field select,.perf-form .field input,.perf-form .field textarea{width:100%;box-sizing:border-box;}
+@media (max-width:600px){.perf-form .field{width:100%;}}
 .gc-table td{vertical-align:top;font-size:.82rem;} .gc-pick label{display:flex;align-items:center;gap:4px;white-space:nowrap;cursor:pointer;}
 .grab-lock-btn{order:9;} .grab-lock-btn.on{border-color:var(--warn);color:var(--warn);}
 /* 鎖定全螢幕：狀態列＋月曆固定滿版、不能捲動（點擊照常），格子平均分配高度 */
@@ -960,6 +964,7 @@ body.gated .shell{display:none;}
       <button type="button" class="tab-grp-btn" aria-haspopup="menu" aria-expanded="false">薪資</button>
       <div class="tab-menu" role="menu" hidden>
         <button role="menuitem" data-tab="pay" id="payTabBtn">薪資</button>
+        <button role="menuitem" data-tab="perf" id="perfTabBtn">績效獎金</button>
         <button role="menuitem" data-tab="payrules" id="payRulesTabBtn">薪資計算規則</button>
         <button role="menuitem" data-tab="nathol" id="natHolTabBtn">國定假日</button>
       </div>
@@ -1360,6 +1365,20 @@ body.gated .shell{display:none;}
       </div>
     </section>
 
+    <section id="tab-perf" hidden>
+      <div class="stack">
+        <div class="card pay-month-bar">
+          <span class="mnav"><button type="button" data-mstep="-1" aria-label="上個月">◀ 上個月</button><span class="cur-month-wrap"><button type="button" class="cur-month" data-mpick title="點一下選月份"></button><input type="month" id="perfMonth" tabindex="-1" aria-label="選擇年月"></span><button type="button" data-mstep="1" aria-label="下個月">下個月 ▶</button><button type="button" data-mstep="0">回到本月</button></span>
+          <span class="hint" style="margin:0">依「填寫日期」列出這個月的紀錄。</span>
+        </div>
+        <div class="card" id="perfCard">
+          <div class="lv-title-row"><h2 id="perfTitle" style="margin:0">績效獎金</h2><button type="button" class="small primary" data-perfadd id="perfAddBtn">＋ 新增紀錄</button><span style="flex:1"></span></div>
+          <p class="desc" id="perfDesc"></p>
+          <div class="scroll-x"><table class="list perf-table" id="perfTable"></table></div>
+        </div>
+      </div>
+    </section>
+
     <section id="tab-payrules" hidden>
       <div class="stack">
         <div class="card pay-month-bar">
@@ -1497,6 +1516,7 @@ const PREF_KEY='clinic_roster_prefs_v1';
 
 // ---------- state ----------
 let db=null, mode='connecting', canWrite=true, platformWrite=true, myId=null, userNs=null, accessLinks={};
+let perfLog=[]; // 績效獎金扣除紀錄 perfLog/{id}：{staffId, fillDate, date（發生日期）, reason, amount, filler, approver}
 let staff=[], cfg=clone(DEFAULT_CFG), weeks={}, weeksExist=new Set(), leaves=[], familyCare=[], fcReqs=[], privateInfo={}, isAdmin=true;
 let pay={}; // pay[staffId_YYYY-MM]={staffId,ym,base,attend,...}
 let shiftLog=[]; // 加診換班日誌
@@ -2092,8 +2112,8 @@ function lvDraftLater(l){
   if(l.pevents)pevents=l.pevents;if(l.proofs)proofs=l.proofs;
   if(l.leaves||l.pevents||l.proofs){buildLeaveIdx();renderAll();}
 }
-function saveLocal(){if(lvDraft){lvDraft.dirty=true;return;}try{localStorage.setItem(LOCAL_KEY,JSON.stringify({shiftLog,swapOpen,swapReqs,extraOpen,payPub,staff,cfg,weeks,leaves,familyCare:familyCare.concat(fcReqs),privateInfo,accessLinks,pay,makeups,pevents,baselines,lotteries,lotBets,grabs,grabDays,grabMines,leaveReqs,proofs}));}catch(e){}}
-function loadLocal(){try{const d=JSON.parse(localStorage.getItem(LOCAL_KEY)||'null');if(d){staff=d.staff||[];cfg=Object.assign(clone(DEFAULT_CFG),d.cfg||{});weeks=d.weeks||{};leaves=d.leaves||[];familyCare=(d.familyCare||[]).filter(x=>!x.status);fcReqs=(d.familyCare||[]).filter(x=>x.status);privateInfo=d.privateInfo||{};accessLinks=d.accessLinks||{};pay=d.pay||{};payPub=d.payPub||{};extraOpen=d.extraOpen||{};swapOpen=d.swapOpen||{};shiftLog=d.shiftLog||[];swapReqs=d.swapReqs||[];makeups=d.makeups||[];pevents=d.pevents||[];baselines=d.baselines||{};lotteries=d.lotteries||{};grabs=d.grabs||{};grabDays=d.grabDays||{};grabMines=d.grabMines||{};lotBets=d.lotBets||{};leaveReqs=d.leaveReqs||[];proofs=d.proofs||[];[leaves,leaveReqs,pevents,proofs].forEach(a=>a.forEach(normType));}}catch(e){}}
+function saveLocal(){if(lvDraft){lvDraft.dirty=true;return;}try{localStorage.setItem(LOCAL_KEY,JSON.stringify({shiftLog,swapOpen,swapReqs,extraOpen,payPub,staff,cfg,weeks,leaves,familyCare:familyCare.concat(fcReqs),privateInfo,accessLinks,pay,makeups,pevents,baselines,lotteries,lotBets,grabs,grabDays,grabMines,leaveReqs,proofs,perfLog}));}catch(e){}}
+function loadLocal(){try{const d=JSON.parse(localStorage.getItem(LOCAL_KEY)||'null');if(d){staff=d.staff||[];cfg=Object.assign(clone(DEFAULT_CFG),d.cfg||{});weeks=d.weeks||{};leaves=d.leaves||[];familyCare=(d.familyCare||[]).filter(x=>!x.status);fcReqs=(d.familyCare||[]).filter(x=>x.status);privateInfo=d.privateInfo||{};accessLinks=d.accessLinks||{};pay=d.pay||{};payPub=d.payPub||{};extraOpen=d.extraOpen||{};swapOpen=d.swapOpen||{};shiftLog=d.shiftLog||[];swapReqs=d.swapReqs||[];makeups=d.makeups||[];pevents=d.pevents||[];baselines=d.baselines||{};lotteries=d.lotteries||{};grabs=d.grabs||{};grabDays=d.grabDays||{};grabMines=d.grabMines||{};lotBets=d.lotBets||{};leaveReqs=d.leaveReqs||[];proofs=d.proofs||[];perfLog=d.perfLog||[];[leaves,leaveReqs,pevents,proofs].forEach(a=>a.forEach(normType));}}catch(e){}}
 // Firestore 不接受巢狀陣列：週班表每一格（崗位陣列、跟診配對）以 JSON 字串存在 c.{格子} 欄位
 function encCells(cells){const o={};Object.entries(cells||{}).forEach(([k,v])=>o[k]=JSON.stringify(v));return o;}
 function decCells(data){if(data.cells)return clone(data.cells);const o={};Object.entries(data.c||{}).forEach(([k,v])=>{try{o[k]=JSON.parse(v);}catch(e){}});return o;}
@@ -2191,6 +2211,17 @@ const store={
     if(obj)payPub[ym]=obj;else delete payPub[ym];renderAll();
     if(!db){saveLocal();return;}
     return queue('payPublish/'+ym,()=>obj?db.doc('payPublish/'+ym).set(obj):db.doc('payPublish/'+ym).delete());
+  },
+  async perf(rec){
+    const i=perfLog.findIndex(x=>x.id===rec.id);if(i>=0)perfLog[i]=rec;else perfLog.push(rec);renderAll();
+    if(!db){saveLocal();return;}
+    const {id,...body}=rec;
+    return queue('perfLog/'+id,()=>db.doc('perfLog/'+id).set(body));
+  },
+  async delPerf(id){
+    perfLog=perfLog.filter(x=>x.id!==id);renderAll();
+    if(!db){saveLocal();return;}
+    return queue('perfLog/'+id,()=>db.doc('perfLog/'+id).delete());
   },
   async pay(key,obj){
     pay[key]=obj;renderAll();
@@ -2588,6 +2619,8 @@ function start(acc){
   if(isAdmin||appLv(acc,'cs')==='admin')db.collection('csItems').where('status','==','pending').onSnapshot(csTo,e=>console.warn(e));
   else if(sid)db.collection('csItems').where('doctorId','==',sid).where('status','==','pending').onSnapshot(csTo,e=>console.warn(e));
   if(sup)db.collection('pay').onSnapshot(snap=>{pay=docsTo(snap);renderAll();},e=>console.warn(e));
+  // 績效獎金扣除紀錄：超級管理員與所有助理都讀全部（其他人規則不允許，讀不到就算了）
+  if(sup||sid)db.collection('perfLog').onSnapshot(snap=>{perfLog=snap.docs.map(d=>Object.assign({id:d.id},d.data()));renderAll();},e=>console.warn('perfLog',e));
   const paySubs={};
   const syncPaySubs=()=>{if(sup||!sid)return;
     Object.keys(payPub).forEach(ym=>{if(paySubs[ym])return;const key=sid+'_'+ym;
@@ -2660,7 +2693,7 @@ const viewOnlyAssistant=()=>lowPerm()&&byId(myStaffId())?.role==='assistant'; //
 const lowPerm=()=>(mode==='live'||(mode==='local'&&SIM_AS))&&['view','self'].includes(effPerm());
 function viewTabs(){
   const r=byId(myStaffId())?.role;
-  return ['schedule','duty',...(r==='assistant'?['att','leave','pay','lottery']:[]),...(r==='doctor'?['docleave','otrev','cscheck']:[]),...(r!=='doctor'&&csAdmin()?['cscheck']:[]),...(impLv()!=='none'?['implant']:[]),...(invLv()!=='none'?['invis']:[])];
+  return ['schedule','duty',...(r==='assistant'?['att','leave','pay','perf','lottery']:[]),...(r==='doctor'?['docleave','otrev','cscheck']:[]),...(r!=='doctor'&&csAdmin()?['cscheck']:[]),...(impLv()!=='none'?['implant']:[]),...(invLv()!=='none'?['invis']:[])];
 }
 // 「登記本人請假」以下的人在請假分頁只看到自己的資料：繪製時暫時只留自己的請假、家庭照顧假、事件與人員
 function withOwnData(fn){
@@ -2708,6 +2741,7 @@ function renderAll(){
   ['prevMonth','curMonth','thisMonth','nextMonth','undoBtn','tplBtn','autoBtn','clearMonthBtn','clearDocBtn','exportBtn'].forEach(id=>$(id).style.display=prefs.tab==='schedule'&&(canWrite||!['undoBtn','tplBtn','autoBtn','clearMonthBtn','clearDocBtn'].includes(id))&&!(['tplBtn','autoBtn','clearMonthBtn','clearDocBtn'].includes(id)&&schedViewOf()==='live')?'':'none'); // 帶入醫師班表、自動排班、清空只在原始班表顯示 // 沒有排班權限時排班用的按鈕直接隱藏
   $('undoBtn').disabled=!canWrite||!schedHist.length||viewingLocked();
   if(prefs.tab==='pay'&&!canSeePay())prefs.tab='schedule';
+  {const n=payAdmin()?perfLog.filter(x=>x.cancelReq?.status==='pending').length:0;$('perfTabBtn').hidden=!canSeePay();$('perfTabBtn').textContent=n?`績效獎金（${n}）`:'績效獎金';if(prefs.tab==='perf'&&!canSeePay())prefs.tab='schedule';}
   $('attTabBtn').hidden=!(canWrite||viewOnlyAssistant());$('attRulesTabBtn').hidden=!canWrite;if(prefs.tab==='attrules'&&!canWrite)prefs.tab='schedule';$('devTabBtn').hidden=!canWrite;if(prefs.tab==='devices'&&!canWrite)prefs.tab='schedule';
   [['assistant','leaveTabBtn','助理請假'],['doctor','docleaveTabBtn','醫師請假']].forEach(([role,bid,lb])=>{const n=leaveReqs.filter(r=>r.status==='pending'&&(canWrite||r.staffId===myStaffId())&&byId(r.staffId)?.role===role).length+(role==='assistant'?fcReqs.filter(r=>r.status==='pending'&&(canWrite||r.staffId===myStaffId())).length:0),m=role==='assistant'?missingProofs().length:0;$(bid).textContent=n||m?`${lb}（${[n?n:'',m?`缺證明 ${m}`:''].filter(Boolean).join('・')}）`:lb;});
   {const show=canSeeOtRev(),n=otRevList('pending').length;$('otRevTabBtn').hidden=!show;$('otRevTabBtn').textContent=n?`加班審核（${n}）`:'加班審核';if(prefs.tab==='otrev'&&!show)prefs.tab='schedule';}
@@ -2719,7 +2753,7 @@ function renderAll(){
   document.querySelectorAll('nav.tabs button').forEach(t=>t.setAttribute('aria-selected',String(t.dataset.tab===prefs.tab)));
   document.body.classList.toggle('view-only',viewOnly());document.body.classList.toggle('low-perm',lowPerm());
   if(lowPerm()){const ok=viewTabs();document.querySelectorAll('nav.tabs button[data-tab]').forEach(b=>{if(!ok.includes(b.dataset.tab))b.hidden=true;});if(!ok.includes(prefs.tab))prefs.tab='schedule';}
-  else document.querySelectorAll('nav.tabs button[data-tab]').forEach(b=>{if(!['pay','payrules','nathol','att','attrules','devices','otrev','cscheck','implant','invis'].includes(b.dataset.tab))b.hidden=false;});
+  else document.querySelectorAll('nav.tabs button[data-tab]').forEach(b=>{if(!['pay','payrules','perf','nathol','att','attrules','devices','otrev','cscheck','implant','invis'].includes(b.dataset.tab))b.hidden=false;});
   // 排休抽籤：暫時只開放給超級管理員（之後要開放時拿掉這段即可）
   {const lb=document.querySelector('nav.tabs button[data-tab="lottery"]');if(!superOK()){lb.hidden=true;if(prefs.tab==='lottery')prefs.tab='schedule';}}
   // 下拉分頁群組：按鈕顯示「群組名・目前分頁」與底下各分頁括號內數字的加總（例如待審、缺證明）；底下分頁都看不到時整組隱藏
@@ -2730,7 +2764,7 @@ function renderAll(){
     // 只有一項看得到時不用下拉：按鈕直接顯示那一頁的名稱（含括號數字），點了就切過去
     g.classList.toggle('single',vis.length===1);btn.setAttribute('aria-haspopup',vis.length===1?'false':'menu');
     btn.innerHTML=vis.length===1?esc(vis[0].textContent):`${esc(g.dataset.grp)}${curName&&curName!==g.dataset.grp?'・'+esc(curName):''}${badge?`（${badge}）`:''}<span class="dd-car">▾</span>`;});
-  ['schedule','docleave','leave','lottery','holidays','stats','duty','att','attrules','otrev','cscheck','implant','invis','devices','pay','payrules','nathol','settings','rules'].forEach(t=>$('tab-'+t).hidden=t!==prefs.tab);
+  ['schedule','docleave','leave','lottery','holidays','stats','duty','att','attrules','otrev','cscheck','implant','invis','devices','pay','payrules','perf','nathol','settings','rules'].forEach(t=>$('tab-'+t).hidden=t!==prefs.tab);
   const counts=monthCounts(mi);
   renderPool(counts,mi);
   if(prefs.tab==='schedule') renderSchedule(mi);
@@ -2745,6 +2779,7 @@ function renderAll(){
   if(prefs.tab==='holidays') renderHolidays();
   if(prefs.tab==='pay') renderPay(mi,counts);
   if(prefs.tab==='payrules') renderPayRules(mi);
+  if(prefs.tab==='perf') renderPerf(mi);
   if(prefs.tab==='nathol') renderNatHol(mi);
   if(prefs.tab==='lottery') renderGame();else if(grabLock)grabLockSet(false);
   if(monthLeavePaint)monthLeavePaint();
@@ -3591,7 +3626,10 @@ function calcPay(mi,counts,s,rec){
   const sickN=lvN['病假']||0,sickCut=attendLost?0:Math.min(r.attend,Math.round(r.attend*P.sickAttendCut*sickN));
   const attendPaid=attendLost?0:r.attend-sickCut;
   const attendNote=attendLost?lostReasons.join('；')+'，不發':sickCut?`病假 ${sickN} 診，扣出勤津貼 ${money(sickCut)} 元`:'';
-  const allow=attendPaid+r.perf+r.skill+(r.duty||0),bonus=r.selfInd+r.selfTeam;
+  // 績效獎金扣除：填寫日期在這個月的紀錄加總，最多扣到 0
+  const perfRecs=ccFull?[]:perfOf(mi,s.id),perfCut=Math.min(Number(r.perf)||0,perfRecs.reduce((n,x)=>n+(Number(x.amount)||0),0)),perfPaid=(Number(r.perf)||0)-perfCut;
+  const perfNote=perfRecs.length?perfRecs.map(x=>`${md(parseYmd(x.date))} ${x.reason||''} −${money(Number(x.amount)||0)}`).join(String.fromCharCode(10)):'';
+  const allow=attendPaid+perfPaid+r.skill+(r.duty||0),bonus=r.selfInd+r.selfTeam;
   // 生日禮金（生日當月）與三節獎金（春節、端午、中秋所在月份）：自動加發並寫入備註
   const gifts=[];
   if(birthMonthOf(s.id)===Number(mi.ym.slice(5,7))&&P.birthdayBonus)gifts.push({label:'生日禮金',amount:P.birthdayBonus});
@@ -3613,7 +3651,7 @@ function calcPay(mi,counts,s,rec){
   if(ccFull)lvParts.push('育嬰假整月，不發薪資');
   if(flexN&&!ccFull)lvParts.push(`彈性育嬰假 ${flexN} 診 × ${money(P.shiftPay)} 元`);
   if(fcHours)lvParts.push(`家庭照顧假 ${fcHours} 小時 × ${P.fcPerHour} 元`);
-  return {early,absN,absentDeduct,absentUnknown,r,schedOtMin,extraMin,extraPay,allMin,allPay,allDays,otMin,otPay,starPay,gifts,giftPay,autoNote,holDays,holShifts,holPay,allow,attendPaid,attendLost,attendNote,sickCut,lostReasons,shiN,mkN,bonus,gross,healthTotal,late,lvN,fcHours,leaveDeduct,lvParts,adj,deduct,netRaw:gross-deduct+adj,net:Math.ceil((gross-deduct+adj)/10)*10 /* 實發無條件進位到十位數 */,netRound:Math.ceil((gross-deduct+adj)/10)*10-(gross-deduct+adj)};
+  return {perfCut,perfPaid,perfNote,early,absN,absentDeduct,absentUnknown,r,schedOtMin,extraMin,extraPay,allMin,allPay,allDays,otMin,otPay,starPay,gifts,giftPay,autoNote,holDays,holShifts,holPay,allow,attendPaid,attendLost,attendNote,sickCut,lostReasons,shiN,mkN,bonus,gross,healthTotal,late,lvN,fcHours,leaveDeduct,lvParts,adj,deduct,netRaw:gross-deduct+adj,net:Math.ceil((gross-deduct+adj)/10)*10 /* 實發無條件進位到十位數 */,netRound:Math.ceil((gross-deduct+adj)/10)*10-(gross-deduct+adj)};
 }
 // 薪資備註欄：自動備註（生日禮金、三節獎金）＋手動備註
 const payNoteHtml=p=>{const a=p.autoNote?`<span class="pay-auto">${esc(p.autoNote)}</span>`:"",m=p.r.note?esc(p.r.note):"";return a||m?[a,m].filter(Boolean).join("<br>"):`<span style="color:var(--faint)">—</span>`;};
@@ -3665,7 +3703,7 @@ function renderPay(mi,counts){
   const COLS=[
     {g:'add',l:'本俸',v:p=>p.r.base},
     {g:'add',l:'出勤津貼',v:p=>p.attendPaid,tip:p=>p.attendNote,cell:p=>z(p.attendPaid)+(p.attendLost||p.attendPaid===0&&p.r.attend?' <span class="pill warn">不發</span>':p.sickCut?` <span class="pill warn">−${money(p.sickCut)}</span>`:'')},
-    {g:'add',l:'績效獎金',v:p=>p.r.perf},
+    {g:'add',l:'績效獎金',v:p=>p.perfPaid,tip:p=>p.perfNote,cell:p=>z(p.perfPaid)+(p.perfCut?` <span class="pill warn">−${money(p.perfCut)}</span>`:'')},
     {g:'add',l:'技能津貼',v:p=>p.r.skill},
     {g:'add',l:'職務津貼',v:p=>p.r.duty||0},
     {g:'add',l:'All班加給',h:'同一天上滿三班（含加診）每天 30 分鐘 × 加班每分鐘金額',v:p=>p.allPay,tip:p=>`上滿三班 ${p.allDays} 天 × 30 分＝${p.allMin} 分`},
@@ -3703,6 +3741,89 @@ function renderPay(mi,counts){
     (rows||`<tr><td colspan="${COLS.length+3}" class="empty">${payAdmin()?'尚未建立助理。':'你的帳號還沒綁定到助理，請洽診所管理者。'}</td></tr>`)+'</tbody>'+
     (payAdmin()&&list.length>1?`<tfoot><tr><td class="pay-who"><b>合計</b></td>${COLS.map((c,i)=>`<td class="${cls(c)}">${c.g==='gross'||c.g==='net'?`<b>${money(sums[i])}</b>`:z(sums[i])}</td>`).join('')}<td></td>${payAdmin()?'<td></td>':''}</tr></tfoot>`:'');
 }
+// ---------- 績效獎金（扣除紀錄） ----------
+const perfOf=(mi,sid)=>{const a=ymd(mi.first),z=ymd(mi.last);return perfLog.filter(x=>x.staffId===sid&&!x.cancelled&&(x.fillDate||x.date)>=a&&(x.fillDate||x.date)<=z);};
+function renderPerf(mi){
+  if(!canSeePay())return;
+  const adm=payAdmin(),me=myStaffId();
+  $('perfAddBtn').hidden=!adm;
+  $('perfDesc').textContent=adm?'績效獎金的扣除紀錄，所有助理都看得到。扣除金額會從「填寫日期」那個月的薪資績效獎金扣掉（最多扣到 0）。被扣的助理可以申請取消，核准後這筆就不扣。'
+    :'績效獎金的扣除紀錄。扣除金額會從「填寫日期」那個月的績效獎金扣掉。對自己的紀錄有疑問，可以按「申請取消」，由管理者審核。';
+  $('perfTitle').textContent=`${mi.label} 績效獎金`;
+  if(document.activeElement!==$('perfMonth'))$('perfMonth').value=mi.ym;
+  const a=ymd(mi.first),z=ymd(mi.last);
+  const rows=perfLog.filter(x=>(x.fillDate||x.date)>=a&&(x.fillDate||x.date)<=z).sort((x,y)=>(x.fillDate||'').localeCompare(y.fillDate||'')||x.date.localeCompare(y.date));
+  const d=k=>{if(!k)return '';const t=parseYmd(k);return `${md(t)}（${DAYS[(t.getDay()+6)%7]}）`;};
+  const tot=rows.reduce((n,x)=>n+(x.cancelled?0:Number(x.amount)||0),0);
+  // 狀態：已取消／取消申請審核中／取消申請已駁回
+  const st=x=>{const q=x.cancelReq;
+    if(x.cancelled)return `<span class="pill">已取消</span>${q?.reason?`<div class="perf-q">申請理由：${esc(q.reason)}</div>`:''}`;
+    if(q?.status==='pending')return `<span class="pill warn">申請取消・審核中</span><div class="perf-q">理由：${esc(q.reason||'')}</div>`;
+    if(q?.status==='rejected')return `<span class="pill">取消申請已駁回</span><div class="perf-q">理由：${esc(q.reason||'')}${q.reply?`<br>回覆：${esc(q.reply)}`:''}</div>`;
+    return '';};
+  const acts=x=>{const q=x.cancelReq,b=[];
+    if(adm){if(q?.status==='pending'&&!x.cancelled)b.push(`<button class="small primary" data-perfok="${x.id}">核准取消</button>`,`<button class="small" data-perfno="${x.id}">駁回</button>`);
+      b.push(`<button class="small" data-perfedit="${x.id}">修改</button>`,`<button class="small danger" data-perfdel="${x.id}">刪除</button>`);}
+    else if(x.staffId===me&&!x.cancelled){if(!q)b.push(`<button class="small" data-perfreq="${x.id}">申請取消</button>`);else if(q.status==='pending')b.push(`<button class="small" data-perfundo="${x.id}">撤回申請</button>`);}
+    return b.join(' ');};
+  $('perfTable').innerHTML=`<thead><tr><th>人員</th><th>填寫日期</th><th>發生日期</th><th>事由</th><th class="num">扣除金額</th><th>填單人</th><th>核准者</th><th>狀態</th><th></th></tr></thead><tbody>`+
+    (rows.length?rows.map(x=>{const p=byId(x.staffId),amt=money(Number(x.amount)||0);return `<tr class="${x.cancelled?'perf-off':''}${x.staffId===me?' perf-mine':''}"><td><b>${esc(p?fullName(p):x.staffId)}</b></td><td>${d(x.fillDate)}</td><td>${d(x.date)}</td><td class="perf-reason">${esc(x.reason||'')}</td><td class="num">${x.cancelled?`<s>${amt}</s>`:amt}</td><td>${esc(x.filler||'')}</td><td>${esc(x.approver||'')}</td><td class="perf-st">${st(x)}</td>
+      <td class="num perf-acts">${acts(x)}</td></tr>`;}).join('')
+      :`<tr><td colspan="9" class="empty">這個月沒有績效獎金扣除紀錄。</td></tr>`)+'</tbody>'+
+    (rows.length?`<tfoot><tr><td colspan="4"><b>合計</b></td><td class="num"><b>${money(tot)}</b></td><td colspan="4"></td></tr></tfoot>`:'');
+}
+function perfDialog(rec){
+  const isNew=!rec,x=rec||{staffId:'',fillDate:ymd(new Date()),date:'',reason:'',amount:'',filler:myName(),approver:''};
+  if(isNew){const mi=monthInfo(),t=ymd(new Date());x.fillDate=x.date=t>=ymd(mi.first)&&t<=ymd(mi.last)?t:ymd(mi.first);}
+  const ppl=staff.slice().sort(sortStaff).filter(s=>s.role==='assistant'&&(s.active!==false||s.id===x.staffId));
+  const fld=(label,inp,w='')=>`<div class="field"${w?` style="width:${w}"`:''}><label>${label}</label>${inp}</div>`;
+  dialog(`<h3>${isNew?'新增':'修改'}績效獎金扣除紀錄</h3><div class="perf-form">
+    ${fld('人員',`<select data-pf="staffId"><option value="">請選擇</option>${ppl.map(s=>`<option value="${s.id}"${s.id===x.staffId?' selected':''}>${esc(fullName(s))}</option>`).join('')}</select>`)}
+    ${fld('填寫日期',`<input type="date" data-pf="fillDate" value="${x.fillDate||''}">`)}
+    ${fld('發生日期',`<input type="date" data-pf="date" value="${x.date||''}">`)}
+    ${fld('扣除金額（元）',`<input type="number" min="0" step="1" data-pf="amount" value="${x.amount===''?'':Number(x.amount)||0}">`)}
+    ${fld('事由',`<textarea data-pf="reason" rows="3">${esc(x.reason||'')}</textarea>`,'100%')}
+    ${fld('填單人',`<input data-pf="filler" value="${esc(x.filler||'')}">`)}
+    ${fld('核准者',`<input data-pf="approver" value="${esc(x.approver||'')}">`)}
+  </div>`,ov=>{
+    const v=k=>ov.querySelector(`[data-pf="${k}"]`).value.trim();
+    const n=Object.assign({},x,{id:x.id||uid('pf'),staffId:v('staffId'),fillDate:v('fillDate'),date:v('date'),reason:v('reason'),amount:Number(v('amount')),filler:v('filler'),approver:v('approver'),
+      createdAt:x.createdAt||Date.now(),createdBy:x.createdBy||myId||'本機',updatedAt:Date.now()});
+    if(!n.staffId){toast('請選擇人員。','warn');return false;}
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(n.date)){toast('請填發生日期。','warn');return false;}
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(n.fillDate)){toast('請填填寫日期。','warn');return false;}
+    if(!n.reason){toast('請填事由。','warn');return false;}
+    if(!(n.amount>0)||!Number.isInteger(n.amount)){toast('扣除金額請填正整數。','warn');return false;}
+    store.perf(n);toast(isNew?'已新增績效獎金扣除紀錄。':'已更新紀錄。');
+  },isNew?'新增':'儲存',false,'返回');
+}
+$('perfCard').addEventListener('click',e=>{
+  const find=k=>{const b=e.target.closest(`[data-${k}]`);return b?perfLog.find(x=>x.id===b.dataset[k]):undefined;};
+  const who=r=>{const p=byId(r.staffId);return `${esc(p?fullName(p):r.staffId)}・${md(parseYmd(r.date))}・${esc(r.reason||'')}・扣除 ${money(Number(r.amount)||0)} 元`;};
+  // 助理：申請取消、撤回
+  let r=find('perfreq');
+  if(r&&r.staffId===myStaffId()&&!r.cancelled&&!r.cancelReq){
+    dialog(`<h3>申請取消這筆扣除？</h3><p>${who(r)}</p><div class="field"><label>申請理由</label><textarea data-pq rows="3" style="width:100%;box-sizing:border-box"></textarea></div>`,ov=>{
+      const why=ov.querySelector('[data-pq]').value.trim();if(!why){toast('請填申請理由。','warn');return false;}
+      store.perf(Object.assign({},r,{cancelReq:{status:'pending',reason:why,by:myStaffId(),byName:myName(),at:Date.now()}}));toast('已送出取消申請，等待管理者審核。');
+    },'送出申請',false,'返回');return;}
+  r=find('perfundo');
+  if(r&&r.staffId===myStaffId()&&r.cancelReq?.status==='pending'){
+    dialog(`<h3>撤回取消申請？</h3><p>${who(r)}</p>`,()=>{const n=Object.assign({},r);delete n.cancelReq;store.perf(n);toast('已撤回申請。');},'撤回',false,'返回');return;}
+  if(!payAdmin())return;
+  // 管理者：核准、駁回
+  r=find('perfok');
+  if(r){dialog(`<h3>核准取消？</h3><p>${who(r)}</p><p>申請理由：${esc(r.cancelReq?.reason||'')}</p><p class="hint">核准後這筆紀錄保留但標示「已取消」，不再從績效獎金扣除。</p>`,()=>{
+      store.perf(Object.assign({},r,{cancelled:true,cancelReq:Object.assign({},r.cancelReq,{status:'approved',decidedBy:myName(),decidedAt:Date.now()})}));toast('已核准取消，這筆不再扣除。');},'核准取消',false,'返回');return;}
+  r=find('perfno');
+  if(r){dialog(`<h3>駁回取消申請？</h3><p>${who(r)}</p><p>申請理由：${esc(r.cancelReq?.reason||'')}</p><div class="field"><label>回覆（選填）</label><textarea data-pr2 rows="2" style="width:100%;box-sizing:border-box"></textarea></div>`,ov=>{
+      const reply=ov.querySelector('[data-pr2]').value.trim();
+      store.perf(Object.assign({},r,{cancelReq:Object.assign({},r.cancelReq,{status:'rejected',reply,decidedBy:myName(),decidedAt:Date.now()})}));toast('已駁回取消申請。');},'駁回',true,'返回');return;}
+  if(e.target.closest('[data-perfadd]')){perfDialog(null);return;}
+  const ed=e.target.closest('[data-perfedit]');if(ed){const r=perfLog.find(x=>x.id===ed.dataset.perfedit);if(r)perfDialog(clone(r));return;}
+  const dl=e.target.closest('[data-perfdel]');if(dl){const r=perfLog.find(x=>x.id===dl.dataset.perfdel);if(!r)return;const p=byId(r.staffId);
+    dialog(`<h3>刪除這筆紀錄？</h3><p>${esc(p?fullName(p):r.staffId)}・${md(parseYmd(r.date))}・${esc(r.reason||'')}・扣除 ${money(Number(r.amount)||0)} 元</p>`,()=>{store.delPerf(r.id);toast('已刪除。');},'刪除',true,'返回');}
+});
 function renderPayRules(mi){
   if(!payAdmin())return;
   const P=payCfg(mi.ym);
@@ -8066,7 +8187,7 @@ $('openMatrix').addEventListener('change',e=>{const k=e.target.dataset.open;if(!
 
 // 薪資
 // 薪資標題旁的年月選擇：直接跳到該月份（和上方「上個月／下個月」同一個月份設定）
-['payMonth','payRulesMonth'].forEach(id=>$(id).addEventListener('change',e=>{const v=e.target.value;if(!/^\d{4}-\d{2}$/.test(v))return;const [y,m]=v.split('-').map(Number);const t=new Date();prefs.monthOffset=(y-t.getFullYear())*12+(m-1-t.getMonth());savePrefs();document.querySelectorAll('[data-n=from]').forEach(x=>x.value='');e.target.blur();renderAll();}));
+['payMonth','payRulesMonth','perfMonth'].forEach(id=>$(id).addEventListener('change',e=>{const v=e.target.value;if(!/^\d{4}-\d{2}$/.test(v))return;const [y,m]=v.split('-').map(Number);const t=new Date();prefs.monthOffset=(y-t.getFullYear())*12+(m-1-t.getMonth());savePrefs();document.querySelectorAll('[data-n=from]').forEach(x=>x.value='');e.target.blur();renderAll();}));
 $('payTable').addEventListener('click',e=>{if(e.target.closest('[data-paybulk]')&&payAdmin()){openPayBulk();return;}const b=e.target.closest('[data-payedit]');if(b&&payAdmin())openPay(byId(b.dataset.payedit));});
 $('natHolCard').addEventListener('click',e=>{
   if(!payAdmin())return;
@@ -8190,7 +8311,7 @@ async function exportExcel(){
   XLSX.utils.book_append_sheet(wb,ws6,'事假補診');
   if(payAdmin()){
     const pr=[['代號','姓名','狀態','本俸','出勤津貼','績效獎金','技能津貼','職務津貼','加診數','加診薪資','All班天數','All班加給','加班/拖診(分鐘)','加班薪資','國定假日上班(診)','國定假日上班加給','自費獎金-個人','自費獎金-團體','五星好評(則)','五星好評','禮金／獎金','應發合計','勞保費','健保費(本人)','眷屬人數','健保費','遲到分鐘','遲到扣款','早退分鐘','早退扣款','請假扣款','曠職扣款','扣除合計','加減項','加減項明細','實發（未進位）','實發','備註']];
-    staff.slice().sort(sortStaff).filter(s=>s.role==='assistant'&&(s.active!==false||counts[s.id])).forEach(s=>{const p=calcPay(mi,counts,s),r=p.r;pr.push([s.code||'',s.name||'',r.saved?'已儲存':'試算',r.base,p.attendPaid,r.perf,r.skill,r.duty||0,counts[s.id]?.extra||0,p.extraPay,p.allDays,p.allPay,r.otMin||0,p.otPay,p.holShifts,p.holPay,r.selfInd,r.selfTeam,r.stars,p.starPay,p.giftPay,p.gross,r.labor,r.health,r.dependents,p.healthTotal,r.lateMin,p.late,r.earlyMin||0,p.early,p.leaveDeduct,p.absentDeduct,p.deduct,p.adj,r.items.map(x=>`${x.label} ${x.amount}`).join('、'),p.netRaw,p.net,[p.autoNote,r.note].filter(Boolean).join('；')]);});
+    staff.slice().sort(sortStaff).filter(s=>s.role==='assistant'&&(s.active!==false||counts[s.id])).forEach(s=>{const p=calcPay(mi,counts,s),r=p.r;pr.push([s.code||'',s.name||'',r.saved?'已儲存':'試算',r.base,p.attendPaid,p.perfPaid,r.skill,r.duty||0,counts[s.id]?.extra||0,p.extraPay,p.allDays,p.allPay,r.otMin||0,p.otPay,p.holShifts,p.holPay,r.selfInd,r.selfTeam,r.stars,p.starPay,p.giftPay,p.gross,r.labor,r.health,r.dependents,p.healthTotal,r.lateMin,p.late,r.earlyMin||0,p.early,p.leaveDeduct,p.absentDeduct,p.deduct,p.adj,r.items.map(x=>`${x.label} ${x.amount}`).join('、'),p.netRaw,p.net,[p.autoNote,r.note].filter(Boolean).join('；')]);});
     const ws5=XLSX.utils.aoa_to_sheet(pr);ws5['!cols']=pr[0].map(h=>({wch:Math.max(8,h.length*2)}));
     XLSX.utils.book_append_sheet(wb,ws5,'薪資');
   }
