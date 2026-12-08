@@ -320,7 +320,7 @@ table.nh-table tr.nh-del td{background:var(--warn-soft);}
 .grab-cal .lot-day.can{border-color:var(--accent); box-shadow:inset 0 0 0 1px var(--accent);}
 .grab-cal .lot-day.can:hover{background:var(--accent-soft);}
 .lot-day.full,.lot-day.dim{opacity:.45;}
-.perf-table td{vertical-align:top;} .perf-table td:nth-child(-n+3),.perf-table td:nth-child(6),.perf-table td:nth-child(7){white-space:nowrap;} .perf-table tr.perf-off td{color:var(--faint);} .perf-table tr.perf-mine td:first-child{box-shadow:inset 3px 0 0 var(--accent);}
+.perf-table td{vertical-align:top;} .perf-table td:nth-child(-n+3),.perf-table td:nth-child(6){white-space:nowrap;} .perf-table tr.perf-off td{color:var(--faint);} .perf-table tr.perf-mine td:first-child{box-shadow:inset 3px 0 0 var(--accent);}
 .perf-q{font-size:.76rem;color:var(--sub);margin-top:3px;max-width:240px;white-space:pre-wrap;} .perf-acts{white-space:nowrap;} .perf-acts .small{margin:1px 0;} .perf-table .perf-reason{min-width:180px;max-width:360px;white-space:pre-wrap;}
 .perf-form{display:flex;flex-wrap:wrap;gap:10px 14px;} .perf-form .field{width:calc(50% - 7px);} .perf-form .field select,.perf-form .field input,.perf-form .field textarea{width:100%;box-sizing:border-box;}
 @media (max-width:600px){.perf-form .field{width:100%;}}
@@ -3766,38 +3766,32 @@ function renderPerf(mi){
       b.push(`<button class="small" data-perfedit="${x.id}">修改</button>`,`<button class="small danger" data-perfdel="${x.id}">刪除</button>`);}
     else if(x.staffId===me&&!x.cancelled){if(!q)b.push(`<button class="small" data-perfreq="${x.id}">申請取消</button>`);else if(q.status==='pending')b.push(`<button class="small" data-perfundo="${x.id}">撤回申請</button>`);}
     return b.join(' ');};
-  $('perfTable').innerHTML=`<thead><tr><th>人員</th><th>填寫日期</th><th>發生日期</th><th>事由</th><th class="num">扣除金額</th><th>填單人</th><th>核准者</th><th>狀態</th><th></th></tr></thead><tbody>`+
-    (rows.length?rows.map(x=>{const p=byId(x.staffId),amt=money(Number(x.amount)||0);return `<tr class="${x.cancelled?'perf-off':''}${x.staffId===me?' perf-mine':''}"><td><b>${esc(p?fullName(p):x.staffId)}</b></td><td>${d(x.fillDate)}</td><td>${d(x.date)}</td><td class="perf-reason">${esc(x.reason||'')}</td><td class="num">${x.cancelled?`<s>${amt}</s>`:amt}</td><td>${esc(x.filler||'')}</td><td>${esc(x.approver||'')}</td><td class="perf-st">${st(x)}</td>
+  $('perfTable').innerHTML=`<thead><tr><th>填寫日期</th><th>發生日期</th><th>人員</th><th>事由</th><th class="num">扣除金額</th><th>核准者</th><th>狀態</th><th></th></tr></thead><tbody>`+
+    (rows.length?rows.map(x=>{const p=byId(x.staffId),amt=money(Number(x.amount)||0);return `<tr class="${x.cancelled?'perf-off':''}${x.staffId===me?' perf-mine':''}"><td>${d(x.fillDate)}</td><td>${d(x.date)}</td><td><b>${esc(p?fullName(p):x.staffId)}</b></td><td class="perf-reason">${esc(x.reason||'')}</td><td class="num">${x.cancelled?`<s>${amt}</s>`:amt}</td><td>${esc(x.approver||'')}</td><td class="perf-st">${st(x)}</td>
       <td class="num perf-acts">${acts(x)}</td></tr>`;}).join('')
-      :`<tr><td colspan="9" class="empty">這個月沒有績效獎金扣除紀錄。</td></tr>`)+'</tbody>'+
-    (rows.length?`<tfoot><tr><td colspan="4"><b>合計</b></td><td class="num"><b>${money(tot)}</b></td><td colspan="4"></td></tr></tfoot>`:'');
+      :`<tr><td colspan="8" class="empty">這個月沒有績效獎金扣除紀錄。</td></tr>`)+'</tbody>'+
+    (rows.length?`<tfoot><tr><td colspan="4"><b>合計</b></td><td class="num"><b>${money(tot)}</b></td><td colspan="3"></td></tr></tfoot>`:'');
 }
 function perfDialog(rec){
   const isNew=!rec,x=rec||{staffId:'',fillDate:ymd(new Date()),date:'',reason:'',amount:'',filler:'',approver:''};
   if(isNew){const mi=monthInfo(),t=ymd(new Date());x.fillDate=x.date=t>=ymd(mi.first)&&t<=ymd(mi.last)?t:ymd(mi.first);}
   const ppl=staff.slice().sort(sortStaff).filter(s=>s.role==='assistant'&&(s.active!==false||s.id===x.staffId));
   const fld=(label,inp,w='')=>`<div class="field"${w?` style="width:${w}"`:''}><label>${label}</label>${inp}</div>`;
-  // 填單人：醫師或助理（舊紀錄原本的名字不在名單裡也保留）；核准者不用填，自動記錄新增紀錄的超級管理員
-  const act=r=>staff.slice().sort(sortStaff).filter(p=>p.role===r&&p.active!==false).map(p=>fullName(p));
-  if(isNew){const me=byId(myStaffId());if(me&&['doctor','assistant'].includes(me.role))x.filler=fullName(me);}
-  const opts=(groups,cur)=>{const all=groups.flatMap(g=>g[1]);return `<option value="">請選擇</option>`+(cur&&!all.includes(cur)?`<option selected>${esc(cur)}</option>`:'')+
-    groups.filter(g=>g[1].length).map(([lb,ns])=>`<optgroup label="${lb}">${ns.map(n=>`<option${n===cur?' selected':''}>${esc(n)}</option>`).join('')}</optgroup>`).join('');};
+  // 填單人、核准者不用填：自動記錄新增紀錄的超級管理員
   dialog(`<h3>${isNew?'新增':'修改'}績效獎金扣除紀錄</h3><div class="perf-form">
-    ${fld('人員',`<select data-pfd="staffId"><option value="">請選擇</option>${ppl.map(s=>`<option value="${s.id}"${s.id===x.staffId?' selected':''}>${esc(fullName(s))}</option>`).join('')}</select>`)}
     ${fld('填寫日期',`<input type="date" data-pfd="fillDate" value="${x.fillDate||''}">`)}
     ${fld('發生日期',`<input type="date" data-pfd="date" value="${x.date||''}">`)}
+    ${fld('人員',`<select data-pfd="staffId"><option value="">請選擇</option>${ppl.map(s=>`<option value="${s.id}"${s.id===x.staffId?' selected':''}>${esc(fullName(s))}</option>`).join('')}</select>`)}
     ${fld('扣除金額（元）',`<input type="number" min="0" step="1" data-pfd="amount" value="${x.amount===''?'':Number(x.amount)||0}">`)}
     ${fld('事由',`<textarea data-pfd="reason" rows="3">${esc(x.reason||'')}</textarea>`,'100%')}
-    ${fld('填單人',`<select data-pfd="filler">${opts([['醫師',act('doctor')],['助理',act('assistant')]],x.filler)}</select>`)}
   </div>`,ov=>{
     const v=k=>ov.querySelector(`[data-pfd="${k}"]`).value.trim();
-    const n=Object.assign({},x,{id:x.id||uid('pf'),staffId:v('staffId'),fillDate:v('fillDate'),date:v('date'),reason:v('reason'),amount:Number(v('amount')),filler:v('filler'),approver:x.approver||myName(),
+    const n=Object.assign({},x,{id:x.id||uid('pf'),staffId:v('staffId'),fillDate:v('fillDate'),date:v('date'),reason:v('reason'),amount:Number(v('amount')),filler:x.filler||myName(),approver:x.approver||myName(),
       createdAt:x.createdAt||Date.now(),createdBy:x.createdBy||myId||'本機',updatedAt:Date.now()});
     if(!n.staffId){toast('請選擇人員。','warn');return false;}
     if(!/^\d{4}-\d{2}-\d{2}$/.test(n.date)){toast('請填發生日期。','warn');return false;}
     if(!/^\d{4}-\d{2}-\d{2}$/.test(n.fillDate)){toast('請填填寫日期。','warn');return false;}
     if(!n.reason){toast('請填事由。','warn');return false;}
-    if(!n.filler){toast('請選擇填單人。','warn');return false;}
     if(!(n.amount>0)||!Number.isInteger(n.amount)){toast('扣除金額請填正整數。','warn');return false;}
     store.perf(n);toast(isNew?'已新增績效獎金扣除紀錄。':'已更新紀錄。');
   },isNew?'新增':'儲存',false,'返回');
