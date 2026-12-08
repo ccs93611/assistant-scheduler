@@ -282,7 +282,7 @@ const TREATMENT_INFO=[
  note:'醫師會依骨量、部位、咬合與預算，與您討論適合的植體。前牙與後牙因美觀需求與咬合力不同，治療內容與費用也不同。'},
 {id:'implant-crown',cat:'植牙式贗復',title:'德國 Cercon 全鋯植牙冠',items:['德國Cercon全鋯植牙冠-前牙','德國Cercon全鋯植牙冠-後牙'],old:['植牙全鋯冠-前牙','植牙全鋯冠-後牙'],
  table:TI_PFM_CMP,
- about:{label:'植牙牙橋',icon:'🌉',scale:0.7,src:'media/implant-bridge.webp',alt:'植牙牙橋：以兩支植體當支柱，鎖上連在一起的全鋯牙橋，補起多顆缺牙'},
+ about:[{label:'金屬植牙冠氧化',icon:'⚠️',src:'media/metal-crown-oxidation.webp',alt:'金屬植牙冠氧化：舊的金屬瓷牙植牙冠拆下後，金屬部分與螺絲孔周圍已氧化變黑、沾染污垢'},{label:'植牙牙橋',icon:'🌉',scale:0.7,src:'media/implant-bridge.webp',alt:'植牙牙橋：以兩支植體當支柱，鎖上連在一起的全鋯牙橋，補起多顆缺牙'}],
  photo:{src:'media/implant-crown.png',printScale:0.7,alt:'全鋯植牙冠：氧化鋯牙冠連接金色基台，以螺絲鎖在植體上'},
  what:'使用德國 Cercon 氧化鋯製作裝在植體上的牙冠。不含金屬，顏色自然，強度（Flexural Strength）最高可達 1200 MPa、耐咬、不易崩瓷。依需要以螺絲固定或黏著固定。',
  who:['植體已經與骨頭結合、準備裝假牙的人'],
