@@ -1516,6 +1516,7 @@ const PREF_KEY='clinic_roster_prefs_v1';
 
 // ---------- state ----------
 let db=null, mode='connecting', canWrite=true, platformWrite=true, myId=null, userNs=null, accessLinks={};
+let perfSort={key:'fill',dir:1},perfFilter={}; // 績效獎金表格：表頭排序與篩選
 let perfLog=[]; // 績效獎金扣除紀錄 perfLog/{id}：{staffId, fillDate, date（發生日期）, reason, amount, filler, approver}
 let staff=[], cfg=clone(DEFAULT_CFG), weeks={}, weeksExist=new Set(), leaves=[], familyCare=[], fcReqs=[], privateInfo={}, isAdmin=true;
 let pay={}; // pay[staffId_YYYY-MM]={staffId,ym,base,attend,...}
@@ -3752,8 +3753,23 @@ function renderPerf(mi){
   $('perfTitle').textContent=`${mi.label} 績效獎金`;
   if(document.activeElement!==$('perfMonth'))$('perfMonth').value=mi.ym;
   const a=ymd(mi.first),z=ymd(mi.last);
-  const rows=perfLog.filter(x=>(x.fillDate||x.date)>=a&&(x.fillDate||x.date)<=z).sort((x,y)=>(x.fillDate||'').localeCompare(y.fillDate||'')||x.date.localeCompare(y.date));
   const d=k=>{if(!k)return '';const t=parseYmd(k);return `${md(t)}（${DAYS[(t.getDay()+6)%7]}）`;};
+  // 表頭點一下排序（再點一下反過來）；填寫日期、發生日期、人員、核准者可以下拉篩選
+  const code=id=>codeOf(id),cmpS=(x,y)=>code(x.staffId).localeCompare(code(y.staffId),'en',{numeric:true});
+  const base=(x,y)=>(x.fillDate||'').localeCompare(y.fillDate||'')||x.date.localeCompare(y.date)||cmpS(x,y);
+  const FK={fill:(x,y)=>(x.fillDate||'').localeCompare(y.fillDate||''),date:(x,y)=>x.date.localeCompare(y.date),staff:cmpS,amount:(x,y)=>(Number(x.amount)||0)-(Number(y.amount)||0),approver:(x,y)=>(x.approver||'').localeCompare(y.approver||'','zh-Hant')};
+  const k=FK[perfSort.key]||base;
+  let rows=perfLog.filter(x=>(x.fillDate||x.date)>=a&&(x.fillDate||x.date)<=z).sort((x,y)=>(k(x,y)*perfSort.dir)||base(x,y));
+  const uniq=v=>[...new Set(v)],F=perfFilter;
+  const opts={fill:uniq(rows.map(x=>x.fillDate||'')).sort().map(v=>[v,d(v)||'—']),date:uniq(rows.map(x=>x.date)).sort().map(v=>[v,d(v)]),
+    staff:uniq(rows.map(x=>x.staffId)).sort((x,y)=>code(x).localeCompare(code(y),'en',{numeric:true})).map(id=>[id,byId(id)?fullName(byId(id)):id]),
+    approver:uniq(rows.map(x=>x.approver||'')).sort().map(v=>[v,v||'—'])};
+  const test={fill:x=>(x.fillDate||'')===F.fill,date:x=>x.date===F.date,staff:x=>x.staffId===F.staff,approver:x=>(x.approver||'')===F.approver};
+  Object.keys(F).forEach(q=>{if(!opts[q]||!opts[q].some(o=>o[0]===F[q]))delete F[q];}); // 換月份後沒有的選項自動取消
+  const total=rows.length;rows=rows.filter(x=>Object.keys(F).every(q=>test[q](x)));
+  const filtered=Object.keys(F).length>0;
+  const fsel=q=>`<div><select class="rq-filter${F[q]!=null?' on':''}" data-perff="${q}" aria-label="篩選"><option value="*">全部</option>${opts[q].map(([v,t])=>`<option value="${esc(v)}"${F[q]===v?' selected':''}>${esc(t)}</option>`).join('')}</select></div>`;
+  const th=(q,label,cls='')=>`<th${cls}><button type="button" class="th-btn${perfSort.key===q?' on':''}" data-perfsort="${q}" aria-label="依${label}排序">${label}<span>${perfSort.key===q?(perfSort.dir>0?'▲':'▼'):'↕'}</span></button>${opts[q]?fsel(q):''}</th>`;
   const tot=rows.reduce((n,x)=>n+(x.cancelled?0:Number(x.amount)||0),0);
   // 狀態：已取消／取消申請審核中／取消申請已駁回
   const st=x=>{const q=x.cancelReq;
@@ -3766,10 +3782,10 @@ function renderPerf(mi){
       b.push(`<button class="small" data-perfedit="${x.id}">修改</button>`,`<button class="small danger" data-perfdel="${x.id}">刪除</button>`);}
     else if(x.staffId===me&&!x.cancelled){if(!q)b.push(`<button class="small" data-perfreq="${x.id}">申請取消</button>`);else if(q.status==='pending')b.push(`<button class="small" data-perfundo="${x.id}">撤回申請</button>`);}
     return b.join(' ');};
-  $('perfTable').innerHTML=`<thead><tr><th>填寫日期</th><th>發生日期</th><th>人員</th><th>事由</th><th class="num">扣除金額</th><th>核准者</th><th>狀態</th><th></th></tr></thead><tbody>`+
+  $('perfTable').innerHTML=`<thead><tr>${th('fill','填寫日期')}${th('date','發生日期')}${th('staff','人員')}<th>事由</th>${th('amount','扣除金額',' class="num"')}${th('approver','核准者')}<th>狀態</th><th>${filtered?`<button class="small" data-perffclear>清除篩選</button><div class="att-mute" style="font-size:.72rem">${rows.length}／${total} 筆</div>`:''}</th></tr></thead><tbody>`+
     (rows.length?rows.map(x=>{const p=byId(x.staffId),amt=money(Number(x.amount)||0);return `<tr class="${x.cancelled?'perf-off':''}${x.staffId===me?' perf-mine':''}"><td>${d(x.fillDate)}</td><td>${d(x.date)}</td><td><b>${esc(p?fullName(p):x.staffId)}</b></td><td class="perf-reason">${esc(x.reason||'')}</td><td class="num">${x.cancelled?`<s>${amt}</s>`:amt}</td><td>${esc(x.approver||'')}</td><td class="perf-st">${st(x)}</td>
       <td class="num perf-acts">${acts(x)}</td></tr>`;}).join('')
-      :`<tr><td colspan="8" class="empty">這個月沒有績效獎金扣除紀錄。</td></tr>`)+'</tbody>'+
+      :`<tr><td colspan="8" class="empty">${filtered?'沒有符合篩選條件的紀錄。':'這個月沒有績效獎金扣除紀錄。'}</td></tr>`)+'</tbody>'+
     (rows.length?`<tfoot><tr><td colspan="4"><b>合計</b></td><td class="num"><b>${money(tot)}</b></td><td colspan="3"></td></tr></tfoot>`:'');
 }
 function perfDialog(rec){
@@ -3782,7 +3798,7 @@ function perfDialog(rec){
     ${fld('填寫日期',`<input type="date" data-pfd="fillDate" value="${x.fillDate||''}">`)}
     ${fld('發生日期',`<input type="date" data-pfd="date" value="${x.date||''}">`)}
     ${fld('人員',`<select data-pfd="staffId"><option value="">請選擇</option>${ppl.map(s=>`<option value="${s.id}"${s.id===x.staffId?' selected':''}>${esc(fullName(s))}</option>`).join('')}</select>`)}
-    ${fld('扣除金額（元）',`<input type="number" min="0" step="1" data-pfd="amount" value="${x.amount===''?'':Number(x.amount)||0}">`)}
+    ${fld('扣除金額（元）',`<input type="number" min="0" step="50" data-pfd="amount" value="${x.amount===''?'':Number(x.amount)||0}">`)}
     ${fld('事由',`<textarea data-pfd="reason" rows="3">${esc(x.reason||'')}</textarea>`,'100%')}
   </div>`,ov=>{
     const v=k=>ov.querySelector(`[data-pfd="${k}"]`).value.trim();
@@ -3796,7 +3812,10 @@ function perfDialog(rec){
     store.perf(n);toast(isNew?'已新增績效獎金扣除紀錄。':'已更新紀錄。');
   },isNew?'新增':'儲存',false,'返回');
 }
+$('perfCard').addEventListener('change',e=>{const sl=e.target.closest('[data-perff]');if(!sl)return;if(sl.value==='*')delete perfFilter[sl.dataset.perff];else perfFilter[sl.dataset.perff]=sl.value;renderAll();});
 $('perfCard').addEventListener('click',e=>{
+  const so=e.target.closest('[data-perfsort]');if(so){const q=so.dataset.perfsort;perfSort=perfSort.key===q?{key:q,dir:-perfSort.dir}:{key:q,dir:1};renderAll();return;}
+  if(e.target.closest('[data-perffclear]')){perfFilter={};renderAll();return;}
   const find=k=>{const b=e.target.closest(`[data-${k}]`);return b?perfLog.find(x=>x.id===b.dataset[k]):undefined;};
   const who=r=>{const p=byId(r.staffId);return `${esc(p?fullName(p):r.staffId)}・${md(parseYmd(r.date))}・${esc(r.reason||'')}・扣除 ${money(Number(r.amount)||0)} 元`;};
   // 助理：申請取消、撤回
