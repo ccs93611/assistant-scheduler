@@ -113,6 +113,11 @@ footer{color:var(--faint);font-size:.75rem;text-align:center;padding-top:8px}
 /* 疊層 */
 .ov{position:fixed;inset:0;background:rgba(8,12,10,.82);display:flex;align-items:center;justify-content:center;padding:20px;z-index:10}
 .ov[hidden]{display:none}
+/* 打卡指南：畫面內開啟（App 裡不開新視窗） */
+.guidebox{background:var(--panel);border-radius:16px;width:min(920px,100%);height:100%;display:flex;flex-direction:column;overflow:hidden}
+.guidebox .gh{display:flex;align-items:center;justify-content:space-between;padding:10px 14px;border-bottom:1px solid var(--line)}
+.guidebox .gh b{font-size:1.1rem}
+.guidebox iframe{flex:1;border:0;width:100%;background:#F3F1EC}
 .box{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:24px;width:min(520px,100%);max-height:100%;overflow:auto}
 .box h2{margin:0 0 6px;font-size:1.3rem}
 .box p{color:var(--sub);margin:6px 0 14px;line-height:1.6}
@@ -198,6 +203,7 @@ label.chk input{width:22px;height:22px;flex:none;margin-top:2px}
     </div>
     <div class="spacer"></div>
     <div class="dev"><div><span class="dot" id="net"></span><span id="devName">新海美學牙醫診所</span></div><div id="devSub"></div></div>
+    <button class="logbtn" id="guideBtn">打卡指南</button>
     <button class="logbtn" id="logBtn">打卡紀錄</button>
     <button class="gear" id="gear" aria-label="管理">⚙</button>
   </header>
@@ -306,6 +312,8 @@ label.chk input{width:22px;height:22px;flex:none;margin-top:2px}
 <!-- 確認對話框（App 內的 WebView 不一定支援 confirm()） -->
 <div class="ov" id="askOv" hidden style="z-index:20"><div class="box"><p id="askMsg" style="color:var(--ink);white-space:pre-line"></p><div class="row"><button id="askNo">取消</button><button class="primary" id="askYes">確定</button></div></div></div>
 <!-- 打卡紀錄（人人可看） -->
+<!-- 打卡指南（punch-guide.html），沒有操作 3 分鐘自動關閉 -->
+<div class="ov" id="guideOv" hidden><div class="guidebox"><div class="gh"><b>打卡指南</b><button id="guideClose">關閉</button></div><iframe id="guideFrame" title="打卡指南"></iframe></div></div>
 <div class="ov" id="logOv" hidden>
   <div class="box logbox">
     <div class="log-head"><h2>打卡紀錄</h2><button id="logClose">關閉</button></div>
@@ -519,7 +527,7 @@ function showGate(kind,arg){
   b.innerHTML=`<h2>發生問題</h2><p>${esc(arg)}</p><div class="row"><button class="primary" onclick="location.reload()">重新整理</button></div>`;
 }
 function hideGate(){$('gate').hidden=true;}
-const anyOverlay=()=>['gate','resOv','pickOv','pinOv','adminOv','enrollOv','facesOv','otOv','logOv'].some(id=>!$(id).hidden);
+const anyOverlay=()=>['gate','resOv','pickOv','pinOv','adminOv','enrollOv','facesOv','otOv','logOv','guideOv'].some(id=>!$(id).hidden);
 // 詢問是否申請加班；回傳原因字串，不申請（或 60 秒沒回應）回傳 null
 // 加班原因詢問，三種模式：
 //   {mode:'ask'}：一般加班，可選「不用」；60 秒沒回應＝不申請（回傳 null）
@@ -1118,6 +1126,15 @@ async function drawLog(){
   $('logFoot').textContent=`共 ${ps.length} 筆・${LOG_IDLE_MS/1000} 秒沒有操作會自動關閉`;
 }
 $('logBtn').onclick=()=>{if(!running||anyOverlay())return;openLog();};
+// 打卡指南：在畫面內開啟；有捲動或點擊就重新計時，3 分鐘沒操作自動關閉（打卡機無人看管時不會一直擋住）
+{let gt=null;const GUIDE_IDLE=3*60*1000;
+  const closeGuide=()=>{clearTimeout(gt);$('guideOv').hidden=true;};
+  const bump=()=>{clearTimeout(gt);gt=setTimeout(closeGuide,GUIDE_IDLE);};
+  $('guideBtn').onclick=()=>{if(anyOverlay())return;const f=$('guideFrame');
+    if(!f.src)f.onload=()=>{try{['scroll','pointerdown','touchstart','keydown'].forEach(ev=>f.contentWindow.addEventListener(ev,bump,{passive:true}));}catch(e){}};
+    if(!f.src)f.src='punch-guide.html';else try{f.contentWindow.scrollTo(0,0);}catch(e){}
+    $('guideOv').hidden=false;bump();};
+  $('guideClose').onclick=closeGuide;}
 $('logClose').onclick=closeLog;
 $('logOv').addEventListener('pointerdown',logTouch);
 $('logList').addEventListener('scroll',logTouch,{passive:true});

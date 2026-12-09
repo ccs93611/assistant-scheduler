@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>打卡指南｜新海美學牙醫診所</title>
+<link rel="icon" href="icons/icon-kiosk.svg">
+<style>
+:root{
+  --bg:#F3F1EC; --panel:#FFFFFF; --ink:#1F2A24; --sub:#5C6B63; --faint:#8B968E;
+  --line:#DAD8CE; --accent:#3B5D52; --accent-soft:#DDE7E1;
+  --shift:#CFE0D6; --shift-ink:#2F4C41; --duty:#F4DFA6; --duty-ink:#6B5314; --extra:#F3CFC3; --extra-ink:#7A3B28;
+  --in:#2F7D5B; --out:#B4553A; --auto:#6A62B8; --ask:#C7901C;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;line-height:1.6;font-size:16px}
+.wrap{max-width:880px;margin:0 auto;padding:20px 16px 60px}
+header{display:flex;align-items:center;gap:14px;margin-bottom:6px}
+header svg{flex:none}
+h1{font-size:1.6rem;margin:0}
+.lead{color:var(--sub);margin:0 0 18px}
+h2{font-size:1.25rem;margin:34px 0 12px;display:flex;align-items:center;gap:8px}
+h2 .no{background:var(--accent);color:#fff;border-radius:8px;font-size:.9rem;padding:2px 9px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px 16px 14px;margin:0 0 14px}
+.card h3{margin:0 0 4px;font-size:1.1rem;display:flex;align-items:center;gap:8px}
+.card .when{color:var(--sub);margin:0 0 10px;font-size:.95rem}
+.ico{font-size:1.35rem;line-height:1}
+/* 目錄 */
+.toc{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:8px;margin:0 0 8px}
+.toc a{display:flex;align-items:center;gap:8px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 12px;color:var(--ink);text-decoration:none;font-weight:600}
+.toc a:hover{border-color:var(--accent)}
+/* 圖例 */
+.legend{display:flex;flex-wrap:wrap;gap:8px 16px;font-size:.9rem;color:var(--sub);margin:6px 0 0}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+/* 基本流程 */
+.flow{display:flex;align-items:stretch;gap:6px;flex-wrap:wrap}
+.flow .st{flex:1 1 130px;background:var(--accent-soft);border-radius:12px;padding:12px 10px;text-align:center}
+.flow .st .big{font-size:2rem;display:block}
+.flow .st b{display:block}
+.flow .st small{color:var(--sub)}
+.flow .ar{align-self:center;color:var(--faint);font-size:1.4rem}
+/* 時間軸 */
+.tl{position:relative;margin:84px 6px 50px;height:34px}
+.tl .base{position:absolute;left:0;right:0;top:15px;height:4px;background:var(--line);border-radius:2px}
+.seg{position:absolute;top:2px;height:30px;border-radius:7px;font-size:.8rem;font-weight:700;display:flex;align-items:center;justify-content:center;white-space:nowrap;overflow:hidden}
+.seg.shift{background:var(--shift);color:var(--shift-ink)}
+.seg.duty{background:repeating-linear-gradient(45deg,var(--duty),var(--duty) 6px,#F8E9C2 6px,#F8E9C2 12px);color:var(--duty-ink)}
+.seg.extra{background:repeating-linear-gradient(45deg,var(--extra),var(--extra) 6px,#F8E0D8 6px,#F8E0D8 12px);color:var(--extra-ink)}
+.tick{position:absolute;top:36px;transform:translateX(-50%);font-size:.72rem;color:var(--faint);white-space:nowrap}
+.pin{position:absolute;bottom:38px;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center}
+.pin .lb{font-size:.75rem;font-weight:700;color:#fff;border-radius:7px;padding:2px 7px;white-space:nowrap;line-height:1.35;text-align:center}
+.pin .st{width:2px;height:10px}
+.pin.in .lb{background:var(--in)} .pin.in .st{background:var(--in)}
+.pin.out .lb{background:var(--out)} .pin.out .st{background:var(--out)}
+.pin.auto .lb{background:var(--auto)} .pin.auto .st{background:var(--auto)}
+.pin.no .lb{background:#fff;color:var(--faint);border:1.5px dashed var(--faint)} .pin.no .st{background:var(--faint)}
+.pin.low{bottom:auto;top:52px;flex-direction:column-reverse}
+.pin.up .st{height:36px}
+/* 步驟 */
+ol.steps{margin:6px 0 0;padding:0;list-style:none;counter-reset:s}
+ol.steps>li{counter-increment:s;position:relative;padding:4px 0 4px 36px}
+ol.steps>li::before{content:counter(s);position:absolute;left:0;top:5px;width:24px;height:24px;border-radius:50%;background:var(--accent);color:#fff;font-size:.85rem;font-weight:700;display:flex;align-items:center;justify-content:center}
+.tag{display:inline-block;border-radius:7px;padding:0 7px;font-size:.88rem;font-weight:700;white-space:nowrap}
+.tag.in{background:#DCEFE4;color:var(--in)} .tag.out{background:#F6E1DA;color:var(--out)} .tag.auto{background:#E6E3F6;color:var(--auto)} .tag.ask{background:#F7EBCF;color:#8A6110}
+.tip{background:#FBF6E8;border-left:4px solid var(--ask);border-radius:8px;padding:8px 12px;margin:10px 0 0;font-size:.93rem}
+.ok{background:#EAF4EE;border-left:4px solid var(--in);border-radius:8px;padding:8px 12px;margin:10px 0 0;font-size:.93rem}
+/* 打卡機畫面示意 */
+.screen{background:#1F2B25;color:#F1F4F1;border-radius:14px;padding:14px;max-width:420px;margin:10px 0 0;font-size:.9rem}
+.screen .t{font-weight:700;margin-bottom:6px}
+.screen .lab{color:#A9B8AF;font-size:.8rem;margin:8px 0 5px}
+.screen .chips{display:flex;flex-wrap:wrap;gap:6px}
+.screen .chip{border:1px solid #33443A;border-radius:999px;padding:4px 11px;background:#26352D}
+.screen .chip.on{background:#8DB5A2;color:#10160F;border-color:#8DB5A2;font-weight:700}
+.screen .btn{margin-top:10px;background:#8DB5A2;color:#10160F;border-radius:9px;text-align:center;padding:7px;font-weight:700}
+.screen .num{display:inline-flex;width:20px;height:20px;border-radius:50%;background:#E2C178;color:#10160F;font-size:.75rem;font-weight:700;align-items:center;justify-content:center;margin-right:4px}
+/* 事由表 */
+table.rs{width:100%;border-collapse:collapse;font-size:.95rem}
+table.rs th,table.rs td{border-bottom:1px solid var(--line);padding:8px 6px;text-align:left;vertical-align:top}
+table.rs th{color:var(--sub);font-weight:600;font-size:.85rem}
+.yes{color:var(--in);font-weight:700} .no2{color:var(--faint)}
+.grid2{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px}
+.mini{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px}
+.mini .ico{font-size:1.6rem}
+.mini b{display:block;margin:4px 0 2px}
+.mini p{margin:0;color:var(--sub);font-size:.92rem}
+footer{color:var(--faint);font-size:.85rem;margin-top:30px;text-align:center}
+@media (max-width:600px){
+  body{font-size:15px}
+  .tl{margin-left:2px;margin-right:2px}
+  .pin .lb{font-size:.68rem;padding:1px 5px}
+  .seg{font-size:.7rem}
+  .flow .ar{display:none}
+}
+@media print{
+  body{background:#fff}
+  .card,.mini{break-inside:avoid}
+  .toc{display:none}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <svg width="48" height="48" viewBox="0 0 48 48" aria-hidden="true"><rect width="48" height="48" rx="12" fill="#3B5D52"/><circle cx="24" cy="25" r="13" fill="none" stroke="#fff" stroke-width="3"/><path d="M24 17v8l6 4" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round"/></svg>
+  <div><h1>打卡指南</h1></div>
+</header>
+<p class="lead">各種上班情況要怎麼打卡，一張圖看懂。<br>班別時間：早診 08:30–12:00・午診 13:50–17:20・晚診 18:00–21:30</p>
+
+<div class="toc">
+  <a href="#basic"><span class="ico">📷</span>基本打卡流程</a>
+  <a href="#s1"><span class="ico">🟢</span>一般上下班</a>
+  <a href="#s2"><span class="ico">⏰</span>下班晚了（加班）</a>
+  <a href="#s3"><span class="ico">🔗</span>連續兩診</a>
+  <a href="#s4"><span class="ico">🛎️</span>午診＋值班＋晚診</a>
+  <a href="#s5"><span class="ico">🛎️</span>只有值班＋晚診</a>
+  <a href="#s6"><span class="ico">🦷</span>醫師提前上診</a>
+  <a href="#s7"><span class="ico">📋</span>開會、其他工作</a>
+  <a href="#reasons"><span class="ico">✅</span>加班事由與審核</a>
+  <a href="#tips"><span class="ico">💡</span>小提醒</a>
+</div>
+
+<div class="legend">
+  <span><span class="tag in">上班卡</span></span>
+  <span><span class="tag out">下班卡</span></span>
+  <span><span class="tag auto">自動接續</span>打卡機自動幫你打</span>
+  <span><span class="tag ask">詢問</span>打卡機會問你</span>
+  <span><span class="seg shift" style="position:static;display:inline-flex;height:18px;width:34px"></span>排班</span>
+  <span><span class="seg duty" style="position:static;display:inline-flex;height:18px;width:34px"></span>值班</span>
+  <span><span class="seg extra" style="position:static;display:inline-flex;height:18px;width:34px"></span>其他班種</span>
+</div>
+
+<h2 id="basic"><span class="no">0</span>基本打卡流程</h2>
+<div class="card">
+  <div class="flow">
+    <div class="st"><span class="big">👆</span><b>選班別</b><small>點「上班卡」或「下班卡」</small></div>
+    <div class="ar">➜</div>
+    <div class="st"><span class="big">😀</span><b>看鏡頭</b><small>拿下口罩、正對鏡頭</small></div>
+    <div class="ar">➜</div>
+    <div class="st"><span class="big">⏳</span><b>確認</b><small>2.5 秒後自動打卡</small></div>
+    <div class="ar">➜</div>
+    <div class="st"><span class="big">✅</span><b>完成</b><small>畫面顯示「✓ 已打卡」</small></div>
+  </div>
+  <p class="tip">🙅 辨識成別人？在確認畫面按 <b>「不是我」</b>，再選 <b>「選擇正確人員」</b>或「取消打卡」。</p>
+</div>
+
+<h2 id="s1"><span class="no">1</span>🟢 一般上下班</h2>
+<div class="card">
+  <p class="when">照班表上下班，沒有提早也沒有延後。</p>
+  <div class="tl" data-tl='{"from":"13:20","to":"18:00","segs":[["13:50","17:20","午診","shift"]],"pins":[["13:45","午診 上班卡","in"],["17:20","午診 下班卡","out"]],"ticks":["13:50","17:20"]}'></div>
+  <ol class="steps">
+    <li>上班：打 <span class="tag in">該診 上班卡</span></li>
+    <li>下班：打 <span class="tag out">該診 下班卡</span></li>
+  </ol>
+  <p class="tip">⚠️ 超過上班時間才打上班卡會標示遲到；提早打下班卡會標示早退。</p>
+</div>
+
+<h2 id="s2"><span class="no">2</span>⏰ 下班晚了（加班）</h2>
+<div class="card">
+  <p class="when">例如午診看到 17:45 才結束。</p>
+  <div class="tl" data-tl='{"from":"13:30","to":"18:10","segs":[["13:50","17:20","午診","shift"],["17:20","17:45","加班","extra"]],"pins":[["17:45","午診 下班卡","out"]],"ticks":["13:50","17:20","17:45"]}'></div>
+  <ol class="steps">
+    <li>做完再打 <span class="tag out">午診 下班卡</span></li>
+    <li>打卡機跳出 <span class="tag ask">要申請加班 25 分鐘嗎？</span></li>
+    <li>選 <b>加班事由</b> → 選 <b>審核醫師</b> → 按 <b>送出申請</b></li>
+  </ol>
+  <div class="screen">
+    <div class="t">要申請加班 25 分鐘嗎？</div>
+    <div class="lab"><span class="num">1</span>加班事由（必選）</div>
+    <div class="chips"><span class="chip on">醫師延後下診</span><span class="chip">值班</span><span class="chip">開會</span><span class="chip">其他</span></div>
+    <div class="lab"><span class="num">2</span>審核醫師（必選）</div>
+    <div class="chips"><span class="chip on">D1 醫師</span><span class="chip">D2 醫師</span></div>
+    <div class="btn"><span class="num">3</span>送出申請</div>
+  </div>
+  <p class="tip">⏱️ 60 秒沒操作會自動略過（不申請）。不想申請就按「不用，只打下班卡」。</p>
+</div>
+
+<h2 id="s3"><span class="no">3</span>🔗 連續兩診（早＋午、午＋晚）</h2>
+<div class="card">
+  <p class="when">今天同時有午診和晚診。</p>
+  <div class="tl" data-tl='{"from":"13:20","to":"21:50","segs":[["13:50","17:20","午診","shift"],["18:00","21:30","晚診","shift"]],"pins":[["17:20","午診 下班卡","out"],["17:20","＋晚診 上班卡","auto","low"],["21:30","晚診 下班卡","out"]],"ticks":["13:50","17:20","18:00","21:30"]}'></div>
+  <ol class="steps">
+    <li>午診結束打 <span class="tag out">午診 下班卡</span></li>
+    <li>打卡機問 <span class="tag ask">要同時打晚診上班卡嗎？</span> → 按 <b>「一起打晚診上班卡」</b>，就不用再打一次</li>
+    <li>晚診結束打 <span class="tag out">晚診 下班卡</span></li>
+  </ol>
+  <div class="screen">
+    <div class="t">今天還有晚診（18:00-21:30），要同時打晚診上班卡嗎？</div>
+    <div class="chips" style="margin-top:8px"><span class="chip">不用，等一下再打</span><span class="chip on">一起打晚診上班卡</span></div>
+  </div>
+  <p class="tip">⏱️ 20 秒沒按就當作「不用」，晚診上班卡記得自己再打。<br>🕕 18:00 以後才打午診下班卡，會<b>自動</b>一起打晚診上班卡，不會問。</p>
+</div>
+
+<h2 id="s4"><span class="no">4</span>🛎️ 午診＋值班＋晚診</h2>
+<div class="card">
+  <p class="when">有午診、有晚診，中間 17:20–18:00 坐櫃台值班。</p>
+  <div class="tl" data-tl='{"from":"13:20","to":"21:50","segs":[["13:50","17:20","午診","shift"],["17:20","18:00","值班","duty"],["18:00","21:30","晚診","shift"]],"pins":[["17:20","不要打卡","no","up"],["18:01","午診 下班卡","out"],["18:01","＋晚診 上班卡","auto","low"],["21:30","晚診 下班卡","out"]],"ticks":["13:50","17:20","18:00","21:30"]}'></div>
+  <ol class="steps">
+    <li>17:20 午診結束 <b>先不要打卡</b>，繼續值班</li>
+    <li><b>18:01 以後</b>打 <span class="tag out">午診 下班卡</span> → <span class="tag auto">晚診上班卡自動一起打</span></li>
+    <li>加班申請：事由選 <b>「值班」</b> → 直接送出（<b>不用選審核醫師</b>）</li>
+    <li>晚診結束打 <span class="tag out">晚診 下班卡</span></li>
+  </ol>
+  <p class="ok">✅ 加班算到晚診開始，最多 <b>40 分鐘</b>。工作安排有排你值班的話，<b>自動核准</b>；核准後晚診不算遲到。</p>
+  <p class="tip">⚠️ 18:00 整或更早打，晚診上班卡要自己另外打。建議 18:01 以後打，一次搞定。</p>
+</div>
+
+<h2 id="s5"><span class="no">5</span>🛎️ 只有值班＋晚診</h2>
+<div class="card">
+  <p class="when">今天沒有午診，17:20 來值班，接著上晚診。</p>
+  <div class="tl" data-tl='{"from":"16:30","to":"21:50","segs":[["17:20","18:00","值班","duty"],["18:00","21:30","晚診","shift"]],"pins":[["17:20","其他班種 上班卡","in","up"],["18:01","其他班種 下班卡","out"],["18:01","＋晚診 上班卡","auto","low"],["21:30","晚診 下班卡","out"]],"ticks":["17:20","18:00","21:30"]}'></div>
+  <ol class="steps">
+    <li>17:20 打 <span class="tag in">其他班種 上班卡</span>（事由可以先選「值班」）</li>
+    <li><b>18:01 以後</b>打 <span class="tag out">其他班種 下班卡</span> → <span class="tag auto">晚診上班卡自動一起打</span></li>
+    <li>確認事由「值班」→ 送出</li>
+    <li>晚診結束打 <span class="tag out">晚診 下班卡</span></li>
+  </ol>
+  <p class="ok">✅ 加班自動扣掉和晚診重疊的時間，算 <b>40 分鐘</b>。工作安排有排你值班就<b>自動核准</b>。</p>
+  <p class="tip">⚠️ 不要打「午診 下班卡」，你今天沒有排午診。<br>🕔 18:00 前打其他班種下班卡，打卡機會問要不要一起打晚診上班卡 → 按「一起打」。</p>
+</div>
+
+<h2 id="s6"><span class="no">6</span>🦷 醫師提前上診</h2>
+<div class="card">
+  <p class="when">醫師 13:20 就開始看診，比午診 13:50 早。</p>
+  <div class="tl" data-tl='{"from":"12:30","to":"17:40","segs":[["13:20","13:50","提前","extra"],["13:50","17:20","午診","shift"]],"pins":[["13:20","其他班種 上班卡","in","up"],["13:50","其他班種 下班卡","out"],["13:50","＋午診 上班卡","auto","low"],["17:20","午診 下班卡","out"]],"ticks":["13:20","13:50","17:20"]}'></div>
+  <ol class="steps">
+    <li>13:20 打 <span class="tag in">其他班種 上班卡</span>，事由選 <b>「醫師提前上診」</b></li>
+    <li>午診開始時打 <span class="tag out">其他班種 下班卡</span>
+      <ul style="margin:4px 0 0;padding-left:18px">
+        <li>13:50 前打 → <span class="tag ask">要同時打午診上班卡嗎？</span> → 按「一起打」</li>
+        <li>13:50 後打 → <span class="tag auto">午診上班卡自動一起打</span></li>
+      </ul></li>
+    <li>選 <b>審核醫師</b> → 送出</li>
+    <li>午診結束打 <span class="tag out">午診 下班卡</span></li>
+  </ol>
+  <p class="ok">✅ 加班算到午診開始為止（這例是 30 分鐘）。過了 13:50 才打也沒關係，加班核准後午診不算遲到。</p>
+</div>
+
+<h2 id="s7"><span class="no">7</span>📋 開會、其他臨時工作</h2>
+<div class="card">
+  <p class="when">不在班表時間內的工作，例如中午 12:30–13:30 開會。</p>
+  <div class="tl" data-tl='{"from":"11:40","to":"14:20","segs":[["12:00","12:30","","none"],["12:30","13:30","開會","extra"],["13:50","14:20","午診","shift"]],"pins":[["12:30","其他班種 上班卡","in"],["13:30","其他班種 下班卡","out"]],"ticks":["12:30","13:30","13:50"]}'></div>
+  <ol class="steps">
+    <li>開始時打 <span class="tag in">其他班種 上班卡</span>（可以先選事由，或按「稍後再填」）</li>
+    <li>結束時打 <span class="tag out">其他班種 下班卡</span></li>
+    <li>事由選 <b>「開會」</b> → 直接送出（<b>不用選審核醫師</b>）</li>
+  </ol>
+  <p class="tip">📝 不是值班、開會、醫師延後或提前的工作，事由選 <b>「其他」</b>，並寫下做了什麼。<br>🔁 下班卡一定要申請；上班時選過的事由可以「沿用並送出」。</p>
+</div>
+
+<h2 id="reasons"><span class="no">✓</span>加班事由與審核</h2>
+<div class="card">
+  <table class="rs">
+    <thead><tr><th>事由</th><th>什麼時候用</th><th>審核</th></tr></thead>
+    <tbody>
+      <tr><td>🩺 <b>醫師延後下診</b></td><td>看診拖到超過下班時間</td><td>選審核醫師</td></tr>
+      <tr><td>🦷 <b>醫師提前上診</b></td><td>醫師比班表早開始（只有其他班種有）</td><td>選審核醫師</td></tr>
+      <tr><td>🛎️ <b>值班</b></td><td>兩診中間坐櫃台等</td><td><span class="yes">不用選</span>・超級管理員<br><span class="yes">工作安排有排你值班 → 自動核准</span></td></tr>
+      <tr><td>📋 <b>開會</b></td><td>診所會議、教育訓練</td><td><span class="yes">不用選</span>・超級管理員</td></tr>
+      <tr><td>✏️ <b>其他</b></td><td>以上都不是（<b>一定要寫事由</b>）</td><td>選審核醫師</td></tr>
+    </tbody>
+  </table>
+</div>
+
+<h2 id="tips"><span class="no">💡</span>小提醒</h2>
+<div class="grid2">
+  <div class="mini"><span class="ico">😷</span><b>拿下口罩</b><p>正對鏡頭，辨識比較快也比較準。</p></div>
+  <div class="mini"><span class="ico">🕐</span><b>上班卡可以提早打</b><p>開診前 60 分鐘內都可以打上班卡。</p></div>
+  <div class="mini"><span class="ico">🔁</span><b>重複申請</b><p>同一班已經申請過加班，打卡機會問要不要用新的取代。</p></div>
+  <div class="mini"><span class="ico">📜</span><b>查自己的紀錄</b><p>打卡機右上角「打卡紀錄」，可以看單日或整月。</p></div>
+  <div class="mini"><span class="ico">🙋</span><b>忘記打卡、打錯</b><p>打卡機不能修改紀錄，請告訴主管補登或作廢。</p></div>
+  <div class="mini"><span class="ico">⏳</span><b>審核進度</b><p>加班申請送出後，到排班系統「出勤」查看是否已核准。</p></div>
+</div>
+
+<footer>新海美學牙醫診所・打卡指南</footer>
+</div>
+
+<script>
+// 時間軸：data-tl = {from,to,segs:[[起,迄,字,類]],pins:[[時間,字,類,'low']],ticks:[時間]}
+const hm=t=>{const [h,m]=t.split(':').map(Number);return h*60+m;};
+document.querySelectorAll('[data-tl]').forEach(el=>{
+  const d=JSON.parse(el.dataset.tl),a=hm(d.from),b=hm(d.to),x=t=>((hm(t)-a)/(b-a)*100).toFixed(2)+'%';
+  let h='<div class="base"></div>';
+  d.segs.forEach(([f,t,l,k])=>{if(k==='none')return;h+=`<div class="seg ${k}" style="left:${x(f)};width:calc(${x(t)} - ${x(f)})">${l}</div>`;});
+  // 相鄰時間太近（不到全長 13%）：前一個靠右對齊、後一個靠左對齊，避免文字重疊
+  const tk=d.ticks||[],pc=t=>(hm(t)-a)/(b-a)*100;
+  tk.forEach((t,i)=>{const near=i>0&&pc(t)-pc(tk[i-1])<13,nextNear=i<tk.length-1&&pc(tk[i+1])-pc(t)<13;
+    const tf=near?"translateX(2px)":nextNear?"translateX(calc(-100% - 2px))":"translateX(-50%)";h+=`<div class="tick" style="left:${x(t)};transform:${tf}">${t}</div>`;});
+  d.pins.forEach(([t,l,k,pos])=>{h+=`<div class="pin ${k}${pos?' '+pos:''}" style="left:${x(t)}"><span class="lb">${l}</span><span class="st"></span></div>`;});
+  el.innerHTML=h;
+});
+</script>
+</body>
+</html>
