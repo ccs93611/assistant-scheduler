@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>登錄臉部｜新海美學牙醫診所</title>
+<link rel="icon" href="icons/icon-kiosk.svg">
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script>
+// 一次性臉部登錄連結（排班系統「出勤」產生）：face-enroll.html?t=連結代碼
+// 不需要登入；firestore.rules 檢查連結有效（指定人員、未使用、未過期），且這個人還沒登錄過臉部
+window.FIREBASE_CONFIG = {
+  apiKey: "AIzaSyDVLHhcdtHGhcP3MpZZooCsx12faOZGkr4",
+  authDomain: "assistant-schedular.firebaseapp.com",
+  projectId: "assistant-schedular",
+  storageBucket: "assistant-schedular.firebasestorage.app",
+  messagingSenderId: "325806157772",
+  appId: "1:325806157772:web:9c8912c3659c31b2823769"
+};
+// 開發用：本機網址加上 ?local=名稱 時改用 localStorage（和 kiosk.html?local=名稱 共用），不碰雲端
+if (location.hostname === 'localhost' && /[?&]local=[\w-]+/.test(location.search)) window.FIREBASE_CONFIG = null;
+</script>
+<style>
+:root{--bg:#16201B;--panel:#1F2B25;--panel2:#26352D;--ink:#F1F4F1;--sub:#A9B8AF;--faint:#7D8C83;--line:#33443A;--accent:#8DB5A2;--accent-ink:#10160F;--ok:#86C29D;--warn:#E6866D}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif}
+body{min-height:100vh;display:flex;justify-content:center;padding:16px 14px calc(24px + env(safe-area-inset-bottom))}
+.box{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:22px 18px;width:min(520px,100%);align-self:flex-start}
+h1{font-size:1.35rem;margin:0 0 4px}
+p{color:var(--sub);line-height:1.65;margin:8px 0}
+.who{font-size:1.15rem;color:var(--ink);font-weight:700}
+button{font:inherit;color:inherit;background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:13px 18px;cursor:pointer;width:100%}
+button.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:700}
+button:disabled{opacity:.4}
+.row{display:flex;gap:10px;margin-top:14px}
+.chk{display:flex;gap:10px;align-items:flex-start;background:var(--panel2);border-radius:12px;padding:12px;margin:12px 0 0;line-height:1.6;font-size:.95rem}
+.chk input{width:22px;height:22px;margin-top:2px;flex:none}
+.steps{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin:12px 0 0;text-align:center;font-size:.8rem;color:var(--sub)}
+.steps div{background:var(--panel2);border-radius:10px;padding:8px 2px}
+.steps b{display:block;font-size:1.4rem;color:var(--ink)}
+.stage{position:relative;border-radius:14px;overflow:hidden;background:#0B100D;aspect-ratio:3/4;margin-top:12px}
+.stage video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}
+.en-head{display:flex;align-items:center;gap:12px}
+.en-arrow{flex:none;width:58px;height:58px;border-radius:50%;background:var(--ok);color:#fff;font-size:34px;font-weight:700;display:flex;align-items:center;justify-content:center;line-height:1}
+.en-tip{font-size:1.25rem;font-weight:700}
+.en-sub{font-size:.9rem;opacity:.75;margin-top:2px;min-height:1.2em}
+.en-dot{position:absolute;left:50%;top:50%;width:26px;height:26px;margin:-13px 0 0 -13px;border-radius:50%;border:3px solid #fff;background:rgba(255,255,255,.25);transition:transform .12s,background .2s;pointer-events:none}
+.en-dot.hit{background:var(--ok);border-color:var(--ok)}
+.en-done{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:2rem;font-weight:800;color:#fff;background:rgba(30,120,70,.55)}
+.en-steps{list-style:none;display:flex;flex-wrap:wrap;gap:6px;justify-content:center;padding:0;margin:12px 0 4px}
+.en-steps li{padding:4px 10px;border-radius:999px;border:1px solid var(--line);background:var(--panel2);font-size:.85rem}
+.en-steps li.cur{border-color:var(--ok);color:var(--ok);font-weight:700}
+.en-steps li.f{background:var(--ok);border-color:var(--ok);color:#fff}
+.big{font-size:3.2rem;text-align:center;margin:6px 0}
+.msg-err{color:var(--warn)}
+[hidden]{display:none!important}
+.spin{width:34px;height:34px;border-radius:50%;border:4px solid var(--line);border-top-color:var(--accent);animation:sp 1s linear infinite;margin:14px auto}
+@keyframes sp{to{transform:rotate(360deg)}}
+</style>
+</head>
+<body>
+<div class="box">
+  <!-- 讀取連結 -->
+  <div id="vLoad"><h1>登錄臉部</h1><div class="spin"></div><p style="text-align:center">讀取連結中…</p></div>
+  <!-- 連結無效 -->
+  <div id="vBad" hidden><div class="big">⚠️</div><h1>無法使用這個連結</h1><p id="badMsg"></p><p>請向主管索取新的登錄連結，或到診所打卡機上登錄。</p></div>
+  <!-- 說明與同意 -->
+  <div id="vIntro" hidden>
+    <h1>登錄臉部</h1>
+    <p class="who" id="who"></p>
+    <p>登錄後就能在診所打卡機用臉部辨識打卡。整個過程約 1 分鐘，<b>請本人操作</b>。</p>
+    <p>📱 請在光線充足的地方、拿下口罩，手機拿在臉的正前方。<br>依畫面箭頭依序做出以下 5 個角度：</p>
+    <div class="steps"><div><b>●</b>正面</div><div><b>←</b>向左</div><div><b>→</b>向右</div><div><b>↑</b>抬頭</div><div><b>↓</b>低頭</div></div>
+    <p style="font-size:.88rem">只保存臉部特徵值（一串數字），不保存照片。這個連結只能使用一次，有效到 <span id="expAt"></span>。</p>
+    <label class="chk"><input type="checkbox" id="consent"><span>本人已閱讀並同意：診所蒐集本人臉部特徵值，僅用於出勤打卡辨識；離職或本人要求時刪除。（依個人資料保護法，需本人同意）</span></label>
+    <div class="row"><button class="primary" id="startBtn">開始登錄</button></div>
+  </div>
+  <!-- 準備相機與辨識模型 -->
+  <div id="vPrep" hidden><h1>準備中</h1><div class="spin"></div><p style="text-align:center" id="prepMsg">開啟相機…</p></div>
+  <!-- 登錄中 -->
+  <div id="vRun" hidden>
+    <div class="en-head"><span class="en-arrow" id="enArrow">●</span><div><div class="en-tip" id="enMsg">請正視鏡頭…</div><div class="en-sub" id="enSub"></div></div></div>
+    <div class="stage"><video id="cam" playsinline muted autoplay></video><div class="en-dot" id="enDot"></div><div class="en-done" id="enDone" hidden>✓ 已記錄</div></div>
+    <ol class="en-steps" id="enProg"></ol>
+    <div class="row"><button id="stopBtn">取消</button></div>
+  </div>
+  <!-- 儲存中 -->
+  <div id="vSave" hidden><h1>儲存中</h1><div class="spin"></div></div>
+  <!-- 完成 -->
+  <div id="vDone" hidden><div class="big">✅</div><h1 style="text-align:center">登錄完成</h1><p style="text-align:center" id="doneMsg"></p><p style="text-align:center">之後到診所打卡機前，正對鏡頭就能打卡。<br>這個連結已失效，可以關閉頁面。</p></div>
+  <!-- 失敗（可以重試） -->
+  <div id="vFail" hidden><div class="big">😕</div><h1>沒有完成登錄</h1><p id="failMsg" class="msg-err"></p><div class="row"><button class="primary" id="retryBtn">再試一次</button></div></div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@vladmandic/human@3.3.6/dist/human.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+const VIEWS=['vLoad','vBad','vIntro','vPrep','vRun','vSave','vDone','vFail'];
+const view=v=>VIEWS.forEach(x=>$(x).hidden=x!==v);
+const MODEL_BASE='https://cdn.jsdelivr.net/npm/@vladmandic/human@3.3.6/models/';
+const SAMPLES=5,REAL=0.5,LIVE=0.5; // 與打卡機相同：5 個角度；防偽門檻用打卡機預設值
+const tok=(/[?&]t=([\w-]+)/.exec(location.search)||[])[1]||'';
+const pad=n=>String(n).padStart(2,'0');
+const fmt=ms=>{const d=new Date(ms);return `${d.getMonth()+1}/${d.getDate()} ${pad(d.getHours())}:${pad(d.getMinutes())}`;};
+let link=null,human=null,stream=null,running=false;
+
+// ---------- 資料來源 ----------
+const src=window.FIREBASE_CONFIG?(()=>{
+  firebase.initializeApp(window.FIREBASE_CONFIG);const db=firebase.firestore();
+  return {
+    async get(){const s=await db.doc('enrollLinks/'+tok).get();return s.exists?s.data():null;},
+    // 臉部資料與「連結已使用」一起寫入（規則要求兩者同時成立）
+    async save(sid,emb,n){const now=Date.now(),b=db.batch();
+      b.set(db.doc('faces/'+sid),{staffId:sid,emb,n,at:now,consentAt:now,device:'link',link:tok});
+      b.update(db.doc('enrollLinks/'+tok),{used:true,usedAt:now});await b.commit();},
+  };
+})():(()=>{
+  const name=(/[?&]local=([\w-]+)/.exec(location.search)||[])[1],KEY='clinic_kiosk_local_v1'+(name&&name!=='1'?'_'+name:'');
+  const read=()=>{try{return JSON.parse(localStorage.getItem(KEY)||'null')||{};}catch(e){return {};}};
+  return {
+    async get(){return (read().enrollLinks||{})[tok]||null;},
+    async save(sid,emb,n){const d=read(),L=(d.enrollLinks||{})[tok];
+      if(!L||L.used||L.exp<Date.now()||L.staffId!==sid)throw Object.assign(new Error('連結無效'),{code:'permission-denied'});
+      if((d.faces||{})[sid])throw Object.assign(new Error('已登錄'),{code:'permission-denied'});
+      const now=Date.now();(d.faces=d.faces||{})[sid]={staffId:sid,emb,n,at:now,consentAt:now,device:'link',link:tok};
+      L.used=true;L.usedAt=now;localStorage.setItem(KEY,JSON.stringify(d));},
+  };
+})();
+
+// ---------- 讀取連結 ----------
+(async()=>{
+  if(!tok){$('badMsg').textContent='連結不完整，請確認有完整複製。';view('vBad');return;}
+  try{link=await src.get();}catch(e){console.error(e);$('badMsg').textContent='讀取失敗：'+(e.code||e.message)+'。請確認網路連線後重新整理。';view('vBad');return;}
+  if(!link){$('badMsg').textContent='找不到這個連結，可能已經被作廢。';view('vBad');return;}
+  if(link.used){$('badMsg').textContent='這個連結已經使用過了。';view('vBad');return;}
+  if(link.exp<Date.now()){$('badMsg').textContent=`這個連結已在 ${fmt(link.exp)} 過期。`;view('vBad');return;}
+  $('who').textContent=`👋 ${link.staffName||''}，你好`;$('expAt').textContent=fmt(link.exp);view('vIntro');
+})();
+
+$('startBtn').onclick=async()=>{
+  if(!$('consent').checked){alert('需要本人勾選同意才能登錄。');return;}
+  view('vPrep');
+  try{
+    $('prepMsg').textContent='開啟相機…';
+    if(!navigator.mediaDevices?.getUserMedia)throw new Error('這個瀏覽器不支援相機，請改用手機內建的 Safari 或 Chrome 開啟連結。');
+    if(!stream)stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:720},height:{ideal:960}},audio:false});
+    $('cam').srcObject=stream;await $('cam').play().catch(()=>{});
+    if(!human){$('prepMsg').textContent='下載辨識模型（第一次約需 10–30 秒）…';await loadModels();}
+  }catch(e){console.error(e);
+    fail(e.name==='NotFoundError'||e.name==='OverconstrainedError'?'找不到前鏡頭，請改用手機開啟這個連結。':e.name==='NotAllowedError'?'沒有相機權限。請允許這個網頁使用相機後再試一次（iPhone：設定 → Safari → 相機）。':e.message||String(e));return;}
+  runEnroll();
+};
+$('retryBtn').onclick=()=>{$('consent').checked=true;$('startBtn').onclick();};
+$('stopBtn').onclick=()=>{running=false;};
+function fail(m){$('failMsg').textContent=m;view('vFail');}
+
+async function loadModels(){
+  if(!window.Human)throw new Error('辨識程式下載失敗，請確認網路連線。');
+  const H=window.Human.Human||window.Human.default;
+  // 設定與打卡機相同，特徵值才能互相比對
+  human=new H({
+    backend:'webgl',modelBasePath:MODEL_BASE,debug:false,cacheSensitivity:0,
+    filter:{enabled:true,flip:false},
+    face:{enabled:true,
+      detector:{rotation:true,maxDetected:1,minConfidence:0.6,return:false},
+      mesh:{enabled:true},iris:{enabled:false},attention:{enabled:false},emotion:{enabled:false},
+      description:{enabled:true,skipFrames:0,skipTime:0},
+      antispoof:{enabled:true,skipFrames:0,skipTime:0},
+      liveness:{enabled:true,skipFrames:0,skipTime:0}},
+    body:{enabled:false},hand:{enabled:false},object:{enabled:false},gesture:{enabled:false},segmentation:{enabled:false},
+  });
+  await human.load();
+  await Promise.race([human.warmup().catch(()=>{}),new Promise(r=>setTimeout(r,8000))]);
+}
+
+// ---------- 登錄（與打卡機相同的 5 個角度） ----------
+async function runEnroll(){
+  view('vRun');
+  const cam=$('cam');
+  const pose=f=>{const m=f?.mesh;if(!m||m.length<264)return null;const L=m[33],R=m[263],N=m[1],C=m[152];
+    const ex=(L[0]+R[0])/2,ey=(L[1]+R[1])/2,ed=Math.hypot(R[0]-L[0],R[1]-L[1])||1,ch=(C[1]-ey)||1;
+    return {h:(N[0]-ex)/ed,v:(N[1]-ey)/ch};};
+  const STEPS=[{k:'front',lb:'正面',arrow:'●',tip:'請正視鏡頭',sub:'保持不動，看著畫面中央'},
+    {k:'left',lb:'向左',arrow:'←',tip:'請把頭慢慢向左轉',sub:'轉到圓點變成綠色'},
+    {k:'right',lb:'向右',arrow:'→',tip:'請把頭慢慢向右轉',sub:'轉到圓點變成綠色'},
+    {k:'up',lb:'抬頭',arrow:'↑',tip:'請把頭慢慢抬高',sub:'下巴往上，轉到圓點變成綠色'},
+    {k:'down',lb:'低頭',arrow:'↓',tip:'請把頭慢慢低下',sub:'下巴往下，轉到圓點變成綠色'}];
+  const TH={h:0.15,v:0.06},HOLD=3;
+  const vecs=[];let base=null,hold=0;running=true;
+  const prog=i=>{$('enProg').innerHTML=STEPS.map((s,j)=>`<li class="${j<vecs.length?'f':j===i?'cur':''}">${j<vecs.length?'✓ ':''}${s.lb}</li>`).join('');};
+  const show=(s,sub)=>{$('enArrow').textContent=s.arrow;$('enMsg').textContent=s.tip;$('enSub').textContent=sub??s.sub;};
+  const dot=(p,ok)=>{const d=$('enDot');if(!p||!base){d.style.transform='';d.classList.toggle('hit',!!ok);return;}
+    const x=Math.max(-1,Math.min(1,-(p.h-base.h)/(TH.h*1.6)))*90,y=Math.max(-1,Math.min(1,(p.v-base.v)/(TH.v*1.6)))*70;
+    d.style.transform=`translate(${x}px,${y}px)`;d.classList.toggle('hit',!!ok);};
+  const hit=(s,p)=>{if(s.k==='front')return true;if(!p||!base)return false;const dh=p.h-base.h,dv=p.v-base.v;
+    return s.k==='left'?dh>=TH.h&&Math.abs(dv)<TH.v*2:s.k==='right'?dh<=-TH.h&&Math.abs(dv)<TH.v*2:s.k==='up'?dv<=-TH.v&&Math.abs(dh)<TH.h*1.5:dv>=TH.v&&Math.abs(dh)<TH.h*1.5;};
+  const t0=Date.now();prog(0);show(STEPS[0]);
+  while(running&&vecs.length<SAMPLES&&Date.now()-t0<120000){
+    const i=vecs.length,s=STEPS[i];
+    let f=null;try{f=(await human.detect(cam)).face?.[0];}catch(e){}
+    if(!running)break;
+    const w=f?.box?.[2]||0,vw=cam.videoWidth||1,p=pose(f);
+    let why='';
+    if(!f||(f.faceScore??f.score??0)<0.7||!f.embedding?.length)why='看不到臉，請拿下口罩、正對鏡頭';
+    else if(w<vw*0.25)why='請把手機拿近一點';
+    else if((f.real??1)<REAL||(f.live??1)<LIVE)why='無法確認為真人，請在光線充足的地方正對鏡頭';
+    else if(s.k==='front'&&(Math.abs(f.rotation?.angle?.yaw||0)>0.25||Math.abs(f.rotation?.angle?.pitch||0)>0.25))why='請正對鏡頭';
+    const ok=!why&&hit(s,p);
+    dot(p,ok);show(s,why||(ok?'很好，請保持不動…':s.sub));
+    hold=ok?hold+1:0;
+    if(hold>=HOLD){
+      if(s.k==='front')base=p;
+      vecs.push(Array.from(f.embedding));hold=0;prog(vecs.length);
+      $('enDone').textContent=`✓ ${s.lb}已記錄`;$('enDone').hidden=false;
+      await new Promise(r=>setTimeout(r,1100));$('enDone').hidden=true;
+      if(vecs.length<SAMPLES)show(STEPS[vecs.length]);
+      continue;
+    }
+    await new Promise(r=>setTimeout(r,120));
+  }
+  running=false;
+  if(vecs.length<SAMPLES){fail(Date.now()-t0>=120000?`登錄逾時（停在「${STEPS[vecs.length].lb}」），請再試一次。`:'已取消登錄。');return;}
+  view('vSave');
+  try{
+    await src.save(link.staffId,JSON.stringify(vecs.map(v=>v.map(x=>Math.round(x*1e4)/1e4))),vecs.length);
+    if(stream)stream.getTracks().forEach(t=>{try{t.stop();}catch(e){}});
+    $('doneMsg').textContent=`${link.staffName||''} 的臉部特徵已登錄。`;view('vDone');
+  }catch(e){console.error(e);
+    if(e.code==='permission-denied'){$('badMsg').textContent='連結已失效、過期，或這個人已經登錄過臉部。';view('vBad');}
+    else fail('儲存失敗：'+(e.code||e.message)+'。請確認網路連線後再試一次。');}
+}
+</script>
+</body>
+</html>

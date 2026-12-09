@@ -179,6 +179,27 @@ service cloud.firestore {
     match /faces/{sid} {
       allow read: if isKiosk() || canManage();
       allow write: if isKiosk() || canManage();
+      // 一次性登錄連結（face-enroll.html）：不用登入，只能新增還沒登錄過的人，且要同時把連結標成已使用
+      allow create: if linkEnrollOK(sid);
+    }
+    function linkEnrollOK(sid) {
+      let d = request.resource.data;
+      let L = get(/databases/$(database)/documents/enrollLinks/$(d.link)).data;
+      return d.keys().hasOnly(['staffId', 'emb', 'n', 'at', 'consentAt', 'device', 'link'])
+        && d.staffId == sid && d.device == 'link' && d.emb is string && d.emb.size() < 100000
+        && L.staffId == sid && L.used == false && L.exp > request.time.toMillis()
+        && getAfter(/databases/$(database)/documents/enrollLinks/$(d.link)).data.used == true;
+    }
+    // 一次性臉部登錄連結 enrollLinks/{代碼}：排班管理以上產生、作廢；知道代碼（隨機 18 字元）的人可以讀那一筆，
+    // 登錄時只能把 used 改成 true，而且要同時新增這個人的臉部資料
+    match /enrollLinks/{tok} {
+      allow get: if true;
+      allow list, create, delete: if canManage();
+      allow update: if canManage() || (resource.data.used == false && resource.data.exp > request.time.toMillis()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['used', 'usedAt'])
+        && request.resource.data.used == true
+        && !exists(/databases/$(database)/documents/faces/$(resource.data.staffId))
+        && existsAfter(/databases/$(database)/documents/faces/$(resource.data.staffId)));
     }
     // 出勤規則與裝置管理密碼
     // kiosk/settings 含裝置管理密碼，只給裝置與排班管理；kiosk/rules 是不含密碼的出勤規則，所有已開通的帳號可讀（計算自己的出勤）

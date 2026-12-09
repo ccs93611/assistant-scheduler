@@ -6783,7 +6783,7 @@ function renderAtt(mi){
       <td class="num">${bad(x.lateN,`${x.lateN} 次／${x.lateMin} 分`)}</td><td class="num">${bad(x.earlyN,`${x.earlyN} 次／${x.earlyMin} 分`)}</td>
       <td class="num" title="缺上班卡 ${x.missIn}、缺下班卡 ${x.missOut}">${bad(x.missIn+x.missOut,x.missIn+x.missOut)}</td><td class="num">${bad(x.absent,`<b>${x.absent}</b>`)}</td>
       ${solo?'':`<td class="num">${s.role==='assistant'?`${x.lateMin}／${x.earlyMin}`:'—'}</td>`}
-      <td class="att-face">${faceMeta[s.id]?'<span class="att-ok">已登錄</span>':'<span class="att-mute">未登錄</span>'}</td></tr>`;}).join(''):`<tr><td colspan="${solo?8:10}" class="att-mute">沒有人員</td></tr>`)+'</tbody>';
+      <td class="att-face">${faceMeta[s.id]?'<span class="att-ok">已登錄</span>':`<span class="att-mute">未登錄</span>${canWrite?` <button class="small mgr-only" data-facelink="${esc(s.id)}" title="產生一次性連結，讓本人用手機自行登錄臉部">產生登錄連結</button>`:''}`}</td></tr>`;}).join(''):`<tr><td colspan="${solo?8:10}" class="att-mute">沒有人員</td></tr>`)+'</tbody>';
   // 明細
   const det=$('attDetail'),s=attSel&&byId(attSel);
   if(!s){det.hidden=true;det.innerHTML='';}
@@ -6922,6 +6922,32 @@ $('kioskPinForm').addEventListener('submit',async e=>{
 });
 const devShort=id=>id.slice(0,6).toUpperCase();
 const hwShort=h=>(h.slice(0,3)+'-'+h.slice(4,10)).toUpperCase();
+// 一次性臉部登錄連結 enrollLinks/{代碼}：{staffId, staffName, exp, used, by, byName, at}
+// 本人用手機開 face-enroll.html?t=代碼 自行登錄；用過一次就失效、7 天後過期；重新產生時，這個人還沒用過的舊連結一起作廢
+const FACE_LINK_DAYS=7;
+async function faceLinkDialog(sid){
+  const s=byId(sid);if(!s)return;
+  if(faceMeta[sid]){toast('這個人已經登錄過臉部。','warn');return;}
+  const tok=Array.from(crypto.getRandomValues(new Uint8Array(18)),b=>'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_'[b&63]).join('');
+  const rec={staffId:sid,staffName:fullName(s),exp:Date.now()+FACE_LINK_DAYS*864e5,used:false,by:myId||'本機',byName:myDisplayName(),at:Date.now()};
+  try{
+    if(!db)saveKioskLocal(d=>{const L=d.enrollLinks=d.enrollLinks||{};Object.keys(L).forEach(k=>{if(L[k].staffId===sid&&!L[k].used)delete L[k];});L[tok]=rec;});
+    else{const old=await db.collection('enrollLinks').where('staffId','==',sid).where('used','==',false).get();
+      const b=db.batch();old.docs.forEach(d=>b.delete(d.ref));b.set(db.doc('enrollLinks/'+tok),rec);await b.commit();}
+  }catch(e){console.error(e);toast('產生連結失敗：'+(e.code||e.message),'warn');return;}
+  const lm=/[?&](local=[\w-]+)/.exec(location.search);
+  const url=location.origin+location.pathname.replace(/[^/]*$/,'')+'face-enroll.html?t='+tok+(lm&&!db?'&'+lm[1]:'');
+  const exp=new Date(rec.exp),msg=`${rec.staffName} 你好，請用手機打開以下連結登錄臉部（只能用一次，${exp.getMonth()+1}/${exp.getDate()} 前有效）：
+${url}`;
+  dialog(`<h3>臉部登錄連結</h3>
+    <p>傳給 <b>${esc(rec.staffName)}</b> 本人，用手機打開後依畫面指示登錄臉部。</p>
+    <ul style="margin:0 0 8px;padding-left:20px;color:var(--sub)"><li>只能使用一次，${FACE_LINK_DAYS} 天後（${exp.getMonth()+1}/${exp.getDate()} ${hhmm(rec.exp)}）過期</li><li>之前產生、還沒用過的連結已經作廢</li><li>連結等同登錄權限，請只傳給本人</li></ul>
+    <div class="field"><label>連結</label><input id="flUrl" readonly value="${esc(url)}" onclick="this.select()"></div>
+    <div class="row" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button type="button" class="primary" data-flcopy>複製連結與說明</button>${navigator.share?'<button type="button" data-flshare>分享…</button>':''}</div>`,()=>{},'關閉',false,null);
+  const ov=[...document.querySelectorAll('.overlay')].pop();
+  ov.querySelector('[data-flcopy]').onclick=async()=>{try{await navigator.clipboard.writeText(msg);toast('已複製，可以貼到 LINE 傳給本人。');}catch(e){ov.querySelector('#flUrl').select();toast('無法自動複製，請手動複製連結。','warn');}};
+  const sh=ov.querySelector('[data-flshare]');if(sh)sh.onclick=()=>navigator.share({title:'臉部登錄連結',text:msg}).catch(()=>{});
+}
 $('tab-att').addEventListener('click',e=>{
   const row=e.target.closest('[data-attsid]');
   if(row&&!e.target.closest('button')){attSel=attSel===row.dataset.attsid?null:row.dataset.attsid;renderAll();if(attSel)$('attDetail').scrollIntoView({behavior:'smooth',block:'nearest'});return;}
@@ -6937,6 +6963,8 @@ $('tab-att').addEventListener('click',e=>{
   const pv=e.target.closest('[data-pvoid]');
   if(pv){const p=punches.find(x=>x.id===pv.dataset.pvoid);if(!p)return;
     dialog(`<h3>作廢打卡</h3><p>${esc(fullName(byId(p.staffId)))} ${esc(p.date)} ${hhmm(p.ts)}。作廢後不列入出勤計算（紀錄保留）。</p><div class="field"><label>原因</label><input id="pvWhy" placeholder="例如：重複打卡、認錯人"></div>`,ov=>{store.punch(Object.assign({},p,{void:true,voidBy:myId||'',voidAt:Date.now(),voidNote:ov.querySelector('#pvWhy').value.trim()}));},'作廢',true);return;}
+  const fl=e.target.closest('[data-facelink]');
+  if(fl){if(canWrite)faceLinkDialog(fl.dataset.facelink);return;}
   const df=e.target.closest('[data-delface]');
   if(df){const sid=df.dataset.delface;dialog(`<h3>刪除臉部資料</h3><p>刪除 ${esc(fullName(byId(sid)))} 的臉部特徵值。刪除後需要在打卡裝置重新登錄才能打卡（離職或本人要求時使用）。</p>`,()=>{store.delFace(sid);toast('已刪除臉部資料。');},'刪除',true);return;}
   const pa=e.target.closest('[data-padd]');
