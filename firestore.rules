@@ -116,6 +116,15 @@ service cloud.firestore {
     }
     // 打卡紀錄 punches/{id}：裝置只能新增（不能改、不能刪），且必須標明是自己這台裝置、時間不能在未來；
     // 補登、作廢由排班管理以上處理；本人可以看自己的
+    // 值班加班自動核准：duty/{YYYY-MM}.vt 是名稱含「值班」的工作項目 id（排班系統寫入），
+    // a['項目id|日'] 是那天排到的人；打卡日期 date 為 YYYY-MM-DD
+    function dutyOtOK(d) {
+      let du = get(/databases/$(database)/documents/duty/$(d.date[0:7])).data;
+      return d.ot.status == 'approved' && d.ot.auto == 'duty' && d.ot.reason == '值班'
+        && d.ot.min is int && d.ot.min > 0 && d.ot.approvedMin == d.ot.min
+        && d.ot.duty in du.vt
+        && d.staffId in du.a[d.ot.duty + '|' + string(int(d.date[8:10]))];
+    }
     match /punches/{id} {
       // 被指定為審核醫師的人可以讀到指定給自己的加班申請
       allow read: if canManage() || isKiosk() || (signedIn() && resource.data.staffId == mySid())
@@ -129,8 +138,10 @@ service cloud.firestore {
         && request.resource.data.staffId is string
         && request.resource.data.ts is number
         && request.resource.data.ts < request.time.toMillis() + 5 * 60 * 1000
-        // 加班申請只能是待審（由審核醫師或超級管理員審核）
-        && (!('ot' in request.resource.data) || request.resource.data.ot.status == 'pending'));
+        // 加班申請只能是待審（由審核醫師或超級管理員審核）；
+        // 例外：事由「值班」且工作安排當天有排這個人值班，可以直接是已核准（dutyOtOK）
+        && (!('ot' in request.resource.data) || request.resource.data.ot.status == 'pending'
+            || dutyOtOK(request.resource.data)));
       // 加班審核（ot 欄位）：只有超級管理員，或被指定的審核醫師（只能改 ot、不能換審核醫師）
       // 排班管理可以補登、作廢，但不能動 ot
       allow update: if isSuper()
@@ -166,7 +177,8 @@ service cloud.firestore {
     }
     match /config/{id}     { allow read: if canView(); allow write: if canManage(); }
     // duty 工作安排（每月一份）：所有人可看，排班管理以上可改
-    match /duty/{ym}       { allow read: if canView(); allow write: if canManage(); }
+    // 打卡裝置要讀工作安排（判斷值班加班自動核准）
+    match /duty/{ym}       { allow read: if canView() || isKiosk(); allow write: if canManage(); }
 
     // 請假、家庭照顧假：排班管理以上可改所有人；一般助理只能新增/變更/刪除自己的
     // 請假／休假：助理、醫師自己登記的只能是待審申請（status 'pending'），由排班管理以上核准（拿掉 status）或退回（'rejected'）；

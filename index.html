@@ -2579,7 +2579,7 @@ function start(acc){
   db.collection('grabDay').onSnapshot(snap=>{const m={};snap.docs.forEach(d=>m[d.id]=d.data());grabDays=m;renderAll();},e=>console.warn(e));
   db.collection('grabMine').onSnapshot(snap=>{const m={};snap.docs.forEach(d=>m[d.id]=d.data());grabMines=m;renderAll();},e=>console.warn(e));
   db.collection('personalEvents').onSnapshot(snap=>{const pe=snap.docs.map(d=>normType(Object.assign({id:d.id},d.data())));if(lvDraft){lvDraft.later.pevents=pe;pevLoaded=true;return;}pevents=pe;pevLoaded=true;renderAll();if(loaded.leaves)setTimeout(pevCleanup,3000);},onErr);
-  db.doc('config/main').onSnapshot(snap=>{cfg=Object.assign(clone(DEFAULT_CFG),snap.exists?clone(snap.data()):{});done('cfg');},onErr);
+  db.doc('config/main').onSnapshot(snap=>{cfg=Object.assign(clone(DEFAULT_CFG),snap.exists?clone(snap.data()):{});dutyVtSync();done('cfg');},onErr);
   // 自己的權限被改掉時重新載入，讓畫面與資料讀取範圍跟著更新
   const recheck=d=>{if(isAdmin)return;if(!d||d.perm!==acc.perm||d.staffId!==acc.staffId)location.reload();};
   if(sup){
@@ -2615,7 +2615,7 @@ function start(acc){
   {const invTo=snap=>{invList=snap.docs.map(d=>Object.assign({id:d.id},d.data()));renderAll();};
   if(!isAdmin&&acc&&acc.perm!=='suspended'&&['viewSelf','adminSelf'].includes(acc.inv)&&sid)db.collection('invis').where('doc','==',sid).onSnapshot(invTo,e=>console.warn('invis',e));}
   // 工作安排：每個月一份，所有人都讀
-  db.collection('duty').onSnapshot(snap=>{dutyData={};snap.docs.forEach(d=>dutyData[d.id]=d.data());if(prefs.tab==='duty')renderAll();},e=>console.warn('duty',e));
+  db.collection('duty').onSnapshot(snap=>{dutyData={};snap.docs.forEach(d=>dutyData[d.id]=d.data());dutyVtSync();if(prefs.tab==='duty')renderAll();},e=>console.warn('duty',e));
   if(isAdmin||(acc&&acc.perm!=='suspended'&&['view','admin'].includes(acc.inv)))db.collection('invis').onSnapshot(snap=>{invList=snap.docs.map(d=>Object.assign({id:d.id},d.data()));renderAll();},e=>console.warn('invis',e));
   if(isAdmin||appLv(acc,'cs')==='admin')db.collection('csItems').where('status','==','pending').onSnapshot(csTo,e=>console.warn(e));
   else if(sid)db.collection('csItems').where('doctorId','==',sid).where('status','==','pending').onSnapshot(csTo,e=>console.warn(e));
@@ -5809,11 +5809,18 @@ const DUTY_DEFAULT=[
   {id:'dt15',name:'拖地',g:'post',n:1,freq:1,color:'orange'},{id:'dt16',name:'擦拭（架子、桌面、玻璃）',g:'post',n:1,freq:3,color:'orange'},
 ];
 const dutyTasks=()=>Array.isArray(cfg.dutyTasks)?cfg.dutyTasks:DUTY_DEFAULT;
+// 值班項目（名稱含「值班」）：存進每個月的 duty/{YYYY-MM}.vt，打卡機用來判斷「事由選值班、當天有排值班」的加班自動核准（firestore.rules 也會檢查）
+const dutyVt=()=>dutyTasks().filter(t=>/值班/.test(t.name||'')).map(t=>t.id);
+// 排班管理以上：本月與之後月份的 vt 跟目前的工作項目不一致時更新（改了項目名稱、舊資料沒有 vt）
+function dutyVtSync(){
+  if(mode==='local'||!platformWrite||!['admin','super','manage'].includes(effPerm()))return;const vt=dutyVt(),cur=ymd(new Date()).slice(0,7);
+  Object.entries(dutyData).forEach(([ym,d])=>{if(ym>=cur&&JSON.stringify(d.vt||[])!==JSON.stringify(vt))db.doc('duty/'+ym).update({vt}).catch(e=>console.warn('duty vt',e));});
+}
 let dutyData={};
 const DUTY_LOCAL=LOCAL_KEY+'_duty';
 const dutyGet=ym=>{if(mode==='local'){try{return (JSON.parse(localStorage.getItem(DUTY_LOCAL)||'{}')[ym])||{};}catch(e){return {};}}return dutyData[ym]||{};};
 async function dutySave(ym,a){
-  const v={a,updatedAt:Date.now(),updatedBy:myDisplayName()};
+  const v={a,vt:dutyVt(),updatedAt:Date.now(),updatedBy:myDisplayName()};
   if(mode==='local'){let m={};try{m=JSON.parse(localStorage.getItem(DUTY_LOCAL)||'{}');}catch(e){}m[ym]=v;localStorage.setItem(DUTY_LOCAL,JSON.stringify(m));renderAll();return;}
   dutyData[ym]=v;renderAll();await db.doc('duty/'+ym).set(v);
 }

@@ -372,6 +372,10 @@ const nameOf=sid=>{const s=staff.find(x=>x.id===sid);return s?[s.code,s.name].fi
 
 // ---------- 狀態 ----------
 let staff=[], faces={}, settings=Object.assign({},DEFAULTS), weekCells={}, todays=[], device={name:'',approved:false};
+// 這個月的工作安排 duty/{YYYY-MM}：a＝{'項目id|日':[人員id…]}，vt＝名稱含「值班」的項目 id（排班系統寫入）
+let dutyMonth={};
+// 這個人當天有沒有被排在「值班」工作項目；有的話回傳項目 id
+function dutyOtTask(sid,date){const a=dutyMonth.a||{},d=Number(String(date).slice(8,10));return (dutyMonth.vt||[]).find(t=>(a[t+'|'+d]||[]).includes(sid))||'';}
 let src=null; // 資料來源：firebase 或 local
 let human=null, running=false, paused=true;
 
@@ -384,13 +388,14 @@ function firebaseSource(){
   // 離線時打卡先存在裝置上，連線後自動上傳
   db.enablePersistence({synchronizeTabs:true}).catch(e=>console.warn('persistence',e.code));
   const auth=firebase.auth();
-  let me=null, subs=[], weekSub=null, daySub=null, curWk='', curDay='';
+  let me=null, subs=[], weekSub=null, daySub=null, dutySub=null, curWk='', curDay='', curYm='';
   const decCells=data=>{const o={};Object.entries(data?.c||{}).forEach(([k,v])=>{try{o[k]=JSON.parse(v);}catch(e){}});return o;};
   let dayTimer=null;
-  function stopAll(){subs.forEach(u=>u());subs=[];if(weekSub)weekSub();if(daySub)daySub();weekSub=daySub=null;curWk=curDay='';clearInterval(dayTimer);dayTimer=null;}
+  function stopAll(){subs.forEach(u=>u());subs=[];if(weekSub)weekSub();if(daySub)daySub();if(dutySub)dutySub();weekSub=daySub=dutySub=null;curWk=curDay=curYm='';clearInterval(dayTimer);dayTimer=null;}
   function watchDay(){
     const now=new Date(),wk=ymd(mondayOf(now)),day=ymd(now);
     if(wk!==curWk){if(weekSub)weekSub();curWk=wk;weekSub=db.doc('weeks/'+wk).onSnapshot(s=>{weekCells=s.exists?decCells(s.data()):{};renderRecent();},e=>console.warn(e));}
+    if(day.slice(0,7)!==curYm){if(dutySub)dutySub();curYm=day.slice(0,7);dutyMonth={};dutySub=db.doc('duty/'+curYm).onSnapshot(s=>{dutyMonth=s.exists?s.data():{};},e=>console.warn('duty',e));}
     if(day!==curDay){if(daySub)daySub();curDay=day;todays=[];daySub=db.collection('punches').where('date','==',day).onSnapshot(s=>{todays=s.docs.map(d=>Object.assign({id:d.id},d.data())).filter(p=>!p.void);renderRecent();},e=>console.warn(e));}
   }
   function startData(){
@@ -484,6 +489,7 @@ function localSource(){
     faces={};Object.entries(k.faces||{}).forEach(([sid,v])=>{try{faces[sid]=Object.assign({},v,{vecs:JSON.parse(v.emb||'[]')});}catch(e){}});
     settings=Object.assign({},DEFAULTS,k.settings||{});if(!sel)renderPick();
     todays=(k.punches||[]).filter(p=>p.date===ymd(now)&&!p.void);
+    dutyMonth=read(ROSTER+'_duty')[ymd(now).slice(0,7)]||{};
     renderRecent();
   }
   return {
@@ -688,7 +694,7 @@ function extraNote(sid,sel,ts){
 const punchLabel=p=>p.sel?selNote(p.staffId,p.sel,p.ts):guessKind(p.staffId,p.ts);
 function renderRecent(){
   const list=todays.slice().sort((a,b)=>b.ts-a.ts).slice(0,40);
-  $('recent').innerHTML=list.length?list.map(p=>{const g=punchLabel(p);if(g.warn)g.note='沒有排這一診';if(p.sel?.sh==='extra'&&p.sel.k==='in')g.note='';if(p.auto){g.label+='（接續）';g.note='';}if(p.next){g.label=g.label.replace(/＋.*$/,'');g.note=(g.note||'').split('；')[0].replace(/（.*）/,'');}if(p.ot)g.note=p.ot.status==='replaced'?'加班申請已被取代':p.ot.extra&&!p.ot.from?'申請其他班種':`申請加班 ${p.ot.min} 分`;return `<li><span class="t">${hhmm(p.ts)}</span><span>${esc(nameOf(p.staffId))}<div class="k">${esc(g.label)}</div></span><span class="k late">${esc(g.note||'')}</span></li>`;}).join(''):'<li><span class="k">今天還沒有人打卡</span></li>';
+  $('recent').innerHTML=list.length?list.map(p=>{const g=punchLabel(p);if(g.warn)g.note='沒有排這一診';if(p.sel?.sh==='extra'&&p.sel.k==='in')g.note='';if(p.auto){g.label+='（接續）';g.note='';}if(p.next){g.label=g.label.replace(/＋.*$/,'');g.note=(g.note||'').split('；')[0].replace(/（.*）/,'');}if(p.ot)g.note=p.ot.status==='replaced'?'加班申請已被取代':p.ot.auto==='duty'&&p.ot.status==='approved'?`加班 ${p.ot.approvedMin} 分（值班自動核准）`:p.ot.extra&&!p.ot.from?'申請其他班種':`申請加班 ${p.ot.min} 分`;return `<li><span class="t">${hhmm(p.ts)}</span><span>${esc(nameOf(p.staffId))}<div class="k">${esc(g.label)}</div></span><span class="k late">${esc(g.note||'')}</span></li>`;}).join(''):'<li><span class="k">今天還沒有人打卡</span></li>';
 }
 
 // ---------- 相機與辨識模型 ----------
@@ -1009,6 +1015,9 @@ function confirmPunch(sid,info){
       }
     }
     if(otReason){p.ot={min:g.ot,reason:otReason,status:'pending'};if(reviewer)p.ot.reviewer=reviewer;if(replaces)p.ot.replaces=replaces.id;if(prevApproved)p.ot.prev={id:prevApproved.id,min:prevApproved.ot.approvedMin??prevApproved.ot.min,ts:prevApproved.ts};if(g.extra)p.ot.extra=true;if(g.from)p.ot.from=g.from;}
+    // 事由是「值班」且工作安排當天有排這個人值班：直接核准（已核准的前一筆要另外申請時不自動核准，交給審核）
+    const dutyT=otReason==='值班'&&g.ot>0&&!prevApproved?dutyOtTask(sid,p.date):'';
+    if(dutyT)Object.assign(p.ot,{status:'approved',approvedMin:g.ot,auto:'duty',duty:dutyT,by:'auto',byName:'自動核准（工作安排值班）',at:Date.now()});
     // 當天還有下一診、還沒打過那一診的上班卡：詢問要不要一起打（20 秒沒回應＝不用）
     if(!g.next&&g.nextAsk&&!todays.some(q=>q.staffId===sid&&!q.void&&q.sel?.sh===g.nextAsk.sh&&q.sel.k==='in')){
       const nx=g.nextAsk;$('resOv').hidden=true;
@@ -1020,13 +1029,16 @@ function confirmPunch(sid,info){
     const autos=g.autos||(g.next?[{sh:g.next.sh,k:'in'}]:[]);
     const pAutos=autos.map(x=>{const q=Object.assign({},p,{id:uid('p'),sel:{sh:x.sh,k:x.k},auto:true,link:p.id});delete q.ot;delete q.next;delete q.nexts;return q;});
     if(pAutos.length){p.next=pAutos[0].id;p.nexts=pAutos.map(q=>q.id);pNext=pAutos[0];}
-    src.addPunch(p).catch(e=>{console.error(e);toast('打卡上傳失敗：'+(e.code||e.message),'warn');});
+    // 自動核准被資料庫拒絕（例如工作安排剛被改掉）：改成待審再送一次
+    src.addPunch(p).catch(e=>{
+      if(p.ot?.auto==='duty'&&e.code==='permission-denied'){const {approvedMin,auto,duty,by,byName,at,...rest}=p.ot;p.ot=Object.assign(rest,{status:'pending'});return src.addPunch(p);}
+      throw e;}).catch(e=>{console.error(e);toast('打卡上傳失敗：'+(e.code||e.message),'warn');});
     pAutos.forEach(q=>src.addPunch(q).catch(e=>{console.error(e);toast('打卡上傳失敗：'+(e.code||e.message),'warn');}));
     if(replaces)src.replaceOt(replaces,Object.assign({},replaces.ot,{status:'replaced',replacedBy:p.id,replacedAt:Date.now()})).catch(e=>{console.error(e);toast('前一筆加班申請沒有標記成已取代，請洽管理者：'+(e.code||e.message),'warn');});
     $('resActs').hidden=true;$('resBox').classList.add('done');$('resKind').textContent='✓ 已打卡・'+g.label;
     if(g.warn)$('resNote').textContent='';
     if(p.extraReason){$('resNote').textContent=`原因：${p.extraReason}`;$('resNote').className='note';}
-    if(otReason){$('resNote').textContent=g.noIn?'已送出其他班種申請，時數由主管確認':`已申請加班 ${g.ot} 分鐘，等待主管核准`;$('resNote').className='note';}
+    if(otReason){$('resNote').textContent=dutyT?`工作安排有排值班，加班 ${g.ot} 分鐘已自動核准`:g.noIn?'已送出其他班種申請，時數由主管確認':`已申請加班 ${g.ot} 分鐘，等待主管核准`;$('resNote').className='note';}
     if(g.next||g.autoText){$('resNote').textContent=($('resNote').textContent&&otReason?$('resNote').textContent+'；':'')+`已同時打${g.autoText||g.next.name+'上班卡'}`+(otReason||!g.next||!g.next.late?'':`（遲到 ${g.next.late} 分鐘）`);$('resNote').className='note';}
     resTimer=setTimeout(()=>{$('resOv').hidden=true;endScan();paused=false;},otReason||g.next||g.autoText?3000:1800);
   };
