@@ -295,9 +295,9 @@ label.chk input{width:22px;height:22px;flex:none;margin-top:2px}
     <div id="otAsk2" hidden>
       <div id="otDocWrap"><p style="margin-bottom:8px">審核醫師（必選）</p>
       <div class="chips" id="otDocs"></div></div>
-      <p style="margin-bottom:8px">請填寫加班原因（必填）</p>
+      <p style="margin-bottom:8px">加班事由（必選）</p>
       <div class="chips" id="otChips"></div>
-      <input type="text" id="otReason" placeholder="或自行輸入原因" maxlength="100">
+      <input type="text" id="otReason" placeholder="請填寫事由（選「其他」時必填）" maxlength="100" hidden>
       <div class="row"><button id="otBack">取消申請</button><button class="primary" id="otSend">送出申請</button></div>
     </div>
     <div class="cd" id="otCd" style="text-align:center;color:var(--faint);margin-top:12px;font-size:.85rem"></div>
@@ -348,7 +348,7 @@ const DEFAULTS={thr:0.6,margin:0.06,photo:true,noScreen:true,scrBlock:false,scrT
 // 臨時加班：sel.sh='extra'，隨時可打、不看班表，下班卡一律成為加班申請（必填原因）
 const EXTRA={id:'extra',name:'臨時加班'};
 const shOf=id=>id==='extra'?EXTRA:SHIFTS.find(x=>x.id===id);
-const OT_REASONS=['拖診','病人延遲','整理器械／診間','交班'];
+const OT_REASONS=['醫師延後下診','值班','開會','其他']; // 選「其他」要另外填寫事由，存成「其他：…」（index.html 手動新增加班也用同一組）
 const OT_WAIT_MS=60*1000; // 沒回應就當作不申請
 
 // ---------- 小工具 ----------
@@ -529,10 +529,14 @@ function askOvertime(sid,min,opt={mode:'ask'}){
     const showEdit=title=>{$('otAsk1').hidden=true;$('otAsk2').hidden=false;$('otTitle').textContent=title;};
     $('otReason').value='';$('otCd').textContent='';
     $('otChips').innerHTML=OT_REASONS.map(r=>`<button data-r="${esc(r)}">${esc(r)}</button>`).join('');
+    const setPick=r=>{picked=r;$('otChips').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x.dataset.r===picked));$('otReason').hidden=picked!=='其他';};
+    // 帶入上班時填的原因：是選項之一就直接選起來，其他文字視為「其他」的事由
+    const prefill=v=>{v=String(v||'');if(OT_REASONS.includes(v)&&v!=='其他'){setPick(v);$('otReason').value='';}else if(v){setPick('其他');$('otReason').value=v.replace(/^其他[:：]/,'');}else{setPick('');$('otReason').value='';}};
+    setPick('');
     $('otDocWrap').hidden=!needDoc;
     const drawDocs=()=>{$('otDocs').innerHTML=docs.length?docs.map(x=>`<button data-d="${esc(x.id)}" class="${x.id===doc?'on':''}">${esc(x.label)}</button>`).join(''):'<span style="color:var(--faint)">沒有在職醫師資料，將由超級管理員審核</span>';};drawDocs();
     if(mode==='ask'){
-      $('otTitle').textContent=`要申請加班 ${min} 分鐘嗎？`;$('otSub').textContent=`${nameOf(sid)}，你比下班時間晚了 ${min} 分鐘。要申請請選審核醫師、填原因後送出。`+(opt.msg?`
+      $('otTitle').textContent=`要申請加班 ${min} 分鐘嗎？`;$('otSub').textContent=`${nameOf(sid)}，你比下班時間晚了 ${min} 分鐘。要申請請選審核醫師、加班事由後送出。`+(opt.msg?`
 ${opt.msg}`:'');
       // 一個畫面直接顯示審核醫師與原因：選「不用，只打下班卡」或填好後「送出申請」
       $('otAsk1').hidden=true;$('otAsk2').hidden=false;$('otBack').hidden=false;$('otBack').textContent='不用，只打下班卡';
@@ -555,19 +559,21 @@ ${opt.msg}`:'');
     tm=setInterval(tick,500);tick();
     const touch=()=>{t0=Date.now();}; // 有操作就重新計時
     if(mode==='out'&&prev){
-      $('otYes').onclick=()=>{if(!doc&&docs.length){touch();showEdit('臨時加班：請選擇審核醫師');$('otReason').value=prev;return;}close(result(prev));};
-      $('otNo').onclick=()=>{touch();showEdit('臨時加班：修改原因');$('otReason').value=prev;};
+      $('otYes').onclick=()=>{if(!doc&&docs.length){touch();showEdit('臨時加班：請選擇審核醫師');prefill(prev);return;}close(result(prev));};
+      $('otNo').onclick=()=>{touch();showEdit('臨時加班：修改原因');prefill(prev);};
     }else{
       $('otNo').onclick=()=>close(null);
       $('otYes').onclick=()=>{touch();showEdit(`申請加班 ${min} 分鐘`);};
     }
     $('otBack').onclick=()=>close(null);
-    $('otChips').onclick=e=>{const b=e.target.closest('[data-r]');if(!b)return;touch();picked=picked===b.dataset.r?'':b.dataset.r;$('otChips').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x.dataset.r===picked));};
+    $('otChips').onclick=e=>{const b=e.target.closest('[data-r]');if(!b)return;touch();setPick(picked===b.dataset.r?'':b.dataset.r);if(picked==='其他')$('otReason').focus();};
     $('otReason').oninput=touch;
     $('otDocs').onclick=e=>{const b=e.target.closest('[data-d]');if(!b)return;touch();doc=b.dataset.d;drawDocs();};
     $('otSend').onclick=()=>{
-      const text=$('otReason').value.trim(),reason=[picked,text].filter(Boolean).join('：');
-      if(!reason){toast(mode==='in'?'請選擇或輸入原因，或按「稍後再填」':'請選擇或輸入加班原因','warn');touch();return;}
+      const text=$('otReason').value.trim();
+      if(!picked){toast(mode==='in'?'請選擇加班事由，或按「稍後再填」':'請選擇加班事由','warn');touch();return;}
+      if(picked==='其他'&&!text){toast('選「其他」請填寫事由','warn');touch();$('otReason').focus();return;}
+      const reason=picked==='其他'?'其他：'+text:picked;
       if(needDoc&&!doc&&docs.length){toast('請選擇審核醫師','warn');touch();return;}
       close(result(reason));
     };
