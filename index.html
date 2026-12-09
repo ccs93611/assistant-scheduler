@@ -5744,7 +5744,7 @@ const otStatusText=o=>{const who=o.byName||o.by||'';return o.status==='approved'
 // 審核人姓名：綁定的人員姓名，沒有綁定就用 Gmail
 const myDisplayName=()=>{const x=byId(myStaffId());return x?fullName(x):(myId||'管理者');};
 const canReviewOt=p=>superOK()||(!!p.ot?.reviewer&&p.ot.reviewer===myStaffId());
-const otRevName=p=>p.ot?.reviewer?esc(fullName(byId(p.ot.reviewer))):'<span class="att-mute">未指定</span>';
+const otRevName=p=>p.ot?.reviewer?esc(fullName(byId(p.ot.reviewer))):'<span class="att-mute">超級管理員</span>';
 function otRowHtml(p,noRev=false){ // noRev：加班審核分頁（一定是指定給自己的）不顯示審核醫師欄
   const d=parseYmd(p.date),sh=p.sel&&(p.sel.sh==='extra'?{name:'其他班種'}:SHIFTS.find(x=>x.id===p.sel.sh)),o=p.ot;
   const st=`<span class="${o.status==='pending'?'att-bad':o.status==='approved'?'att-ok':'att-mute'}">${esc(otStatusText(o))}</span>${o.revoked?`<br><small class="att-mute">曾由 ${esc(o.revoked.prevByName||'')} 核准 ${o.revoked.prevMin} 分，${esc(o.revoked.byName||'')} 撤銷${o.revoked.note?`：${esc(o.revoked.note)}`:''}</small>`:''}${o.status==='replaced'?`<br><small class="att-mute">${o.replacedByName?`由 ${esc(o.replacedByName)} 改用同一班的另一筆申請`:'改用同一班的另一筆申請'}</small>`:''}${o.note?`<br><small class="att-mute">${esc(o.note)}</small>`:''}`;
@@ -6889,6 +6889,8 @@ $('otSt').addEventListener('change',e=>{otView.st=e.target.value;renderAll();});
 $('otReset').addEventListener('click',()=>{otView={date:'',sid:'',sh:'',st:''};renderAll();});
 // 加班事由選項（打卡機 kiosk.html 也用同一組）；選「其他」要另外填寫，存成「其他：…」
 const OT_REASONS=['醫師延後下診','值班','開會','其他'];
+const OT_REASONS_EXTRA=['醫師延後下診','醫師提前上診','值班','開會','其他']; // 其他班種多一個「醫師提前上診」
+const OT_NO_DOC=['值班','開會']; // 這些事由不用選審核醫師，由超級管理員審核（reviewer 留空；打卡機 kiosk.html 也一樣）
 // 管理者手動新增加班：建立一筆補登的下班卡並附上加班申請；排班管理新增的是待審，超級管理員可以直接核准
 $('otAddBtn').addEventListener('click',()=>{
   if(!canWrite)return;
@@ -6902,20 +6904,20 @@ $('otAddBtn').addEventListener('click',()=>{
     <div class="form-row"><div class="field" id="maFromF" hidden><label>其他班種開始</label><input type="time" id="maFrom"></div>
       <div class="field"><label>下班時間</label><input type="time" id="maTo"></div>
       <div class="field"><label>加班分鐘</label><input type="number" id="maMin" min="1" step="1"></div></div>
-    <div class="form-row"><div class="field"><label>加班事由</label><select id="maReasonK"><option value="">請選擇…</option>${OT_REASONS.map(r=>`<option>${r}</option>`).join('')}</select></div>
+    <div class="form-row"><div class="field"><label>加班事由</label><select id="maReasonK"></select></div>
       <div class="field" id="maReasonF" style="flex:2" hidden><label>事由（必填）</label><input id="maReason" maxlength="100" placeholder="請填寫加班事由"></div></div>
-    <div class="form-row"><div class="field"><label>審核醫師</label><select id="maRev"><option value="">（未指定）</option>${docs.map(x=>`<option value="${esc(x.id)}">${esc(fullName(x))}</option>`).join('')}</select></div>
+    <div class="form-row"><div class="field" id="maRevF"><label>審核醫師</label><select id="maRev"><option value="">（超級管理員）</option>${docs.map(x=>`<option value="${esc(x.id)}">${esc(fullName(x))}</option>`).join('')}</select></div>
       ${sup?'<label class="field" style="flex-direction:row;align-items:center;gap:6px"><input type="checkbox" id="maApprove" style="width:auto"> 直接核准（超級管理員）</label>':''}</div>
     <p class="hint" id="maHint" style="margin:6px 0 0"></p>`,ov=>{
     const q=x=>ov.querySelector(x),who=q('#maWho').value,d=q('#maDate').value,sh=q('#maSh').value,to=q('#maTo').value,from=q('#maFrom').value;
-    const min=Number(q('#maMin').value),rk=q('#maReasonK').value,rt=q('#maReason').value.trim(),reason=rk==='其他'?(rt?'其他：'+rt:''):rk,rev=q('#maRev').value,approve=!!q('#maApprove')?.checked;
+    const min=Number(q('#maMin').value),rk=q('#maReasonK').value,rt=q('#maReason').value.trim(),reason=rk==='其他'?(rt?'其他：'+rt:''):rk,rev=OT_NO_DOC.includes(rk)?'':q('#maRev').value,approve=!!q('#maApprove')?.checked;
     if(!who){toast('請選擇人員。','warn');return false;}
     if(!d||!to){toast('請填日期與下班時間。','warn');return false;}
     if(sh==='extra'&&!from){toast('其他班種請填開始時間。','warn');return false;}
     if(!(min>0)||!Number.isInteger(min)){toast('加班分鐘請填正整數。','warn');return false;}
     if(!rk){toast('請選擇加班事由。','warn');return false;}
     if(!reason){toast('選「其他」請填寫事由。','warn');return false;}
-    if(!approve&&!rev&&!sup){toast('請選擇審核醫師。','warn');return false;}
+    if(!approve&&!rev&&!sup&&!OT_NO_DOC.includes(rk)){toast('請選擇審核醫師。','warn');return false;}
     const at=t=>{const [h,m]=t.split(':').map(Number);return parseYmd(d).getTime()+(h*60+m)*60000;};
     const ot={min,reason,status:'pending',manual:true,addedBy:myDisplayName()};
     if(rev)ot.reviewer=rev;
@@ -6935,7 +6937,11 @@ $('otAddBtn').addEventListener('click',()=>{
     q('#maHint').innerHTML=dup.length?`<span class="att-bad">注意：這一天的${sh==='extra'?'其他班種':SHIFTS.find(x=>x.id===sh).name}已經有 ${dup.map(p=>`${hhmm(p.ts)} ${p.ot.status==='approved'?p.ot.approvedMin:p.ot.min} 分（${OT_ST[p.ot.status]}）`).join('、')}，請確認不是重複新增。</span>`:'';
   };
   ['#maSh','#maTo','#maFrom','#maWho','#maDate'].forEach(x=>q(x).addEventListener('input',calc));calc();
-  q('#maReasonK').addEventListener('change',()=>{const o=q('#maReasonK').value==='其他';q('#maReasonF').hidden=!o;if(o)q('#maReason').focus();});
+  q('#maReasonK').addEventListener('change',()=>{const o=q('#maReasonK').value==='其他';q('#maReasonF').hidden=!o;q('#maRevF').hidden=OT_NO_DOC.includes(q('#maReasonK').value);if(o)q('#maReason').focus();});
+  // 事由選項依班別：其他班種多「醫師提前上診」；換班別時保留原本選的（新清單沒有就清空）
+  const fillReasons=()=>{const s=q('#maReasonK'),cur=s.value,L=q('#maSh').value==='extra'?OT_REASONS_EXTRA:OT_REASONS;
+    s.innerHTML='<option value="">請選擇…</option>'+L.map(r=>`<option>${r}</option>`).join('');s.value=L.includes(cur)?cur:'';q('#maReasonF').hidden=s.value!=='其他';q('#maRevF').hidden=OT_NO_DOC.includes(s.value);};
+  q('#maSh').addEventListener('input',fillReasons);fillReasons();
 });
 $('otTable').addEventListener('click',e=>{
   const sb=e.target.closest('[data-otsort]');
