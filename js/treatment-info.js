@@ -247,7 +247,7 @@ const TREATMENT_INFO=[
  note:'頂竇（閉鎖式）：骨頭還剩一定高度時使用，傷口較小。開窗（側窗式）：骨頭很薄時使用，可增加較多骨量。'},
 {id:'implant-guide',cat:'植牙式贗復',title:'植牙手術導板',items:['植牙手術導版','All-on-x植牙手術導版'],old:['All-on-x植牙導版'],
  photoLead:true,
- about:{label:'有無導板差別',icon:'🎯',src:'media/implant-guide-vs.webp',alt:'有無導板差別：使用導板事先 3D 規劃、引導鑽針角度與深度，植體位置正確穩定；徒手植牙較難控制角度深度，植體可能植歪、傷及鄰牙或骨質'},
+ about:[{label:'有無導板差別',icon:'🎯',src:'media/implant-guide-vs.webp',alt:'有無導板差別：使用導板事先 3D 規劃、引導鑽針角度與深度，植體位置正確穩定；徒手植牙較難控制角度深度，植體可能植歪、傷及鄰牙或骨質'},{label:'導板製作流程',icon:'🛠️',src:'media/implant-guide-process.webp',alt:'導板製作流程：數位口腔掃描 → 電腦數位規劃 → 3D 列印導板 → 導板輔助植牙'}],
  photo:[{src:'media/implant-guide-plan.webp',w:1624,h:968,alt:'植牙手術導板的電腦規劃：在 3D 斷層影像上避開神經，模擬植體的位置與角度'},{src:'media/implant-guide.webp',w:1536,h:1024,alt:'植牙手術導板：透明導板套在牙齒模型上，金屬導管引導植體位置與角度'},{src:'media/implant-guide-2.webp',w:1448,h:1086,alt:'植牙手術導板戴在口內：以固定釘固定，依導管位置植入植體'}],
  what:'依 3D 斷層與口內掃描，在電腦上先規劃植體的位置、角度與深度，再 3D 列印出手術導板。手術時戴上導板，依預先規劃的位置植入，更精準、避開神經血管，傷口也可以更小。',
  who:['想要更精準、更微創植牙的人','骨頭條件較複雜、靠近神經或鼻竇的部位','多顆植牙或全口重建'],
