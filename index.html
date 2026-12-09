@@ -1233,6 +1233,12 @@ body.gated .shell{display:none;}
           <div class="form-row"><div class="field"><label for="otRevSt">狀態</label><select id="otRevSt"><option value="pending">待審</option><option value="">全部</option></select></div></div>
           <div class="scroll-x"><table class="list" id="otRevTable"></table></div>
         </div>
+        <div class="card" id="meetCard" hidden>
+          <div class="lv-title-row"><h2 style="margin:0">開會時段</h2><span class="lv-range" id="meetCount"></span><button class="primary" id="meetAddBtn" style="margin-left:12px">＋ 新增開會</button></div>
+          <p class="desc">設定開會的日期與時間。助理加班事由選「開會」、加班時段和這裡的開會時段重疊時，<b>自動核准</b>重疊的分鐘數（最多到開會長度）；對不上的照常待審。</p>
+          <label style="display:inline-flex;gap:6px;align-items:center;margin:0 0 8px"><input type="checkbox" id="meetPast" style="width:auto"> 顯示已經過去的開會</label>
+          <div class="scroll-x"><table class="list" id="meetTable"></table></div>
+        </div>
       </div>
     </section>
     <section id="tab-invis" hidden>
@@ -1518,6 +1524,7 @@ const PREF_KEY='clinic_roster_prefs_v1';
 // ---------- state ----------
 let db=null, mode='connecting', canWrite=true, platformWrite=true, myId=null, userNs=null, accessLinks={};
 let perfSort={key:'fill',dir:1},perfFilter={}; // 績效獎金表格：表頭排序與篩選
+let meetings=[]; // 開會時段 meetings/{id}：{date, from, to（HH:MM）, s, e（開始、結束時間 ms）, min（長度分鐘）, note, by, byName, at}；事由「開會」的加班和開會時段重疊時，打卡機自動核准
 let perfLog=[]; // 績效獎金扣除紀錄 perfLog/{id}：{staffId, fillDate, date（發生日期）, reason, amount, filler, approver}
 let staff=[], cfg=clone(DEFAULT_CFG), weeks={}, weeksExist=new Set(), leaves=[], familyCare=[], fcReqs=[], privateInfo={}, isAdmin=true;
 let pay={}; // pay[staffId_YYYY-MM]={staffId,ym,base,attend,...}
@@ -2114,8 +2121,8 @@ function lvDraftLater(l){
   if(l.pevents)pevents=l.pevents;if(l.proofs)proofs=l.proofs;
   if(l.leaves||l.pevents||l.proofs){buildLeaveIdx();renderAll();}
 }
-function saveLocal(){if(lvDraft){lvDraft.dirty=true;return;}try{localStorage.setItem(LOCAL_KEY,JSON.stringify({shiftLog,swapOpen,swapReqs,extraOpen,payPub,staff,cfg,weeks,leaves,familyCare:familyCare.concat(fcReqs),privateInfo,accessLinks,pay,makeups,pevents,baselines,lotteries,lotBets,grabs,grabDays,grabMines,leaveReqs,proofs,perfLog}));}catch(e){}}
-function loadLocal(){try{const d=JSON.parse(localStorage.getItem(LOCAL_KEY)||'null');if(d){staff=d.staff||[];cfg=Object.assign(clone(DEFAULT_CFG),d.cfg||{});weeks=d.weeks||{};leaves=d.leaves||[];familyCare=(d.familyCare||[]).filter(x=>!x.status);fcReqs=(d.familyCare||[]).filter(x=>x.status);privateInfo=d.privateInfo||{};accessLinks=d.accessLinks||{};pay=d.pay||{};payPub=d.payPub||{};extraOpen=d.extraOpen||{};swapOpen=d.swapOpen||{};shiftLog=d.shiftLog||[];swapReqs=d.swapReqs||[];makeups=d.makeups||[];pevents=d.pevents||[];baselines=d.baselines||{};lotteries=d.lotteries||{};grabs=d.grabs||{};grabDays=d.grabDays||{};grabMines=d.grabMines||{};lotBets=d.lotBets||{};leaveReqs=d.leaveReqs||[];proofs=d.proofs||[];perfLog=d.perfLog||[];[leaves,leaveReqs,pevents,proofs].forEach(a=>a.forEach(normType));}}catch(e){}}
+function saveLocal(){if(lvDraft){lvDraft.dirty=true;return;}try{localStorage.setItem(LOCAL_KEY,JSON.stringify({shiftLog,swapOpen,swapReqs,extraOpen,payPub,staff,cfg,weeks,leaves,familyCare:familyCare.concat(fcReqs),privateInfo,accessLinks,pay,makeups,pevents,baselines,lotteries,lotBets,grabs,grabDays,grabMines,leaveReqs,proofs,perfLog,meetings}));}catch(e){}}
+function loadLocal(){try{const d=JSON.parse(localStorage.getItem(LOCAL_KEY)||'null');if(d){staff=d.staff||[];cfg=Object.assign(clone(DEFAULT_CFG),d.cfg||{});weeks=d.weeks||{};leaves=d.leaves||[];familyCare=(d.familyCare||[]).filter(x=>!x.status);fcReqs=(d.familyCare||[]).filter(x=>x.status);privateInfo=d.privateInfo||{};accessLinks=d.accessLinks||{};pay=d.pay||{};payPub=d.payPub||{};extraOpen=d.extraOpen||{};swapOpen=d.swapOpen||{};shiftLog=d.shiftLog||[];swapReqs=d.swapReqs||[];makeups=d.makeups||[];pevents=d.pevents||[];baselines=d.baselines||{};lotteries=d.lotteries||{};grabs=d.grabs||{};grabDays=d.grabDays||{};grabMines=d.grabMines||{};lotBets=d.lotBets||{};leaveReqs=d.leaveReqs||[];proofs=d.proofs||[];perfLog=d.perfLog||[];meetings=d.meetings||[];[leaves,leaveReqs,pevents,proofs].forEach(a=>a.forEach(normType));}}catch(e){}}
 // Firestore 不接受巢狀陣列：週班表每一格（崗位陣列、跟診配對）以 JSON 字串存在 c.{格子} 欄位
 function encCells(cells){const o={};Object.entries(cells||{}).forEach(([k,v])=>o[k]=JSON.stringify(v));return o;}
 function decCells(data){if(data.cells)return clone(data.cells);const o={};Object.entries(data.c||{}).forEach(([k,v])=>{try{o[k]=JSON.parse(v);}catch(e){}});return o;}
@@ -2219,6 +2226,17 @@ const store={
     if(!db){saveLocal();return;}
     const {id,...body}=rec;
     return queue('perfLog/'+id,()=>db.doc('perfLog/'+id).set(body));
+  },
+  async meeting(rec){
+    const i=meetings.findIndex(x=>x.id===rec.id);if(i>=0)meetings[i]=rec;else meetings.push(rec);renderAll();
+    if(!db){saveLocal();return;}
+    const {id,...body}=rec;
+    return queue('meetings/'+id,()=>db.doc('meetings/'+id).set(body));
+  },
+  async delMeeting(id){
+    meetings=meetings.filter(x=>x.id!==id);renderAll();
+    if(!db){saveLocal();return;}
+    return queue('meetings/'+id,()=>db.doc('meetings/'+id).delete());
   },
   async delPerf(id){
     perfLog=perfLog.filter(x=>x.id!==id);renderAll();
@@ -2622,6 +2640,8 @@ function start(acc){
   else if(sid)db.collection('csItems').where('doctorId','==',sid).where('status','==','pending').onSnapshot(csTo,e=>console.warn(e));
   if(sup)db.collection('pay').onSnapshot(snap=>{pay=docsTo(snap);renderAll();},e=>console.warn(e));
   // 績效獎金扣除紀錄：超級管理員與所有助理都讀全部（其他人規則不允許，讀不到就算了）
+  // 開會時段：超級管理員在「加班審核」設定
+  if(sup)db.collection('meetings').onSnapshot(snap=>{meetings=snap.docs.map(d=>Object.assign({id:d.id},d.data()));renderAll();},e=>console.warn('meetings',e));
   if(sup||sid)db.collection('perfLog').onSnapshot(snap=>{perfLog=snap.docs.map(d=>Object.assign({id:d.id},d.data()));renderAll();},e=>console.warn('perfLog',e));
   const paySubs={};
   const syncPaySubs=()=>{if(sup||!sid)return;
@@ -2791,7 +2811,7 @@ function renderAll(){
   if(prefs.tab==='att') renderAtt(mi);
   if(prefs.tab==='attrules') renderAttRules();
   if(prefs.tab==='devices') renderDevices();
-  if(prefs.tab==='otrev') renderOtRev();
+  if(prefs.tab==='otrev'){renderOtRev();renderMeetings();}
   if(prefs.tab==='cscheck') renderCs();
   if(prefs.tab==='implant') renderImplant();
   if(prefs.tab==='invis') renderInvis();
@@ -5774,6 +5794,60 @@ function renderOtRev(){
     (list.length?list.map(p=>otRowHtml(p,true)).join(''):`<tr><td colspan="8" class="att-mute">${st==='pending'?'目前沒有待審的加班申請':'沒有加班申請'}</td></tr>`)+'</tbody>';
 }
 $('otRevSt').addEventListener('change',()=>renderAll());
+// ---- 開會時段（加班審核分頁，超級管理員） ----
+function renderMeetings(){
+  const show=superOK();$('meetCard').hidden=!show;if(!show)return;
+  const today=ymd(new Date()),past=$('meetPast').checked;
+  const list=meetings.filter(m=>past||m.date>=today).sort((a,b)=>(a.date+a.from).localeCompare(b.date+b.from));
+  $('meetCount').textContent=list.length?`共 ${list.length} 筆`:'';
+  $('meetTable').innerHTML='<thead><tr><th>日期</th><th>時間</th><th class="num">長度（分）</th><th>備註</th><th></th></tr></thead><tbody>'+
+    (list.length?list.map(m=>{const d=parseYmd(m.date);
+      return `<tr${m.date<today?' class="att-mute"':''}><td style="white-space:nowrap">${md(d)}（${DAYS[(d.getDay()+6)%7]}）</td><td style="white-space:nowrap">${esc(m.from)}–${esc(m.to)}</td><td class="num">${m.min}</td><td>${esc(m.note||'')}</td>
+      <td style="white-space:nowrap"><button class="small" data-meetedit="${m.id}">修改</button> <button class="small danger" data-meetdel="${m.id}">刪除</button></td></tr>`;}).join('')
+      :`<tr><td colspan="5" class="att-mute">${past?'還沒有設定開會時段':'沒有接下來的開會（勾選「顯示已經過去的開會」看以前的）'}</td></tr>`)+'</tbody>';
+}
+function meetDialog(rec){
+  const x=rec||{date:ymd(new Date()),from:'12:30',to:'13:30',note:''};
+  dialog(`<h3>${rec?'修改':'新增'}開會</h3>
+    <div class="form-row"><div class="field"><label>日期</label><input type="date" id="mtDate" value="${esc(x.date)}"></div>
+      <div class="field"><label>開始</label><input type="time" id="mtFrom" value="${esc(x.from)}"></div>
+      <div class="field"><label>結束</label><input type="time" id="mtTo" value="${esc(x.to)}"></div></div>
+    <div class="field"><label>備註（選填）</label><input id="mtNote" maxlength="60" placeholder="例如：月會、教育訓練" value="${esc(x.note||'')}"></div>`,ov=>{
+    const q=k=>ov.querySelector(k).value.trim(),date=q('#mtDate'),from=q('#mtFrom'),to=q('#mtTo');
+    if(!date||!from||!to){toast('請填日期、開始與結束時間。','warn');return false;}
+    const at=t=>{const [h,m]=t.split(':').map(Number);return parseYmd(date).getTime()+(h*60+m)*60000;},s=at(from),e=at(to);
+    if(e<=s){toast('結束時間要晚於開始時間。','warn');return false;}
+    const m=Object.assign({},x,{id:x.id||uid('mt'),date,from,to,s,e,min:Math.round((e-s)/60000),note:q('#mtNote'),by:myId||'本機',byName:myName(),at:Date.now()});
+    store.meeting(m);
+    toast(`已${rec?'修改':'新增'} ${date.slice(5).replace('-','/')} ${from}–${to} 開會。`);
+    setTimeout(()=>meetBackfill(m).catch(e=>{console.warn(e);toast('找待審開會加班時發生錯誤：'+(e.code||e.message),'warn');}),300);
+  },rec?'儲存':'新增');
+}
+// 事後補登（或修改）開會時段：找同一天事由「開會」、還在待審、時段有重疊的加班，問要不要一起核准
+// 核准分鐘數同打卡機自動核准：只算和開會重疊的部分，最多到申請分鐘數與開會長度
+async function meetBackfill(m){
+  const list=!db?punches.filter(p=>p.date===m.date):(await db.collection('punches').where('date','==',m.date).get()).docs.map(d=>Object.assign({id:d.id},d.data()));
+  const c=list.filter(p=>!p.void&&p.ot?.status==='pending'&&p.ot.reason==='開會').map(p=>{
+    const min=Number(p.ot.min)||0,st=p.ot.extra&&p.ot.from?p.ot.from:p.ts-min*60000;
+    return {p,v:Math.min(min,m.min,Math.floor((Math.min(p.ts,m.e)-Math.max(st,m.s))/60000))};}).filter(x=>x.v>0)
+    .sort((a,b)=>a.p.ts-b.p.ts);
+  if(!c.length)return;
+  const d=parseYmd(m.date);
+  dialog(`<h3>一起核准開會加班？</h3>
+    <p>${md(d)}（${DAYS[(d.getDay()+6)%7]}）${esc(m.from)}–${esc(m.to)} 開會，有 <b>${c.length}</b> 筆待審的開會加班時段重疊：</p>
+    <ul style="margin:6px 0 0;padding-left:20px">${c.map(x=>`<li>${esc(fullName(byId(x.p.staffId)))}・${hhmm(x.p.ts)} 下班卡・申請 ${x.p.ot.min} 分 → 核准 <b>${x.v}</b> 分${x.v<x.p.ot.min?'<small class="att-mute">（超過開會時段的不計）</small>':''}</li>`).join('')}</ul>`,()=>{
+    c.forEach(x=>store.otDecide(x.p,Object.assign({},x.p.ot,{status:'approved',approvedMin:x.v,auto:'meeting',meeting:m.id,by:myId||'本機',byName:`${myDisplayName()}（開會 ${m.from}–${m.to}）`,at:Date.now()})));
+    toast(`已核准 ${c.length} 筆開會加班。`);
+  },'一起核准',false,'不用');
+}
+$('meetAddBtn').addEventListener('click',()=>{if(superOK())meetDialog(null);});
+$('meetPast').addEventListener('change',()=>renderAll());
+$('meetTable').addEventListener('click',e=>{
+  if(!superOK())return;
+  const ed=e.target.closest('[data-meetedit]');if(ed){const m=meetings.find(x=>x.id===ed.dataset.meetedit);if(m)meetDialog(clone(m));return;}
+  const dl=e.target.closest('[data-meetdel]');if(dl){const m=meetings.find(x=>x.id===dl.dataset.meetdel);if(!m)return;
+    dialog(`<h3>刪除開會</h3><p>確定刪除 ${m.date.slice(5).replace('-','/')} ${esc(m.from)}–${esc(m.to)} 的開會？<br><small class="att-mute">已經自動核准的加班不會改變。</small></p>`,()=>{store.delMeeting(m.id);toast('已刪除開會。');},'刪除',true);}
+});
 $('otRevTable').addEventListener('click',otClick);
 // ---- 耗材確認分頁：助理在 consumables.html 登記，醫師在這裡確認或退回（退回要寫原因，助理修改後重新送出） ----
 // 醫師只看指定給自己的；超級管理員看全部（只能看，確認／退回仍限醫師本人；可以對已確認的紀錄「取消確認」）

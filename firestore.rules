@@ -125,6 +125,15 @@ service cloud.firestore {
         && d.ot.duty in du.vt
         && d.staffId in du.a[d.ot.duty + '|' + string(int(d.date[8:10]))];
     }
+    // 開會加班自動核准：meetings/{id} 由超級管理員設定（date、s／e 開始結束 ms、min 長度分鐘）；
+    // 核准分鐘數不能超過申請分鐘數與開會長度，下班卡要在開會開始之後、結束後 3 小時內
+    function meetOtOK(d) {
+      let m = get(/databases/$(database)/documents/meetings/$(d.ot.meeting)).data;
+      return d.ot.status == 'approved' && d.ot.reason == '開會' && m.date == d.date
+        && d.ot.min is int && d.ot.approvedMin is int
+        && d.ot.approvedMin > 0 && d.ot.approvedMin <= d.ot.min && d.ot.approvedMin <= m.min
+        && d.ts > m.s && d.ts <= m.e + 3 * 60 * 60 * 1000;
+    }
     match /punches/{id} {
       // 被指定為審核醫師的人可以讀到指定給自己的加班申請
       allow read: if canManage() || isKiosk() || (signedIn() && resource.data.staffId == mySid())
@@ -139,9 +148,11 @@ service cloud.firestore {
         && request.resource.data.ts is number
         && request.resource.data.ts < request.time.toMillis() + 5 * 60 * 1000
         // 加班申請只能是待審（由審核醫師或超級管理員審核）；
-        // 例外：事由「值班」且工作安排當天有排這個人值班，可以直接是已核准（dutyOtOK）
+        // 例外：事由「值班」且工作安排當天有排這個人值班（dutyOtOK）、
+        // 事由「開會」且在開會時段內（meetOtOK），可以直接是已核准
         && (!('ot' in request.resource.data) || request.resource.data.ot.status == 'pending'
-            || dutyOtOK(request.resource.data)));
+            || (request.resource.data.ot.get('auto', '') == 'duty' && dutyOtOK(request.resource.data))
+            || (request.resource.data.ot.get('auto', '') == 'meeting' && meetOtOK(request.resource.data))));
       // 加班審核（ot 欄位）：只有超級管理員，或被指定的審核醫師（只能改 ot、不能換審核醫師）
       // 排班管理可以補登、作廢，但不能動 ot
       allow update: if isSuper()
@@ -178,6 +189,8 @@ service cloud.firestore {
     match /config/{id}     { allow read: if canView(); allow write: if canManage(); }
     // duty 工作安排（每月一份）：所有人可看，排班管理以上可改
     // 打卡裝置要讀工作安排（判斷值班加班自動核准）
+    // 開會時段：超級管理員設定；打卡裝置讀今天的開會判斷自動核准
+    match /meetings/{id}   { allow read: if canView() || isKiosk(); allow write: if isSuper(); }
     match /duty/{ym}       { allow read: if canView() || isKiosk(); allow write: if canManage(); }
 
     // 請假、家庭照顧假：排班管理以上可改所有人；一般助理只能新增/變更/刪除自己的
