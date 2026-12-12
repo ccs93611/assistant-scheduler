@@ -672,18 +672,18 @@ const TI_FLOW={
     {icon:'care',t:'處理其他口腔問題',d:'解決口內矯正以外之疾病問題'},
     {icon:'brace',t:'開始矯正',d:'初次矯正治療與黏著矯正器',price:'27,000 元',img:{src:'media/lh-braces.jpg',iw:379,ih:258,x:0,y:0,w:379,h:258}},
     {icon:'visit',t:'定期回診調整',d:'定期回診調整',price:'4,000 元／月'},
-    {icon:'keep',t:'拆除矯正器、配戴維持器',d:'矯正結束後拆除矯正器並給予維持器',tags:['第一年：24 小時配戴','第二年起：改夜間配戴'],img:{src:'media/retainer-source.webp',iw:2000,ih:667,x:12,y:12,w:647,h:503}}]},
+    {icon:'keep',t:'拆除矯正器、配戴維持器',d:'矯正結束後拆除矯正器並給予維持器',tags:['第一年：24 小時配戴','第二年起：改夜間配戴'],img:[{src:'media/retainer-hawley.webp',cap:'傳統活動維持器'},{src:'media/retainer-clear.webp',cap:'透明活動維持器',or:1}]}]},
   invisalign:{title:'Invisalign 隱適美 治療流程',sub:'從初診到戴上維持器，一步一步完成',steps:[
     {icon:'talk',t:'初診諮詢',d:'初診，了解矯正訴求與初步判斷可能之方案，排除口內其他之疾病問題'},
-    {icon:'photo',t:'資料蒐集與分析',d:'口內 3D 掃描、正側顱 X 光與口內照片資料蒐集與分析',price:'5,000 元',img:[{src:'media/invisalign-sim-before.webp',cap:'矯正前'},{src:'media/invisalign-sim-after.webp',cap:'模擬矯正後'}]},
-    {icon:'plan',t:'預覽模擬、說明分析結果',d:'預覽矯正模擬流程、說明資料分析之結果與確認最終矯正方針'},
+    {icon:'photo',t:'資料蒐集與分析',d:'口內 3D 掃描、正側顱 X 光與口內照片資料蒐集與分析',price:'5,000 元'},
+    {icon:'plan',t:'預覽模擬、說明分析結果',d:'預覽矯正模擬流程、說明資料分析之結果與確認最終矯正方針',img:[{src:'media/invisalign-sim-before.webp',cap:'矯正前'},{src:'media/invisalign-sim-after.webp',cap:'模擬矯正後'}]},
     {icon:'care',t:'處理其他口腔問題',d:'解決口內矯正以外之疾病問題'},
     {icon:'aligner',t:'開始矯正',d:'初次矯正治療與黏著附件',price:'75,000 元',img:{src:'media/invisalign.jpg',iw:0,ih:0}},
     {icon:'visit',t:'定期回診追蹤',d:'定期回診追蹤',price:'5,000 元／月'},
-    {icon:'keep',t:'拆除附件、配戴維持器',d:'矯正結束後拆除矯正附件並給予維持器',tags:['第一年：24 小時配戴','第二年起：改夜間配戴'],img:{src:'media/retainer-source.webp',iw:2000,ih:667,x:676,y:12,w:648,h:503}}]}};
+    {icon:'keep',t:'拆除附件、配戴維持器',d:'矯正結束後拆除矯正附件並給予維持器',tags:['第一年：24 小時配戴','第二年起：改夜間配戴'],img:[{src:'media/retainer-hawley.webp',cap:'傳統活動維持器'},{src:'media/retainer-clear.webp',cap:'透明活動維持器',or:1}]}]}};
 function tiFlowHtml(k){
   const F=TI_FLOW[k];if(!F)return '';
-  const pic=m=>{if(!m)return '';if(Array.isArray(m))return `<div class="ti-flow-pic pair">${m.map((x,i)=>(i?'<span class="ti-flow-arr"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></span>':'')+`<figure><img src="${tiEsc(x.src)}" alt="${tiEsc(x.cap||'')}">${x.cap?`<figcaption>${tiEsc(x.cap)}</figcaption>`:''}</figure>`).join('')}</div>`;if(!m.iw)return `<div class="ti-flow-pic"><img src="${tiEsc(m.src)}" alt="">${m.cap?`<small>${tiEsc(m.cap)}</small>`:''}</div>`;
+  const pic=m=>{if(!m)return '';if(Array.isArray(m))return `<div class="ti-flow-pic pair${m.some(x=>x.or)?' or':''}">${m.map((x,i)=>(i?(x.or?'<span class="ti-flow-arr or">或</span>':'<span class="ti-flow-arr"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></span>'):'')+`<figure><img src="${tiEsc(x.src)}" alt="${tiEsc(x.cap||'')}">${x.cap?`<figcaption>${tiEsc(x.cap)}</figcaption>`:''}</figure>`).join('')}</div>`;if(!m.iw)return `<div class="ti-flow-pic"><img src="${tiEsc(m.src)}" alt="">${m.cap?`<small>${tiEsc(m.cap)}</small>`:''}</div>`;
     const pos=(v,room)=>room>0?(v/room*100).toFixed(2):0;
     return `<div class="ti-flow-pic" style="aspect-ratio:${m.w}/${m.h};background-image:url('${tiEsc(m.src)}');background-size:${(m.iw/m.w*100).toFixed(2)}% auto;background-position:${pos(m.x,m.iw-m.w)}% ${pos(m.y,m.ih-m.h)}%"></div>`};
   return `<div class="ti-flow"><div class="ti-flow-hd"><div class="ti-flow-t">${tiEsc(F.title)}</div><div class="ti-flow-s">${tiEsc(F.sub)}</div></div><ol>${F.steps.map((x,i)=>`<li${x.img?(Array.isArray(x.img)?' class="hp2"':' class="hp"'):''}><div class="ti-flow-n">${i+1}</div><div class="ti-flow-ic"><svg viewBox="0 0 24 24" aria-hidden="true">${TI_FLOW_ICON[x.icon]||''}</svg></div><div class="ti-flow-b"><div class="ti-flow-h"><b>${tiEsc(x.t)}</b>${x.price?`<span class="ti-flow-p">${tiEsc(x.price)}</span>`:''}</div><p>${tiEsc(x.d)}</p>${x.tags?`<div class="ti-flow-tags">${x.tags.map(g=>`<span>${tiEsc(g)}</span>`).join('')}</div>`:''}</div>${pic(x.img)}</li>`).join('')}</ol>${F.credit?`<div class="ti-flow-credit">${tiEsc(F.credit)}</div>`:''}</div>`}
@@ -837,7 +837,10 @@ const TI_CSS=`
 .ti-flow li.hp2 .ti-flow-pic.pair{grid-column:3;width:auto;max-width:460px;margin-top:8px;display:flex;align-items:center;gap:6px;background:none;box-shadow:none;border-radius:0;overflow:visible}
 .ti-flow-pic.pair.zoom{grid-column:1/-1;max-width:none}
 .ti-flow-pic.pair figure{margin:0;flex:1;position:relative;border-radius:10px;overflow:hidden;background:#6f7173;box-shadow:0 1px 4px rgba(0,0,0,.18)}
-.ti-pop .ti-flow-pic.pair img{aspect-ratio:1500/840;object-fit:cover}
+.ti-pop .ti-flow-pic.pair img{object-fit:cover}
+.ti-flow-pic.pair.or figure{background:#eef3f4}
+.ti-flow-pic.pair.or figure:last-child figcaption{color:#33454b;background:rgba(255,255,255,.9)}
+.ti-flow-arr.or{font-size:13px;font-weight:800}
 .ti-flow-pic.pair figcaption{position:absolute;left:6px;top:6px;font-size:12px;font-weight:700;letter-spacing:.5px;color:#33454b;background:rgba(255,255,255,.9);border-radius:999px;padding:1px 9px;line-height:1.6}
 .ti-flow-pic.pair figure:last-child figcaption{color:#fff;background:rgba(23,152,143,.92)}
 .ti-flow-arr{flex:none;width:26px;height:26px;border-radius:50%;background:#e3f4f2;color:#17988f;display:flex;align-items:center;justify-content:center}
