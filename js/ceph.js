@@ -115,7 +115,7 @@ function cephCalc(c){
 const cephFlag=(n,v)=>v==null?'':v>n.mean+n.sd?'hi':v<n.mean-n.sd?'lo':'ok';
 const cephFmt=(n,v)=>v==null?(n.unit==='mm'?'需比例尺':'—'):v.toFixed(1)+(n.unit==='mm'?' mm':'°');
 function cephTableHtml(c,pr){const r=cephCalc(c),G=pr?CEPH_GROUPS.map(g=>({...g,items:g.items.filter(n=>r[n.k]!=null)})).filter(g=>g.items.length):CEPH_GROUPS; // pr＝列印用
-  return `<table class="ceph-tbl"><thead><tr><th>項目</th><th class="num">測量值</th><th class="num">Mean</th><th class="num">S.D.</th><th></th><th class="pg-h">Polygon</th></tr></thead>${G.map(g=>`<tbody class="${g.poly?'poly':''}">${g.title?`<tr class="gh"><th colspan="6">${esc(g.title)}</th></tr>`:''}${g.items.map((n,i)=>{const v=r[n.k],f=cephFlag(n,v);
+  return `<table class="ceph-tbl"><thead><tr><th>項目</th><th class="num">測量值</th><th class="num">Mean</th><th class="num">S.D.</th><th></th><th class="pg-h">Polygon<span class="pg-t" style="left:${50-10*50/CEPH_PR}%">−10°</span><span class="pg-t" style="left:50%">0</span><span class="pg-t" style="left:${50+10*50/CEPH_PR}%">+10°</span></th></tr></thead>${G.map(g=>`<tbody class="${g.poly?'poly':''}">${g.title?`<tr class="gh"><th colspan="6">${esc(g.title)}</th></tr>`:''}${g.items.map((n,i)=>{const v=r[n.k],f=cephFlag(n,v);
     return `<tr class="${f}" data-hl="${n.k}" title="點一下在 X 光上用紅線標出"><td><b>${esc(n.label)}</b><small>${esc(n.zh)}</small></td><td class="num">${cephFmt(n,v)}</td><td class="num">${n.mean}</td><td class="num">±${n.sd}</td><td class="fl">${f==='hi'?'↑':f==='lo'?'↓':''}</td><td class="pg">${g.poly?cephPolySeg(g.items,i,r):''}</td></tr>`}).join('')}</tbody>`).join('')}</table>`}
 // Polygon 圖的一列：中線＝平均值；細線＝±1 SD；粗線＝測量值；每組上下兩端回到中線。橫軸每格 1°，左右各 CEPH_PR 度
 const CEPH_PR=20;
@@ -511,7 +511,8 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 .ceph-tbl tr.gh th{background:var(--soft,#f3f5f6);font-size:12px;padding:3px 6px}
 .ceph-tbl tbody+tbody tr:first-child td{border-top:2px solid var(--line,#ccc)}
 .ceph-pg{display:grid;grid-template-columns:1fr;gap:8px}
-.ceph-tbl th.pg-h{text-align:center;font-weight:600;color:#555}.ceph-tbl td.pg{position:relative;width:32%;min-width:110px;padding:0!important;border-left:1px solid #999;border-right:1px solid #999;border-bottom-color:transparent}
+.ceph-tbl th.pg-h{text-align:center;font-weight:600;color:#555;position:relative;padding-bottom:17px!important;vertical-align:top}
+.ceph-tbl th.pg-h .pg-t{position:absolute;bottom:2px;transform:translateX(-50%);font-size:10.5px;font-weight:600;color:#666;white-space:nowrap;line-height:1}.ceph-tbl td.pg{position:relative;width:32%;min-width:110px;padding:0!important;border-left:1px solid #999;border-right:1px solid #999;border-bottom-color:transparent}
 .ceph-tbl tbody.poly+tbody td.pg,.ceph-tbl tbody:first-of-type td.pg{border-top:1px solid #555}.ceph-tbl tbody:not(.poly) td.pg{border:0}
 .ceph-pseg{position:absolute;inset:0;width:100%;height:100%;display:block;overflow:visible}
 .ceph-pseg .g1{stroke:#c8c8c8;stroke-width:.6}.ceph-pseg .g10{stroke:#888;stroke-width:.9}.ceph-pseg .mid{stroke:#000;stroke-width:2.4}
