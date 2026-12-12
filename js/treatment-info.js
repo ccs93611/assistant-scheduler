@@ -412,6 +412,7 @@ const TREATMENT_INFO=[
  care:['手術部位避免咀嚼與刷牙，依醫囑使用漱口水','戒菸、控制血糖可提高成功率','每 3 個月回診做牙周維護，避免牙周病復發']},
 /* ---------- 矯正 ---------- */
 {id:'lh',cat:'矯正',title:'LH 日式矯正',items:['LH日式矯正分析','LH日式矯正-全口','LH日式矯正-半口','LH日式矯正-局部'],
+ about:{label:'矯正流程',icon:'🗺️',flow:'lh',alt:'LH 日式矯正 治療流程'},
  photo:[{src:'media/lh-braces.jpg',w:379,h:258,alt:'固定式矯正器'},{src:'media/lh.webp',w:1962,h:801,alt:'LH 矯正線三大特性：超彈性＋形狀記憶、力量更恆定、吸震特性'}],photoStack:true,
  table:{title:'與其他矯正方式比較',hl:1,head:['比較項目','LH 矯正','戴蒙矯正','一般傳統矯正'],rows:[
   ['核心技術','使用日本研發的「低遲滯鎳鈦合金線」，講求輕力哲學與形狀記憶。','矯正器自帶滑蓋鎖扣，取代橡皮圈，大幅降低鋼線與托槽間的摩擦力。','鋼線靠「橡皮圈」或「細鐵絲（結紮線）」綁死在托槽上。'],
@@ -443,6 +444,7 @@ const TREATMENT_INFO=[
  time:'與矯正療程相同。',
  care:['陶瓷矯正器避免長期大量接觸咖啡、茶、咖哩等深色食物，以免橡皮圈染色']},
 {id:'invisalign',cat:'矯正',title:'Invisalign 隱適美隱形矯正',items:['Invisalign隱適美-數位治療計劃分析','Invisalign隱適美-Comprehensive全方位方案','Invisalign隱適美-Moderate中度方案','Invisalign隱適美-Lite輕度方案','Invisalign隱適美-Express快速方案','Invisalign隱適美-First兒童早期矯正'],old:['Invisalign隱適美-全方位方案','Invisalign隱適美-中度方案','Invisalign隱適美-輕度方案','Invisalign隱適美-快速方案','Invisalign隱適美-兒童早期矯正'],
+ about:{label:'矯正流程',icon:'🗺️',flow:'invisalign',alt:'Invisalign 隱適美 治療流程'},
  photo:{src:'media/invisalign.jpg',alt:'Invisalign 隱適美透明牙套'},
  table:{title:'各方案比較',head:['方案名稱','牙套副數限制','適合對象與齒列狀況'],rows:[
   ['Express\n快速方案','固定的 7 副','關閉微小牙縫、個別牙齒極輕微歪斜、矯正後微移位的二次矯正。'],
@@ -652,12 +654,45 @@ function tiPopCrops(b){
   const capH=c.some(k=>k.cap)?30:0,r=c.reduce((a,k)=>a+k.h/k.w,0),W=Math.round(Math.min(1000,innerWidth-32,(innerHeight-32-(gap+capH)*c.length)/r));
   const pos=(v,room)=>room>0?(v/room*100).toFixed(3):0;
   tiPop(src,b.dataset.alt,`<div style="display:flex;flex-direction:column;gap:${gap}px">${c.map(k=>{const u=k.src||src,IW=k.iw||iw,IH=k.ih||ih;return `<div class="ti-crop zc" style="width:${W}px;aspect-ratio:${k.w}/${k.h};background-image:url('${tiEsc(u)}');background-size:${(IW/k.w*100).toFixed(3)}% auto;background-position:${pos(k.x,IW-k.w)}% ${pos(k.y,IH-k.h)}%"></div>${k.cap?`<div class="ti-pop-cap">${tiEsc(k.cap)}</div>`:''}`}).join('')}</div>`)}
+/* 治療流程說明（about 按鈕帶 flow:'鍵' 時用彈窗顯示；圖示為線條 SVG，img 為照片縮圖 {src,iw,ih,x,y,w,h}） */
+const TI_FLOW_ICON={
+  talk:'<path d="M4 4.5h10a2 2 0 0 1 2 2v5.5a2 2 0 0 1-2 2H8.5L5 17v-3H4a2 2 0 0 1-2-2V6.5a2 2 0 0 1 2-2z"/><path d="M18.5 8.5H20a2 2 0 0 1 2 2V15a2 2 0 0 1-2 2h-1v2.5L16 17h-3.5"/><path d="M6 9.3h.01M9 9.3h.01M12 9.3h.01"/>',
+  photo:'<path d="M3 8a2 2 0 0 1 2-2h2.5L9 4h6l1.5 2H19a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><circle cx="12" cy="13" r="3.8"/>',
+  plan:'<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/><path d="M7 12.5l3-3 2.5 2 4-4.5"/>',
+  care:'<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/><path d="M12 10.5v6M9 13.5h6"/>',
+  brace:'<path d="M8.5 3C6.5 3 5 4.6 5 7c0 2 .8 3.3 1.3 5 .5 2 .7 4.4 1.2 6.5.4 1.5 1.8 1.6 2.2 0l.8-3.5c.3-1.2 1.7-1.2 2 0l.8 3.5c.4 1.6 1.8 1.5 2.2 0 .5-2.1.7-4.5 1.2-6.5.5-1.7 1.3-3 1.3-5 0-2.4-1.5-4-3.5-4-1.5 0-2.3.8-3.5.8S10 3 8.5 3z"/><rect x="9.6" y="6.6" width="4.8" height="4" rx=".8"/><path d="M2 8.6h20"/>',
+  aligner:'<path d="M3.5 6c0 7.5 3.8 13 8.5 13s8.5-5.5 8.5-13"/><path d="M8 6c0 4.8 1.8 8.5 4 8.5s4-3.7 4-8.5"/><path d="M3.5 6H8M16 6h4.5"/>',
+  visit:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/><path d="M9 15.2l2 2 4-4"/>',
+  keep:'<path d="M12 3l7 3v5c0 5-3.2 8.5-7 10-3.8-1.5-7-5-7-10V6z"/><path d="M9 12l2 2 4-4"/>'};
+const TI_FLOW={
+  lh:{title:'LH 日式矯正 治療流程',sub:'從初診到戴上維持器，一步一步完成',steps:[
+    {icon:'talk',t:'初診諮詢',d:'初診，了解矯正訴求與初步判斷可能之方案，排除口內其他之疾病問題'},
+    {icon:'photo',t:'資料蒐集與分析',d:'正側顱 X 光與口內照片資料蒐集與分析',price:'3,000 元'},
+    {icon:'plan',t:'說明分析結果',d:'說明資料分析之結果與確認最終矯正方針'},
+    {icon:'care',t:'處理其他口腔問題',d:'解決口內矯正以外之疾病問題'},
+    {icon:'brace',t:'開始矯正',d:'初次矯正治療與黏著矯正器',price:'27,000 元',img:{src:'media/lh-braces.jpg',iw:379,ih:258,x:0,y:0,w:379,h:258}},
+    {icon:'visit',t:'定期回診調整',d:'定期回診調整',price:'4,000 元／月'},
+    {icon:'keep',t:'拆除矯正器、配戴維持器',d:'矯正結束後拆除矯正器並給予維持器',tags:['第一年：24 小時配戴','第二年起：改夜間配戴'],img:{src:'media/retainer-source.webp',iw:2000,ih:667,x:12,y:12,w:647,h:503}}]},
+  invisalign:{title:'Invisalign 隱適美 治療流程',sub:'從初診到戴上維持器，一步一步完成',steps:[
+    {icon:'talk',t:'初診諮詢',d:'初診，了解矯正訴求與初步判斷可能之方案，排除口內其他之疾病問題'},
+    {icon:'photo',t:'資料蒐集與分析',d:'口內 3D 掃描、正側顱 X 光與口內照片資料蒐集與分析',price:'5,000 元'},
+    {icon:'plan',t:'預覽模擬、說明分析結果',d:'預覽矯正模擬流程、說明資料分析之結果與確認最終矯正方針'},
+    {icon:'care',t:'處理其他口腔問題',d:'解決口內矯正以外之疾病問題'},
+    {icon:'aligner',t:'開始矯正',d:'初次矯正治療與黏著附件',price:'75,000 元',img:{src:'media/invisalign.jpg',iw:0,ih:0}},
+    {icon:'visit',t:'定期回診追蹤',d:'定期回診追蹤',price:'5,000 元／月'},
+    {icon:'keep',t:'拆除附件、配戴維持器',d:'矯正結束後拆除矯正附件並給予維持器',tags:['第一年：24 小時配戴','第二年起：改夜間配戴'],img:{src:'media/retainer-source.webp',iw:2000,ih:667,x:676,y:12,w:648,h:503}}]}};
+function tiFlowHtml(k){
+  const F=TI_FLOW[k];if(!F)return '';
+  const pic=m=>{if(!m)return '';if(!m.iw)return `<div class="ti-flow-pic"><img src="${tiEsc(m.src)}" alt=""></div>`;
+    const pos=(v,room)=>room>0?(v/room*100).toFixed(2):0;
+    return `<div class="ti-flow-pic" style="aspect-ratio:${m.w}/${m.h};background-image:url('${tiEsc(m.src)}');background-size:${(m.iw/m.w*100).toFixed(2)}% auto;background-position:${pos(m.x,m.iw-m.w)}% ${pos(m.y,m.ih-m.h)}%"></div>`};
+  return `<div class="ti-flow"><div class="ti-flow-hd"><div class="ti-flow-t">${tiEsc(F.title)}</div><div class="ti-flow-s">${tiEsc(F.sub)}</div></div><ol>${F.steps.map((x,i)=>`<li${x.img?' class="hp"':''}><div class="ti-flow-n">${i+1}</div><div class="ti-flow-ic"><svg viewBox="0 0 24 24" aria-hidden="true">${TI_FLOW_ICON[x.icon]||''}</svg></div><div class="ti-flow-b"><div class="ti-flow-h"><b>${tiEsc(x.t)}</b>${x.price?`<span class="ti-flow-p">${tiEsc(x.price)}</span>`:''}</div><p>${tiEsc(x.d)}</p>${x.tags?`<div class="ti-flow-tags">${x.tags.map(g=>`<span>${tiEsc(g)}</span>`).join('')}</div>`:''}</div>${pic(x.img)}</li>`).join('')}</ol></div>`}
 /* 圖片彈窗（例如舒眠麻醉「關於舒美麻醉」；src 用 | 串多張時上下排）：點圖片放大／縮回（放大後可捲動），點背景、✕ 或按 Esc 關閉 */
 function tiPop(src,alt,html,side,scale){
   const o=document.createElement('div');const us=String(src).split('|');o.id='tiPop';o.className='ti-pop'+(us.length>1?' multi':'')+(html?' mkp':'')+(side?' side':'');o.setAttribute('role','dialog');if(scale)o.style.setProperty('--sc',scale);o.setAttribute('aria-label',alt||'');
-  o.innerHTML=`<button type="button" class="x" aria-label="關閉">✕</button><button type="button" class="pr" aria-label="列印">🖨️ 列印</button>${html?html+`<img class="raw" src="${tiEsc(us[0])}" alt="${tiEsc(alt||'')}">`:us.map(u=>`<img src="${tiEsc(u)}" alt="${tiEsc(alt||'')}">`).join('')}`;
+  o.innerHTML=`<button type="button" class="x" aria-label="關閉">✕</button><button type="button" class="pr" aria-label="列印">🖨️ 列印</button>${html?html+(src?`<img class="raw" src="${tiEsc(us[0])}" alt="${tiEsc(alt||'')}">`:''):us.map(u=>`<img src="${tiEsc(u)}" alt="${tiEsc(alt||'')}">`).join('')}`;
   const close=()=>{o.remove();removeEventListener('keydown',key)},key=ev=>{if(ev.key==='Escape')close()};
-  o.onclick=ev=>{if(ev.target.tagName==='IMG')o.classList.toggle('full');else if(ev.target.closest('.pr'))tiPopPrint();else close()};addEventListener('keydown',key);document.body.appendChild(o);
+  o.onclick=ev=>{if(ev.target.closest('.ti-flow'))return;if(ev.target.tagName==='IMG')o.classList.toggle('full');else if(ev.target.closest('.pr'))tiPopPrint();else close()};addEventListener('keydown',key);document.body.appendChild(o);
   if(us.length>1&&!html){const ims=[...o.querySelectorAll('img')];
     Promise.all(ims.map(i=>i.decode().catch(()=>{}))).then(()=>{const r=ims.reduce((a,i)=>a+(i.naturalHeight/i.naturalWidth||0),0);
       if(r)o.style.setProperty('--mw',Math.max(240,(innerHeight-32-12*(ims.length-1))/r)+'px');
@@ -676,7 +711,7 @@ function tiBodyHtml(e){
   const tog=`onclick="tiTog(this)"`;
   const cmps=[e.strength?`<div class="ti-sec ti-strw"><button type="button" class="ti-str-btn ti-tbl-btn" ${tog}>📊 強度比較</button>${tiStrengthHtml(e.strength)}</div>`:'',
     e.table?[].concat(e.table).map(tiTableHtml).join(''):'',e.cmp?tiCmpHtml(e.cmp):'',e.terms?tiTermsHtml(e.terms):'',
-    e.about?[].concat(e.about).map(x=>`<div class="ti-sec ti-about"><button type="button" class="ti-str-btn ti-tbl-btn" data-src="${tiEsc([].concat(x.src).join('|'))}" data-alt="${tiEsc(x.alt||x.label)}" ${x.side?' data-side="1"':''}${x.scale?` data-scale="${x.scale}"`:''}${x.crops?` data-crops="${tiEsc(JSON.stringify({iw:x.iw,ih:x.ih,c:x.crops}))}"`:''} onclick="this.dataset.crops?tiPopCrops(this):tiPop(this.dataset.src,this.dataset.alt,'',!!this.dataset.side,this.dataset.scale)">${x.icon||'ℹ️'} ${tiEsc(x.label)}</button></div>`).join(''):''].join('');
+    e.about?[].concat(e.about).map(x=>`<div class="ti-sec ti-about"><button type="button" class="ti-str-btn ti-tbl-btn" data-src="${tiEsc([].concat(x.src).join('|'))}" data-alt="${tiEsc(x.alt||x.label)}" ${x.side?' data-side="1"':''}${x.scale?` data-scale="${x.scale}"`:''}${x.crops?` data-crops="${tiEsc(JSON.stringify({iw:x.iw,ih:x.ih,c:x.crops}))}"`:''} ${x.flow?` data-flow="${tiEsc(x.flow)}"`:''} onclick="this.dataset.flow?tiPop('',this.dataset.alt,tiFlowHtml(this.dataset.flow)):this.dataset.crops?tiPopCrops(this):tiPop(this.dataset.src,this.dataset.alt,'',!!this.dataset.side,this.dataset.scale)">${x.icon||'ℹ️'} ${tiEsc(x.label)}</button></div>`).join(''):''].join('');
   return `<div class="ti-body">
     <p class="ti-what">${tiLk(e.what)}</p>${e.pics?tiStepsHtml(e.pics):Array.isArray(e.photo)?`<div class="ti-photos${e.photoStack?' stack':''}${e.photoLead?' big1':''}">${e.photo.map(p=>`<img src="${tiEsc(p.src)}" alt="${tiEsc(p.alt||e.title)}" loading="lazy" style="${e.photoStack?`width:100%;max-width:${p.w}px;aspect-ratio:${p.w}/${p.h}`:`flex-grow:${(p.w/p.h).toFixed(3)}`}">`).join('')}</div>`:e.photo?`<figure class="ti-photo"${e.photo.printScale?` style="--ps:${e.photo.printScale}"`:''}><img src="${tiEsc(e.photo.src)}" alt="${tiEsc(e.photo.alt||e.title)}" loading="lazy"${e.photo.maxh?` style="max-height:${e.photo.maxh}px"`:''}></figure>`:(typeof TI_FIGS!=='undefined'&&TI_FIGS[e.id]?TI_FIGS[e.id]():'')}
     ${cmps?`<div class="ti-cmps">${cmps}</div>`:''}
@@ -778,6 +813,28 @@ const TI_CSS=`
 @media print{.ti-tbl-pics{break-inside:avoid}.ti-tbl-pics figure{flex-basis:71.5mm}}
 .ti-win{display:inline-flex;align-items:center;justify-content:center;width:1.5em;height:1.5em;margin-left:6px;border-radius:50%;background:#f5c542;color:#1a1a1a;font-size:.8em;font-weight:800;vertical-align:.1em}@media print{.ti-win{background:#a86b00;color:#fff}} /* win：該欄每格句尾加「勝」 */
 .ti-tbl-pics figcaption.lbls{position:relative;height:3.2em}.ti-tbl-pics figcaption.lbls span{position:absolute;top:0;transform:translateX(-50%);white-space:nowrap;font-weight:700;color:var(--ink)}.ti-tbl-pics figcaption.lbls small{display:block;font-weight:400;color:var(--muted)}
+.ti-flow{background:#fff;color:#1f2d33;border-radius:16px;width:min(760px,100%);flex:none;padding:22px 22px 18px;box-sizing:border-box;box-shadow:0 10px 40px rgba(0,0,0,.5);cursor:default;text-align:left}
+.ti-flow-hd{border-left:6px solid #17988f;padding:2px 0 2px 14px;margin-bottom:16px}
+.ti-flow-t{font-size:24px;font-weight:800;color:#0f5f5a;letter-spacing:.5px}
+.ti-flow-s{font-size:14px;color:#5b6b70;margin-top:2px}
+.ti-flow ol{list-style:none;margin:0;padding:0;position:relative}
+.ti-flow li{display:grid;grid-template-columns:34px 52px 1fr;gap:0 12px;align-items:start;position:relative;padding:0 0 16px}
+.ti-flow li.hp{grid-template-columns:34px 52px 1fr 150px}
+.ti-flow li:not(:last-child)::before{content:'';position:absolute;left:16px;top:34px;bottom:0;border-left:2px dashed #9fd3ce}
+.ti-flow-n{width:34px;height:34px;border-radius:50%;background:#17988f;color:#fff;font-weight:800;font-size:17px;display:flex;align-items:center;justify-content:center;position:relative;z-index:1}
+.ti-flow-ic{width:52px;height:52px;border-radius:14px;background:#e3f4f2;color:#17988f;display:flex;align-items:center;justify-content:center}
+.ti-flow-ic svg{width:30px;height:30px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.ti-flow-b{min-width:0;padding-top:2px}
+.ti-flow-h{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px}
+.ti-flow-h b{font-size:18px;color:#0f5f5a}
+.ti-flow-p{background:#fff3d6;color:#9a5b00;border:1px solid #f1c86a;border-radius:999px;padding:1px 10px;font-weight:700;font-size:14px;white-space:nowrap}
+.ti-flow-b p{margin:4px 0 0;font-size:15px;line-height:1.6;color:#33454b}
+.ti-flow-tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.ti-flow-tags span{background:#e3f4f2;color:#0f5f5a;border-radius:8px;padding:2px 9px;font-size:13.5px;font-weight:700}
+.ti-flow-pic{width:150px;border-radius:10px;overflow:hidden;background:#eef3f4 no-repeat;box-shadow:0 1px 4px rgba(0,0,0,.15)}
+.ti-pop .ti-flow-pic img{display:block;width:100%;height:auto;max-width:none;max-height:none;border-radius:0;box-shadow:none;cursor:default;background:none}
+@media (max-width:640px){.ti-pop:has(.ti-flow){padding-top:60px}.ti-flow{padding:16px 14px 10px}.ti-flow-t{font-size:20px}.ti-flow li,.ti-flow li.hp{grid-template-columns:30px 42px 1fr;gap:0 9px}.ti-flow-n{width:30px;height:30px;font-size:15px}.ti-flow li:not(:last-child)::before{left:14px;top:30px}.ti-flow-ic{width:42px;height:42px;border-radius:11px}.ti-flow-ic svg{width:25px;height:25px}.ti-flow-pic{grid-column:3;width:min(220px,100%);margin-top:8px}.ti-flow-h b{font-size:16.5px}.ti-flow-b p{font-size:14.5px}}
+@media print{body.pop-print .ti-flow{width:186mm;margin:6mm auto 0;box-shadow:none;padding:0;-webkit-print-color-adjust:exact;print-color-adjust:exact}body.pop-print .ti-flow li{break-inside:avoid;padding-bottom:12px}body.pop-print .ti-pop .ti-flow-pic img{width:100%!important;max-width:none!important;margin:0!important;break-after:auto!important}}
 .ti-pop-frame{width:min(1000px,100%);height:calc(100vh - 32px);border:3px solid #3fb6b9;border-radius:14px;background:#fff;flex:none;box-shadow:0 0 0 6px rgba(63,182,185,.25),0 10px 40px rgba(0,0,0,.6)}
 .ti-link{color:inherit;text-decoration:underline;text-decoration-style:dotted;text-underline-offset:3px;cursor:pointer}
 .ti-tbl-foot{margin:8px 0 2px;padding-left:1.2em;font-size:.92em;line-height:1.6}.ti-tbl-foot li{margin:2px 0}
