@@ -197,7 +197,7 @@ const orthoPlanOf=p=>p.orthoPlan??p.orthoNote??'';
 function cephPrintHtml(p,img){const c=p.ceph&&img?p.ceph:null,cc=p.orthoCC||'',pl=orthoPlanOf(p);
   const sec=(t,v,form)=>v||form?`<div class="ceph-note-pr">${form||''}${v?`<b>${t}</b><div>${esc(v)}</div>`:''}</div>`:'';
   return `<div class="tip-page tip-ceph"><h3>矯正分析${p.orthoDate?`<span class="ob-pr-date">${esc(p.orthoDate.split('-').join('/'))}</span>`:''}<span class="tip-ai-no">治療計劃單 ${esc(p.no)}・${esc(p.name||'')}</span></h3>
-    <div class="ceph-pr">${sec('其他特記事項',cc,ofPrintHtml('cc',p.orthoF))}${c?`<div class="ceph-pr-row"><div class="ceph-pr-img"><img src="${img}" alt="側顱 X 光">${cephSvg(c)}</div>${cephPolyHtml(c,true)}</div>`:''}${sec('其他治療計畫說明',pl,ofPrintHtml('plan',p.orthoF))}</div>
+    <div class="ceph-pr">${sec('其他特記事項',cc,ofPrintHtml('cc',p.orthoF))}${c?`<div class="ceph-pr-sec"><b class="of-pr-h">側顱分析</b><div class="ceph-pr-row"><div class="ceph-pr-img"><img src="${img}" alt="側顱 X 光">${cephSvg(c)}</div>${cephPolyHtml(c,true)}</div></div>`:''}${sec('其他治療計畫說明',pl,ofPrintHtml('plan',p.orthoF))}</div>
     <div class="tip-disc">${c?`側顱分析標記點${c.ai?'由 AI 初步標記，':''}經醫師確認（${esc(fmtDT(c.at))}）；常模為日本人 Polygon 標準值。`:''}<b>僅供診斷參考，實際治療方式請以醫師評估與說明為準。</b></div></div>`}
 
 // 讀圖：File 或網址 → Image
@@ -518,7 +518,8 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 .tip-ceph .ceph-tbl{font-size:11px}.tip-ceph .ceph-tbl td,.tip-ceph .ceph-tbl th{padding:2px 5px}
 .tip-ceph .ceph-pg{grid-template-columns:1fr}
 .tip-ceph .ceph-pr{text-align:center}.tip-ceph .ceph-pr>.ceph-pg{text-align:left}
-.tip-ceph .ceph-pr-row{display:grid;grid-template-columns:40% minmax(0,1fr);gap:12px;align-items:start;text-align:left}
+.ceph-pr-sec{text-align:left;border:1px solid #ccc;border-radius:6px;padding:6px 10px 8px}.tip-ceph .ceph-pr-sec>.of-pr-h,.ceph-pr-sec>.of-pr-h{color:#0f7c80;font-size:12px;margin-bottom:6px}
+.tip-ceph .ceph-pr-row{display:grid;grid-template-columns:40% minmax(0,1fr);gap:12px;align-items:center;text-align:left} /* X 光上下置中，對齊右邊角度表 */
 .tip-ceph .ceph-pr-row .ceph-pr-img img{width:100%!important;height:auto!important;max-width:none!important}
 .tip-ceph .ceph-pr-img{display:inline-block;vertical-align:top;justify-self:center}.tip-ceph .ceph-pr-img img{width:auto;height:88mm;max-width:180mm;object-fit:contain}
 </style>`);
