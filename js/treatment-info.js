@@ -665,17 +665,17 @@ const TI_FLOW_ICON={
   visit:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/><path d="M9 15.2l2 2 4-4"/>',
   keep:'<path d="M12 3l7 3v5c0 5-3.2 8.5-7 10-3.8-1.5-7-5-7-10V6z"/><path d="M9 12l2 2 4-4"/>'};
 const TI_FLOW={
-  lh:{title:'LH 日式矯正 治療流程',sub:'從初診到戴上維持器，一步一步完成',steps:[
+  lh:{title:'LH 日式矯正 治療流程',sub:'從初診到戴上維持器，一步一步完成',credit:'X 光圖片來源：ANUG／CC BY-SA 4.0（Wikimedia Commons，加註分析線）',steps:[
     {icon:'talk',t:'初診諮詢',d:'初診，了解矯正訴求與初步判斷可能之方案，排除口內其他之疾病問題'},
-    {icon:'photo',t:'資料蒐集與分析',d:'正側顱 X 光與口內照片資料蒐集與分析',price:'3,000 元',img:{src:'media/ortho-ceph.webp?v=2',iw:0,ih:0,cap:'圖：ANUG／CC BY-SA 4.0（加註分析線）'}},
+    {icon:'photo',t:'資料蒐集與分析',d:'正側顱 X 光與口內照片資料蒐集與分析',price:'3,000 元',img:{src:'media/ortho-ceph.webp?v=2',iw:0,ih:0}},
     {icon:'plan',t:'說明分析結果',d:'說明資料分析之結果與確認最終矯正方針'},
     {icon:'care',t:'處理其他口腔問題',d:'解決口內矯正以外之疾病問題'},
     {icon:'brace',t:'開始矯正',d:'初次矯正治療與黏著矯正器',price:'27,000 元',img:{src:'media/lh-braces.jpg',iw:379,ih:258,x:0,y:0,w:379,h:258}},
     {icon:'visit',t:'定期回診調整',d:'定期回診調整',price:'4,000 元／月'},
     {icon:'keep',t:'拆除矯正器、配戴維持器',d:'矯正結束後拆除矯正器並給予維持器',tags:['第一年：24 小時配戴','第二年起：改夜間配戴'],img:{src:'media/retainer-source.webp',iw:2000,ih:667,x:12,y:12,w:647,h:503}}]},
-  invisalign:{title:'Invisalign 隱適美 治療流程',sub:'從初診到戴上維持器，一步一步完成',steps:[
+  invisalign:{title:'Invisalign 隱適美 治療流程',sub:'從初診到戴上維持器，一步一步完成',credit:'X 光圖片來源：ANUG／CC BY-SA 4.0（Wikimedia Commons，加註分析線）',steps:[
     {icon:'talk',t:'初診諮詢',d:'初診，了解矯正訴求與初步判斷可能之方案，排除口內其他之疾病問題'},
-    {icon:'photo',t:'資料蒐集與分析',d:'口內 3D 掃描、正側顱 X 光與口內照片資料蒐集與分析',price:'5,000 元',img:{src:'media/ortho-ceph.webp?v=2',iw:0,ih:0,cap:'圖：ANUG／CC BY-SA 4.0（加註分析線）'}},
+    {icon:'photo',t:'資料蒐集與分析',d:'口內 3D 掃描、正側顱 X 光與口內照片資料蒐集與分析',price:'5,000 元',img:{src:'media/ortho-ceph.webp?v=2',iw:0,ih:0}},
     {icon:'plan',t:'預覽模擬、說明分析結果',d:'預覽矯正模擬流程、說明資料分析之結果與確認最終矯正方針'},
     {icon:'care',t:'處理其他口腔問題',d:'解決口內矯正以外之疾病問題'},
     {icon:'aligner',t:'開始矯正',d:'初次矯正治療與黏著附件',price:'75,000 元',img:{src:'media/invisalign.jpg',iw:0,ih:0}},
@@ -686,7 +686,7 @@ function tiFlowHtml(k){
   const pic=m=>{if(!m)return '';if(!m.iw)return `<div class="ti-flow-pic"><img src="${tiEsc(m.src)}" alt="">${m.cap?`<small>${tiEsc(m.cap)}</small>`:''}</div>`;
     const pos=(v,room)=>room>0?(v/room*100).toFixed(2):0;
     return `<div class="ti-flow-pic" style="aspect-ratio:${m.w}/${m.h};background-image:url('${tiEsc(m.src)}');background-size:${(m.iw/m.w*100).toFixed(2)}% auto;background-position:${pos(m.x,m.iw-m.w)}% ${pos(m.y,m.ih-m.h)}%"></div>`};
-  return `<div class="ti-flow"><div class="ti-flow-hd"><div class="ti-flow-t">${tiEsc(F.title)}</div><div class="ti-flow-s">${tiEsc(F.sub)}</div></div><ol>${F.steps.map((x,i)=>`<li${x.img?' class="hp"':''}><div class="ti-flow-n">${i+1}</div><div class="ti-flow-ic"><svg viewBox="0 0 24 24" aria-hidden="true">${TI_FLOW_ICON[x.icon]||''}</svg></div><div class="ti-flow-b"><div class="ti-flow-h"><b>${tiEsc(x.t)}</b>${x.price?`<span class="ti-flow-p">${tiEsc(x.price)}</span>`:''}</div><p>${tiEsc(x.d)}</p>${x.tags?`<div class="ti-flow-tags">${x.tags.map(g=>`<span>${tiEsc(g)}</span>`).join('')}</div>`:''}</div>${pic(x.img)}</li>`).join('')}</ol></div>`}
+  return `<div class="ti-flow"><div class="ti-flow-hd"><div class="ti-flow-t">${tiEsc(F.title)}</div><div class="ti-flow-s">${tiEsc(F.sub)}</div></div><ol>${F.steps.map((x,i)=>`<li${x.img?' class="hp"':''}><div class="ti-flow-n">${i+1}</div><div class="ti-flow-ic"><svg viewBox="0 0 24 24" aria-hidden="true">${TI_FLOW_ICON[x.icon]||''}</svg></div><div class="ti-flow-b"><div class="ti-flow-h"><b>${tiEsc(x.t)}</b>${x.price?`<span class="ti-flow-p">${tiEsc(x.price)}</span>`:''}</div><p>${tiEsc(x.d)}</p>${x.tags?`<div class="ti-flow-tags">${x.tags.map(g=>`<span>${tiEsc(g)}</span>`).join('')}</div>`:''}</div>${pic(x.img)}</li>`).join('')}</ol>${F.credit?`<div class="ti-flow-credit">${tiEsc(F.credit)}</div>`:''}</div>`}
 /* 圖片彈窗（例如舒眠麻醉「關於舒美麻醉」；src 用 | 串多張時上下排）：點圖片放大／縮回（放大後可捲動），點背景、✕ 或按 Esc 關閉 */
 function tiPop(src,alt,html,side,scale){
   const o=document.createElement('div');const us=String(src).split('|');o.id='tiPop';o.className='ti-pop'+(us.length>1?' multi':'')+(html?' mkp':'')+(side?' side':'');o.setAttribute('role','dialog');if(scale)o.style.setProperty('--sc',scale);o.setAttribute('aria-label',alt||'');
@@ -833,6 +833,7 @@ const TI_CSS=`
 .ti-flow-tags span{background:#e3f4f2;color:#0f5f5a;border-radius:8px;padding:2px 9px;font-size:13.5px;font-weight:700}
 .ti-flow-pic{width:150px;border-radius:10px;overflow:hidden;background:#eef3f4 no-repeat;box-shadow:0 1px 4px rgba(0,0,0,.15)}
 .ti-flow-pic{cursor:zoom-in}.ti-flow-pic.zoom{grid-column:1/-1;width:100%;margin:6px 0 4px;cursor:zoom-out}
+.ti-flow-credit{font-size:11px;color:#8a989c;text-align:right;margin-top:2px}
 .ti-flow-pic small{display:block;font-size:10.5px;color:#7a8a8f;background:#fff;padding:2px 6px;line-height:1.3}
 .ti-pop .ti-flow-pic img{display:block;width:100%;height:auto;max-width:none;max-height:none;border-radius:0;box-shadow:none;cursor:default;background:none}
 @media (max-width:640px){.ti-pop:has(.ti-flow){padding-top:60px}.ti-flow{padding:16px 14px 10px}.ti-flow-t{font-size:20px}.ti-flow li,.ti-flow li.hp{grid-template-columns:30px 42px 1fr;gap:0 9px}.ti-flow-n{width:30px;height:30px;font-size:15px}.ti-flow li:not(:last-child)::before{left:14px;top:30px}.ti-flow-ic{width:42px;height:42px;border-radius:11px}.ti-flow-ic svg{width:25px;height:25px}.ti-flow-pic{grid-column:3;width:min(220px,100%);margin-top:8px}.ti-flow-h b{font-size:16.5px}.ti-flow-b p{font-size:14.5px}}
