@@ -1,5 +1,5 @@
 /* ====== 側顱 X 光分析（治療計劃單「LH日式矯正分析」項目旁的「📐 側顱分析」） ======
-   分析項目：Polygon（Downs／Northwestern 項目，日本人常模，照 LH 的 Polygon 表）＋ Steiner 補充
+   分析項目：Polygon（Downs／Northwestern 項目，日本人常模，照 LH 的 Polygon 表；只算角度）
    流程：上傳側顱 X 光原圖 → 🤖 AI 先標點（也可以不用，全部自己點）→ 醫師在原圖上拖曳修正 → 自動算角度、畫 Polygon 圖 → 儲存
    儲存只存縮小圖（tpFiles）與每個點的相對位置（0～1），不存原圖；只算角度
    p.ceph = {img: 縮小圖檔案編號（本機測試為 dataURL）, w, h: 標點時影像的寬高（算角度用的長寬比）, pts:{S:[x,y],…}, ai: 有沒有用 AI 標點, at, by}
@@ -52,11 +52,6 @@ const CEPH_GROUPS=[
   {poly:true,items:[
     {k:'Gonial',label:'Gonial angle',zh:'下顎角（Ar-Go-Me）',mean:122.23,sd:4.61},
     {k:'Ramus',label:'Ramus inclination',zh:'下顎枝傾斜（FH－Ar-Go）',mean:87.07,sd:4.40}]},
-  {poly:false,title:'Steiner 補充',items:[
-    {k:'U1NA',label:'U1–NA',zh:'上門牙相對 NA 線',mean:22,sd:5},
-    {k:'L1NB',label:'L1–NB',zh:'下門牙相對 NB 線',mean:25,sd:5},
-    {k:'OccSN',label:'Occ–SN',zh:'咬合平面－SN',mean:14,sd:3},
-    {k:'GoGnSN',label:'GoGn–SN',zh:'下顎平面－SN',mean:32,sd:5}]},
 ];
 const CEPH_NORM=CEPH_GROUPS.flatMap(g=>g.items);
 // 每個項目用到的線（數值分析點選項目時，在 X 光上用紅線標出）
@@ -105,7 +100,7 @@ function cephCalc(c){
   if(has('U1A','U1T','S','N'))r.U1SN=ab(V(P('U1A'),P('U1T')),V(P('N'),P('S')));
   if(has('Ar','Go','Me'))r.Gonial=ab(V(P('Go'),P('Ar')),V(P('Go'),P('Me')));
   if(FHp&&has('Ar','Go'))r.Ramus=ab(V(P('Go'),P('Ar')),FHp);
-  // Steiner 補充
+  // Steiner（目前不顯示）
   if(has('U1A','U1T','N','A'))r.U1NA=la(V(P('U1A'),P('U1T')),V(P('N'),P('A')));
   if(has('L1A','L1T','N','B'))r.L1NB=la(V(P('L1A'),P('L1T')),V(P('N'),P('B')));
   if(has('Mo','OP','S','N'))r.OccSN=la(V(P('Mo'),P('OP')),V(P('S'),P('N')));
@@ -202,7 +197,7 @@ const orthoPlanOf=p=>p.orthoPlan??p.orthoNote??'';
 function cephPrintHtml(p,img){const c=p.ceph&&img?p.ceph:null,cc=p.orthoCC||'',pl=orthoPlanOf(p);
   const sec=(t,v,form)=>v||form?`<div class="ceph-note-pr">${form||''}${v?`<b>${t}</b><div>${esc(v)}</div>`:''}</div>`:'';
   return `<div class="tip-page tip-ceph"><h3>矯正分析${p.orthoDate?`<span class="ob-pr-date">${esc(p.orthoDate.split('-').join('/'))}</span>`:''}<span class="tip-ai-no">治療計劃單 ${esc(p.no)}・${esc(p.name||'')}</span></h3>
-    <div class="ceph-pr">${sec('其他特記事項',cc,ofPrintHtml('cc',p.orthoF))}${c?`<div class="ceph-pr-img"><img src="${img}" alt="側顱 X 光">${cephSvg(c)}</div>${cephPolyHtml(c,true)}`:''}${sec('其他治療計畫說明',pl,ofPrintHtml('plan',p.orthoF))}</div>
+    <div class="ceph-pr">${sec('其他特記事項',cc,ofPrintHtml('cc',p.orthoF))}${c?`<div class="ceph-pr-row"><div class="ceph-pr-img"><img src="${img}" alt="側顱 X 光">${cephSvg(c)}</div>${cephPolyHtml(c,true)}</div>`:''}${sec('其他治療計畫說明',pl,ofPrintHtml('plan',p.orthoF))}</div>
     <div class="tip-disc">${c?`側顱分析標記點${c.ai?'由 AI 初步標記，':''}經醫師確認（${esc(fmtDT(c.at))}）；常模為日本人 Polygon 標準值。`:''}<b>僅供診斷參考，實際治療方式請以醫師評估與說明為準。</b></div></div>`}
 
 // 讀圖：File 或網址 → Image
@@ -523,5 +518,7 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 .tip-ceph .ceph-tbl{font-size:11px}.tip-ceph .ceph-tbl td,.tip-ceph .ceph-tbl th{padding:2px 5px}
 .tip-ceph .ceph-pg{grid-template-columns:1fr}
 .tip-ceph .ceph-pr{text-align:center}.tip-ceph .ceph-pr>.ceph-pg{text-align:left}
+.tip-ceph .ceph-pr-row{display:grid;grid-template-columns:40% minmax(0,1fr);gap:12px;align-items:start;text-align:left}
+.tip-ceph .ceph-pr-row .ceph-pr-img img{width:100%!important;height:auto!important;max-width:none!important}
 .tip-ceph .ceph-pr-img{display:inline-block;vertical-align:top;justify-self:center}.tip-ceph .ceph-pr-img img{width:auto;height:88mm;max-width:180mm;object-fit:contain}
 </style>`);
