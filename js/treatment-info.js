@@ -683,7 +683,7 @@ const TI_FLOW={
     {icon:'keep',t:'拆除附件、配戴維持器',d:'矯正結束後拆除矯正附件並給予維持器',tags:['第一年：24 小時配戴','第二年起：改夜間配戴'],img:{src:'media/retainer-source.webp',iw:2000,ih:667,x:676,y:12,w:648,h:503}}]}};
 function tiFlowHtml(k){
   const F=TI_FLOW[k];if(!F)return '';
-  const pic=m=>{if(!m)return '';if(Array.isArray(m))return `<div class="ti-flow-pic pair">${m.map((x,i)=>(i?'<span class="ti-flow-arr">➜</span>':'')+`<figure><img src="${tiEsc(x.src)}" alt="${tiEsc(x.cap||'')}">${x.cap?`<figcaption>${tiEsc(x.cap)}</figcaption>`:''}</figure>`).join('')}</div>`;if(!m.iw)return `<div class="ti-flow-pic"><img src="${tiEsc(m.src)}" alt="">${m.cap?`<small>${tiEsc(m.cap)}</small>`:''}</div>`;
+  const pic=m=>{if(!m)return '';if(Array.isArray(m))return `<div class="ti-flow-pic pair">${m.map((x,i)=>(i?'<span class="ti-flow-arr"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></span>':'')+`<figure><img src="${tiEsc(x.src)}" alt="${tiEsc(x.cap||'')}">${x.cap?`<figcaption>${tiEsc(x.cap)}</figcaption>`:''}</figure>`).join('')}</div>`;if(!m.iw)return `<div class="ti-flow-pic"><img src="${tiEsc(m.src)}" alt="">${m.cap?`<small>${tiEsc(m.cap)}</small>`:''}</div>`;
     const pos=(v,room)=>room>0?(v/room*100).toFixed(2):0;
     return `<div class="ti-flow-pic" style="aspect-ratio:${m.w}/${m.h};background-image:url('${tiEsc(m.src)}');background-size:${(m.iw/m.w*100).toFixed(2)}% auto;background-position:${pos(m.x,m.iw-m.w)}% ${pos(m.y,m.ih-m.h)}%"></div>`};
   return `<div class="ti-flow"><div class="ti-flow-hd"><div class="ti-flow-t">${tiEsc(F.title)}</div><div class="ti-flow-s">${tiEsc(F.sub)}</div></div><ol>${F.steps.map((x,i)=>`<li${x.img?(Array.isArray(x.img)?' class="hp2"':' class="hp"'):''}><div class="ti-flow-n">${i+1}</div><div class="ti-flow-ic"><svg viewBox="0 0 24 24" aria-hidden="true">${TI_FLOW_ICON[x.icon]||''}</svg></div><div class="ti-flow-b"><div class="ti-flow-h"><b>${tiEsc(x.t)}</b>${x.price?`<span class="ti-flow-p">${tiEsc(x.price)}</span>`:''}</div><p>${tiEsc(x.d)}</p>${x.tags?`<div class="ti-flow-tags">${x.tags.map(g=>`<span>${tiEsc(g)}</span>`).join('')}</div>`:''}</div>${pic(x.img)}</li>`).join('')}</ol>${F.credit?`<div class="ti-flow-credit">${tiEsc(F.credit)}</div>`:''}</div>`}
@@ -836,10 +836,12 @@ const TI_CSS=`
 .ti-flow-credit{font-size:11px;color:#8a989c;text-align:right;margin-top:2px}
 .ti-flow li.hp2 .ti-flow-pic.pair{grid-column:3;width:auto;max-width:460px;margin-top:8px;display:flex;align-items:center;gap:6px;background:none;box-shadow:none;border-radius:0;overflow:visible}
 .ti-flow-pic.pair.zoom{grid-column:1/-1;max-width:none}
-.ti-flow-pic.pair figure{margin:0;flex:1;border-radius:10px;overflow:hidden;background:#6f7173;box-shadow:0 1px 4px rgba(0,0,0,.15)}
+.ti-flow-pic.pair figure{margin:0;flex:1;position:relative;border-radius:10px;overflow:hidden;background:#6f7173;box-shadow:0 1px 4px rgba(0,0,0,.18)}
 .ti-pop .ti-flow-pic.pair img{aspect-ratio:1500/840;object-fit:cover}
-.ti-flow-pic.pair figcaption{font-size:13px;font-weight:700;text-align:center;color:#fff;background:#17988f;padding:2px 0}
-.ti-flow-arr{flex:none;color:#17988f;font-size:20px;font-weight:800}
+.ti-flow-pic.pair figcaption{position:absolute;left:6px;top:6px;font-size:12px;font-weight:700;letter-spacing:.5px;color:#33454b;background:rgba(255,255,255,.9);border-radius:999px;padding:1px 9px;line-height:1.6}
+.ti-flow-pic.pair figure:last-child figcaption{color:#fff;background:rgba(23,152,143,.92)}
+.ti-flow-arr{flex:none;width:26px;height:26px;border-radius:50%;background:#e3f4f2;color:#17988f;display:flex;align-items:center;justify-content:center}
+.ti-flow-arr svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
 .ti-flow-pic small{display:block;font-size:10.5px;color:#7a8a8f;background:#fff;padding:2px 6px;line-height:1.3}
 .ti-pop .ti-flow-pic img{display:block;width:100%;height:auto;max-width:none;max-height:none;border-radius:0;box-shadow:none;cursor:default;background:none}
 @media (max-width:640px){.ti-pop:has(.ti-flow){padding-top:60px}.ti-flow{padding:16px 14px 10px}.ti-flow-t{font-size:20px}.ti-flow li,.ti-flow li.hp{grid-template-columns:30px 42px 1fr;gap:0 9px}.ti-flow-n{width:30px;height:30px;font-size:15px}.ti-flow li:not(:last-child)::before{left:14px;top:30px}.ti-flow-ic{width:42px;height:42px;border-radius:11px}.ti-flow-ic svg{width:25px;height:25px}.ti-flow-pic{grid-column:3;width:min(220px,100%);margin-top:8px}.ti-flow-h b{font-size:16.5px}.ti-flow-b p{font-size:14.5px}}
