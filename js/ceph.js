@@ -1,7 +1,7 @@
 /* ====== 側顱 X 光分析（治療計劃單「LH日式矯正分析」項目旁的「📐 側顱分析」） ======
-   分析項目：Polygon（Downs／Northwestern 項目，日本人常模，照 LH 的 Polygon 表；只算角度）
+   分析項目：Polygon（Downs／Northwestern 項目，日本人常模，照 LH 的 Polygon 表；兩個 mm 項目要標比例尺）
    流程：上傳側顱 X 光原圖 → 🤖 AI 先標點（也可以不用，全部自己點）→ 醫師在原圖上拖曳修正 → 自動算角度、畫 Polygon 圖 → 儲存
-   儲存只存縮小圖（tpFiles）與每個點的相對位置（0～1），不存原圖；只算角度
+   儲存只存縮小圖（tpFiles）與每個點的相對位置（0～1），不存原圖；mm 項目用比例尺兩點（R1、R2）與 p.ceph.mm 換算
    p.ceph = {img: 縮小圖檔案編號（本機測試為 dataURL）, w, h: 標點時影像的寬高（算角度用的長寬比）, pts:{S:[x,y],…}, ai: 有沒有用 AI 標點, at, by}
    用到 treatment-plan.html 的 modal、esc、cur、touch、renderEditor、DB、fs、firebase、nowLocal、fmtDT、me、canEdit、isPhotoData */
 
@@ -23,9 +23,12 @@ const CEPH_PTS=[
   ['L1T','下門牙切緣','最前方下顎正中門牙的切端'],
   ['L1A','下門牙根尖','同一顆下門牙的根尖'],
   ['Mo','大臼齒咬合點','上下第一大臼齒咬合接觸處（定咬合平面）'],
+  ['R1','比例尺 起點','選填：X 光上尺規的一個刻度（算 mm 用）',1],
+  ['R2','比例尺 終點','選填：同一把尺的另一個刻度，兩點距離填在下方',1],
 ];
+const CEPH_REQ=CEPH_PTS.filter(x=>!x[3]); // 必標的點（比例尺選填）
 // 描線（OP＝上下門牙切緣的中點，與 Mo 連成咬合平面）
-const CEPH_LINES=[['S','N'],['Po','Or'],['N','Pog'],['N','A'],['N','B'],['A','Pog'],['Go','Me'],['Ar','Go'],['S','Gn'],['U1A','U1T'],['L1A','L1T'],['Mo','OP']];
+const CEPH_LINES=[['S','N'],['Po','Or'],['N','Pog'],['N','A'],['N','B'],['A','Pog'],['Go','Me'],['Ar','Go'],['S','Gn'],['U1A','U1T'],['L1A','L1T'],['Mo','OP'],['R1','R2']];
 // 分析項目（平均 ± 標準差；超出 ±1 SD 標 ↑↓）。poly：畫在 Polygon 圖上的組
 const CEPH_GROUPS=[
   {poly:true,items:[
@@ -39,13 +42,15 @@ const CEPH_GROUPS=[
     {k:'U1L1',label:'Interincisal',zh:'上下門牙夾角',mean:124.09,sd:7.63},
     {k:'L1Occ',label:'L-1 to Occlusal',zh:'下門牙－咬合平面',mean:23.84,sd:5.28},
     {k:'IMPA',label:'L-1 to Mandibular',zh:'下門牙－下顎平面（IMPA）',mean:96.33,sd:5.78},
+    {k:'U1AP',label:'U-1 to A-P plane',zh:'上門牙切緣到 A-Pog 線（mm）',mean:8.92,sd:1.88,unit:'mm'},
     {k:'FMIA',label:'FMIA',zh:'FH－下門牙',mean:54.63,sd:6.47}]},
   {poly:true,items:[
     {k:'FHSN',label:'FH to SN plane',zh:'FH－SN 平面',mean:6.19,sd:2.89}]},
   {poly:true,items:[
     {k:'SNA',label:'SNA',zh:'上顎相對顱底的前後位置',mean:82.32,sd:3.45},
     {k:'SNB',label:'SNB',zh:'下顎相對顱底的前後位置',mean:78.90,sd:3.45},
-    {k:'ANB',label:'SNA-SNB diff.',zh:'ANB：上下顎前後關係',mean:3.39,sd:1.77}]},
+    {k:'ANB',label:'SNA-SNB diff.',zh:'ANB：上下顎前後關係',mean:3.39,sd:1.77},
+    {k:'U1NP',label:'U-1 to N-P plane',zh:'上門牙切緣到 N-Pog 線（mm）',mean:11.74,sd:2.73,unit:'mm'}]},
   {poly:true,items:[
     {k:'U1FH',label:'U-1 to FH plane',zh:'上門牙－FH',mean:111.13,sd:5.54},
     {k:'U1SN',label:'U-1 to SN plane',zh:'上門牙－SN',mean:104.54,sd:5.55}]},
@@ -57,7 +62,7 @@ const CEPH_NORM=CEPH_GROUPS.flatMap(g=>g.items);
 // 每個項目用到的線（數值分析點選項目時，在 X 光上用紅線標出）
 const CEPH_HL={Facial:'Po-Or N-Pog',Convex:'N-A A-Pog',ABpl:'A-B N-Pog',MP:'Po-Or Go-Me',Yax:'Po-Or S-Gn',OccFH:'Po-Or Mo-OP',
   U1L1:'U1A-U1T L1A-L1T',L1Occ:'L1A-L1T Mo-OP',IMPA:'L1A-L1T Go-Me',FMIA:'Po-Or L1A-L1T',FHSN:'Po-Or S-N',
-  SNA:'S-N N-A',SNB:'S-N N-B',ANB:'N-A N-B',U1FH:'U1A-U1T Po-Or',U1SN:'U1A-U1T S-N',Gonial:'Ar-Go Go-Me',Ramus:'Ar-Go Po-Or',
+  SNA:'S-N N-A',SNB:'S-N N-B',ANB:'N-A N-B',U1FH:'U1A-U1T Po-Or',U1SN:'U1A-U1T S-N',U1AP:'A-Pog U1A-U1T',U1NP:'N-Pog U1A-U1T',Gonial:'Ar-Go Go-Me',Ramus:'Ar-Go Po-Or',
   U1NA:'U1A-U1T N-A',L1NB:'L1A-L1T N-B',OccSN:'Mo-OP S-N',GoGnSN:'Go-Gn S-N'};
 // 紅線的線段（0～1 相對座標）：兩條線時延長到交點，看得出夾角；其他情況各自前後延長一點
 function cephHlSegs(k,P){const ls=(CEPH_HL[k]||'').split(' ').filter(Boolean).map(x=>x.split('-').map(P));if(ls.some(([a,b])=>!a||!b))return {segs:[],x:null};
@@ -100,6 +105,10 @@ function cephCalc(c){
   if(has('U1A','U1T','S','N'))r.U1SN=ab(V(P('U1A'),P('U1T')),V(P('N'),P('S')));
   if(has('Ar','Go','Me'))r.Gonial=ab(V(P('Go'),P('Ar')),V(P('Go'),P('Me')));
   if(FHp&&has('Ar','Go'))r.Ramus=ab(V(P('Go'),P('Ar')),FHp);
+  // mm 項目：需要比例尺（R1、R2 兩點與實際距離 c.mm）；正值＝上門牙切緣在線的前方
+  const pxmm=has('R1','R2')&&c.mm>0?Math.hypot(...V(P('R1'),P('R2')))/c.mm:0;
+  if(pxmm&&has('U1T','A','Pog'))r.U1AP=fwd(P('U1T'),P('A'),P('Pog'))/pxmm;
+  if(pxmm&&has('U1T','N','Pog'))r.U1NP=fwd(P('U1T'),P('N'),P('Pog'))/pxmm;
   // Steiner（目前不顯示）
   if(has('U1A','U1T','N','A'))r.U1NA=la(V(P('U1A'),P('U1T')),V(P('N'),P('A')));
   if(has('L1A','L1T','N','B'))r.L1NB=la(V(P('L1A'),P('L1T')),V(P('N'),P('B')));
@@ -227,8 +236,8 @@ async function orthoHistory(p){const nk=srchNorm(p.name),ck=srchNorm(p.chartNo);
 // src：繼承的來源單（內容從那張單帶入，儲存時存到 p；影像另存一份，不共用檔案）
 async function openCeph(p,src){const S=src||p;
   const edit=canEdit()&&p.status==='open';
-  const st={img:null,fresh:false,pts:JSON.parse(JSON.stringify(S.ceph?.pts||{})),ai:!!S.ceph?.ai,sel:null,dirty:!!src,bright:100,contrast:100};
-  st.sel=(CEPH_PTS.find(([k])=>!st.pts[k])||CEPH_PTS[0])[0];
+  const st={img:null,fresh:false,pts:JSON.parse(JSON.stringify(S.ceph?.pts||{})),ai:!!S.ceph?.ai,mm:S.ceph?.mm||10,sel:null,dirty:!!src,bright:100,contrast:100};
+  st.sel=(CEPH_REQ.find(([k])=>!st.pts[k])||CEPH_PTS[0])[0];
   const ro_=edit?'':'readonly';
   await modal(`<div class="ob-tabs"><div class="ob-tabbar"><button data-pg="cc">📋 <span class="tl">主訴與特記事項</span><span class="ts">主訴</span></button><button data-pg="ceph">📐 <span class="tl">側顱分析</span><span class="ts">側顱</span></button><button data-pg="plan">📝 <span class="tl">治療計畫</span><span class="ts">計畫</span></button></div>${edit?'<button type="button" class="btn-sm ob-inh" data-c="inherit" title="帶入這位病人以前做過的矯正分析">⤵ 繼承</button>':''}<label class="ob-date">分析日期<b class="req">*</b><input type="date" required data-od value="${esc(p.orthoDate||today())}" ${edit?'':'disabled'}></label></div>
     <div class="ob-book">
@@ -243,6 +252,7 @@ async function openCeph(p,src){const S=src||p;
         <div class="ceph-tabs"><button data-tab="pts">📍 點位標注 <span class="ceph-cnt"></span></button><button data-tab="res">📊 數值分析</button></div>
         <div class="ceph-pane" data-pane="pts">
           <div class="ceph-adj"><label>亮度<input type="range" min="40" max="200" value="100" data-adj="bright"></label><label>對比<input type="range" min="40" max="300" value="100" data-adj="contrast"></label></div>
+          <label class="ceph-rul">📏 比例尺兩點的實際距離 <input type="number" min="1" step="1" inputmode="decimal" data-rul value="${S.ceph?.mm||10}" ${edit?'':'disabled'}> mm<span class="hint">（標了比例尺兩點才會算 mm 項目）</span></label>
           <div class="ceph-list"></div></div>
         <div class="ceph-pane" data-pane="res"><div class="ceph-res"></div></div>
       </div>
@@ -261,6 +271,7 @@ async function openCeph(p,src){const S=src||p;
     box.querySelectorAll('.of-sel').forEach(sel=>sel.addEventListener('change',()=>{st.dirty=true;sel.nextElementSibling.innerHTML=cantSvg(sel.value)}));
     const stage=box.querySelector('.ceph-stage'),cv=stage.querySelector('canvas'),ctx=cv.getContext('2d'),lp=box.querySelector('.ceph-loupe'),lx=lp.getContext('2d');
     const msg=t=>{box.querySelector('.ceph-msg').textContent=t};
+    const setMm=v=>{st.mm=+v;const i=box.querySelector('[data-rul]');if(i)i.value=st.mm}; // AI 讀到的比例尺距離
     const view={s:1,x:0,y:0};let dpr=1;
     const IW=()=>st.img.naturalWidth,IH=()=>st.img.naturalHeight;
     const toScr=([nx,ny])=>[view.x+nx*IW()*view.s,view.y+ny*IH()*view.s];
@@ -282,8 +293,8 @@ async function openCeph(p,src){const S=src||p;
       for(const [k] of CEPH_PTS){const v=st.pts[k];if(!v)continue;const [x,y]=toScr(v),on=k===st.sel;
         ctx.beginPath();ctx.arc(x,y,on?7:5,0,7);ctx.fillStyle=on?'#ffd54a':'#ff4d4f';ctx.fill();ctx.lineWidth=1.5;ctx.strokeStyle='#fff';ctx.stroke();
         ctx.fillStyle=on?'#ffd54a':'#fff';ctx.strokeStyle='rgba(0,0,0,.8)';ctx.lineWidth=3;ctx.strokeText(k,x+9,y-8);ctx.fillText(k,x+9,y-8)}
-      if(st.hl){const v=cephCalc({w:IW(),h:IH(),pts:st.pts})[st.hl],n=CEPH_NORM.find(n=>n.k===st.hl); // 點選項目的名稱與角度：放在畫面左上角，不擋到點
-        if(v!=null){const t=n.label+'  '+v.toFixed(1)+'°';ctx.font='bold 16px sans-serif';const w=ctx.measureText(t).width;
+      if(st.hl){const v=cephCalc({w:IW(),h:IH(),pts:st.pts,mm:st.mm})[st.hl],n=CEPH_NORM.find(n=>n.k===st.hl); // 點選項目的名稱與角度：放在畫面左上角，不擋到點
+        if(v!=null){const t=n.label+'  '+cephFmt(n,v);ctx.font='bold 16px sans-serif';const w=ctx.measureText(t).width;
           ctx.fillStyle='rgba(0,0,0,.75)';ctx.fillRect(8,8,w+20,30);ctx.strokeStyle='#ff2d2d';ctx.lineWidth=2;ctx.strokeRect(8,8,w+20,30);ctx.fillStyle='#ff6b6b';ctx.fillText(t,18,29)}}
     }
     function loupe(sx,sy){if(!st.img){lp.hidden=true;return}lp.hidden=false;
@@ -293,16 +304,16 @@ async function openCeph(p,src){const S=src||p;
       lx.drawImage(st.img,cx-r,cy-r,r*2,r*2,0,0,150,150);lx.filter='none';
       lx.strokeStyle='#ffd54a';lx.lineWidth=1;lx.beginPath();lx.moveTo(75,60);lx.lineTo(75,90);lx.moveTo(60,75);lx.lineTo(90,75);lx.stroke()}
     function renderSide(){
-      const placed=CEPH_PTS.filter(([k])=>st.pts[k]).length;box.querySelector('.ceph-cnt').textContent=`${placed}/${CEPH_PTS.length}`;
-      box.querySelector('.ceph-list').innerHTML=`<div class="hint">標記點 ${placed} / ${CEPH_PTS.length}${edit?'　點選清單中的點，再點圖上的位置；也可以直接拖曳圖上的點':''}</div>`+
-        CEPH_PTS.map(([k,n,d])=>`<button class="cp ${k===st.sel?'on':''} ${st.pts[k]?'done':''}" data-k="${k}"><span class="dot"></span><b>${esc(n)}</b><small>${esc(d)}</small></button>`).join('');
-      box.querySelector('.ceph-res').innerHTML=cephPolyHtml({w:st.img?IW():p.ceph?.w||1,h:st.img?IH():p.ceph?.h||1,pts:st.pts});
+      const placed=CEPH_REQ.filter(([k])=>st.pts[k]).length;box.querySelector('.ceph-cnt').textContent=`${placed}/${CEPH_REQ.length}`;
+      box.querySelector('.ceph-list').innerHTML=`<div class="hint">標記點 ${placed} / ${CEPH_REQ.length}${edit?'　點選清單中的點，再點圖上的位置；也可以直接拖曳圖上的點':''}</div>`+
+        CEPH_PTS.map(([k,n,d,o])=>`<button class="cp ${o?'opt':''} ${k===st.sel?'on':''} ${st.pts[k]?'done':''}" data-k="${k}"><span class="dot"></span><b>${esc(n)}</b><small>${esc(d)}</small></button>`).join('');
+      box.querySelector('.ceph-res').innerHTML=cephPolyHtml({w:st.img?IW():p.ceph?.w||1,h:st.img?IH():p.ceph?.h||1,pts:st.pts,mm:st.mm});
       if(st.hl)box.querySelector(`tr[data-hl="${st.hl}"]`)?.classList.add('sel');
     }
     // 右邊分成「點位標注」「數值分析」兩頁；點都標完的分析預設打開數值分析
     const setTab=t=>{box.querySelectorAll('[data-tab]').forEach(b=>b.classList.toggle('on',b.dataset.tab===t));box.querySelectorAll('[data-pane]').forEach(x=>x.hidden=x.dataset.pane!==t)};
-    setTab(CEPH_PTS.every(([k])=>st.pts[k])?'res':'pts');
-    const nextSel=()=>{const n=CEPH_PTS.find(([k])=>!st.pts[k]);if(n)st.sel=n[0]};
+    setTab(CEPH_REQ.every(([k])=>st.pts[k])?'res':'pts');
+    const nextSel=()=>{const n=CEPH_REQ.find(([k])=>!st.pts[k]);if(n)st.sel=n[0]};
     const setImg=(img,fresh)=>{st.img=img;st.fresh=fresh;fit();renderSide()};
     // 已有分析：載入存檔的縮小圖
     if(src){if(S.ceph?.img){try{setImg(await cephLoadImg(await DB.getFile(S.ceph.img)),true)}catch(e){}}msg(`已帶入 ${orthoDateOf(S).split('-').join('/')} 的矯正分析，請確認或修改後按「儲存」。`)}
@@ -316,6 +327,7 @@ async function openCeph(p,src){const S=src||p;
       if(!/^image\/(jpeg|png)$/.test(f.type)){alert('請選擇 JPEG 或 PNG 影像（DICOM 請先匯出成 JPEG）');return}
       const url=URL.createObjectURL(f);try{setImg(await cephLoadImg(url),true);st.dirty=true;msg(Object.keys(st.pts).length?'已換成新影像，原本的點保留在相同的相對位置，請確認或重新標點。':'按「🤖 AI 標點」讓 AI 先標，或在「📍 點位標注」選一個點，再點圖上位置。')}catch(err){alert(err.message)}});
     // 亮度、對比（只影響畫面，方便看清楚）
+    box.querySelector('[data-rul]').addEventListener('input',e=>{st.mm=+e.target.value||0;st.dirty=true;renderSide()});
     box.querySelector('.ceph-adj').addEventListener('input',e=>{const k=e.target.dataset.adj;if(k){st[k]=+e.target.value;draw()}});
 
     // 滑鼠／觸控：點空白處＝把選取的點放到那裡；拖曳點＝移動；拖曳空白＝移動畫面；兩指＝縮放；滾輪＝縮放
@@ -370,7 +382,7 @@ async function openCeph(p,src){const S=src||p;
         ro.disconnect();close();openCeph(p,pick);return}
       if(c==='print'){ // 列印目前畫面上的分析（含還沒儲存的修改）：描線圖＋角度表＋其他分析與治療計畫，一張 A4
         const tx=k=>box.querySelector(`.ob-ta[data-t="${k}"]`).value.trim(),q={...p,orthoDate:box.querySelector('[data-od]').value,orthoCC:tx('orthoCC'),orthoPlan:tx('orthoPlan'),orthoF:ofRead(box)};
-        if(st.img){const s=cephShrink(st.img,1000,0.75);q.ceph={img:s.url,w:IW(),h:IH(),pts:st.pts,ai:st.ai,at:st.dirty||!p.ceph?nowLocal():p.ceph.at}}else q.ceph={img:''};
+        if(st.img){const s=cephShrink(st.img,1000,0.75);q.ceph={img:s.url,w:IW(),h:IH(),pts:st.pts,mm:st.mm,ai:st.ai,at:st.dirty||!p.ceph?nowLocal():p.ceph.at}}else q.ceph={img:''};
         if(!st.img&&!q.orthoCC&&!q.orthoPlan&&!Object.keys(q.orthoF).length){alert('還沒有內容可以列印');return}
         printWithInfo([],[],true,q,false,true);return}
       if(c==='cancel'){if(st.dirty&&!confirm('還沒儲存，確定要關閉嗎？'))return;ro.disconnect();close();return}
@@ -389,20 +401,31 @@ async function openCeph(p,src){const S=src||p;
           msg('AI 標點（1/2）：先找出各點的大概位置，約 20～60 秒…');
           const W0=IW(),H0=IH(),k0=Math.min(1,1568/Math.max(W0,H0)),g0=cephGridImg(st.img,0,0,W0,H0,Math.round(W0*k0),Math.round(H0*k0));
           const j0=await call({mode:'coarse',image:g0.data,mediaType:'image/jpeg',width:g0.w,height:g0.h});
-          const pts={...(j0.points||{})};st.pts=pts;st.ai=true;st.dirty=true;nextSel();renderSide();draw();
+          const pts={...(j0.points||{})};
+          if(j0.ruler){pts.R1=j0.ruler.R1;pts.R2=j0.ruler.R2;setMm(j0.ruler.mm)}else ['R1','R2'].forEach(k=>{if(st.pts[k])pts[k]=st.pts[k]}); // AI 找到比例尺就用 AI 的；沒找到保留原本手標的
+          st.pts=pts;st.ai=true;st.dirty=true;nextSel();renderSide();draw();
           // 第 2 階段：從原圖把每個點附近放大裁切（加格線），分 4 批同時請 AI 精修
           msg('AI 標點（2/2）：放大每個點附近重新定位，約 20～60 秒…（第 1 階段的位置已先標上）');
-          const side=Math.round(Math.max(W0,H0)*0.2),OUT=640,keys=CEPH_PTS.map(([k])=>k).filter(k=>pts[k]),crops=[];
+          const side=Math.round(Math.max(W0,H0)*0.2),OUT=640,keys=CEPH_REQ.map(([k])=>k).filter(k=>pts[k]),crops=[];
           for(const k of keys){const cx=pts[k][0]*W0,cy=pts[k][1]*H0,sw=Math.min(side,W0),sh=Math.min(side,H0),
             x0=Math.max(0,Math.min(W0-sw,cx-sw/2)),y0=Math.max(0,Math.min(H0-sh,cy-sh/2)),sc=OUT/Math.max(sw,sh),g=cephGridImg(st.img,x0,y0,sw,sh,Math.round(sw*sc),Math.round(sh*sc));
             crops.push({key:k,image:g.data,mediaType:'image/jpeg',width:g.w,height:g.h,x0,y0,sc})}
           const batches=[0,1,2,3].map(n=>crops.filter((_,i)=>i%4===n)).filter(x=>x.length);let fixed=0;
+          // 比例尺：把 R1～R2 那一段尺放大（同時送），重新定兩個刻度並數 mm
+          let rul=null;
+          if(j0.ruler){const a=[pts.R1[0]*W0,pts.R1[1]*H0],b=[pts.R2[0]*W0,pts.R2[1]*H0],d=Math.hypot(a[0]-b[0],a[1]-b[1]),m=Math.max(d*0.2,Math.max(W0,H0)*0.04);
+            const x0=Math.max(0,Math.min(a[0],b[0])-m),y0=Math.max(0,Math.min(a[1],b[1])-m),x1=Math.min(W0,Math.max(a[0],b[0])+m),y1=Math.min(H0,Math.max(a[1],b[1])+m),
+              sw=x1-x0,sh=y1-y0,sc=Math.min(3,1568/Math.max(sw,sh)),g=cephGridImg(st.img,x0,y0,sw,sh,Math.round(sw*sc),Math.round(sh*sc));
+            rul={x0,y0,sc,width:g.w,height:g.h,p:call({mode:'ruler',image:g.data,mediaType:'image/jpeg',width:g.w,height:g.h})}}
           const rs=await Promise.allSettled(batches.map(bt=>call({mode:'refine',crops:bt.map(({key,image,mediaType,width,height})=>({key,image,mediaType,width,height}))})));
+          let rulMsg=j0.ruler?`比例尺：AI 讀到兩點相隔 ${st.mm} mm（大概位置），請放大確認兩個刻度與距離。`:'AI 沒找到比例尺，要算 mm 項目請自己標比例尺兩點。';
+          if(rul){try{const rr=(await rul.p).ruler;if(rr){const back=v=>[(rul.x0+v[0]*rul.width/rul.sc)/W0,(rul.y0+v[1]*rul.height/rul.sc)/H0];
+            pts.R1=back(rr.R1);pts.R2=back(rr.R2);setMm(rr.mm);rulMsg=`比例尺：AI 讀到兩點相隔 ${rr.mm} mm，請放大確認兩個刻度與距離。`}}catch(e){}}
           rs.forEach((r,n)=>{if(r.status!=='fulfilled')return;for(const c of batches[n]){const v=r.value.points?.[c.key];if(!v)continue;
             pts[c.key]=[(c.x0+v[0]*c.width/c.sc)/W0,(c.y0+v[1]*c.height/c.sc)/H0];fixed++}}); // 裁切圖座標換回原圖
           st.pts=pts;nextSel();renderSide();draw();
-          const miss=CEPH_PTS.filter(([k])=>!st.pts[k]).map(([,n])=>n),bad=rs.filter(r=>r.status!=='fulfilled').length;
-          msg(`AI 已標好（${fixed} 個點經過放大精修${bad?`，${bad} 批精修失敗、保留大概位置`:''}），請逐一檢查每個點並拖曳修正，確認後再儲存。`+(miss.length?`AI 沒標到：${miss.join('、')}，請自己點。`:'')+(j0.note?`（AI 備註：${j0.note}）`:''))}
+          const miss=CEPH_REQ.filter(([k])=>!st.pts[k]).map(([,n])=>n),bad=rs.filter(r=>r.status!=='fulfilled').length;
+          msg(`AI 已標好（${fixed} 個點經過放大精修${bad?`，${bad} 批精修失敗、保留大概位置`:''}），請逐一檢查每個點並拖曳修正，確認後再儲存。`+rulMsg+(miss.length?`AI 沒標到：${miss.join('、')}，請自己點。`:'')+(j0.note?`（AI 備註：${j0.note}）`:''))}
         catch(err){msg('');alert('AI 標點失敗：'+err.message)}
         finally{b.disabled=false;b.textContent=old}
         return}
@@ -412,13 +435,13 @@ async function openCeph(p,src){const S=src||p;
         if(!p.orthoDate&&!confirm(`分析日期為 ${od.value.split('-').join('/')}，確定存為這一天嗎？`)){od.focus();return} // 第一次儲存：確認日期
         const saveText=()=>{p.orthoDate=od.value;p.orthoCC=tx('orthoCC');p.orthoPlan=tx('orthoPlan');p.orthoF=ofRead(box);delete p.orthoNote};
         if(!st.img){saveText();touch();ro.disconnect();close();renderEditor();return} // 還沒有側顱影像：只存文字
-        const miss=CEPH_PTS.filter(([k])=>!st.pts[k]).map(([,n])=>n);
+        const miss=CEPH_REQ.filter(([k])=>!st.pts[k]).map(([,n])=>n);
         if(miss.length&&!confirm(`還有 ${miss.length} 個點沒標（${miss.join('、')}），相關角度不會計算。確定儲存？`))return;
         const b=e.target.closest('button');b.disabled=true;b.textContent='儲存中…';
         try{let img=p.ceph?.img;
           if(st.fresh||!img){const s=cephShrink(st.img,1000,0.75); // 存檔：縮小圖（長邊 1000 px）
             const nid=await DB.putFile(s.url,p.id);if(img&&fs&&!isPhotoData(img))fs.doc('tpFiles/'+img).delete().catch(()=>{});img=nid}
-          p.ceph={img,w:IW(),h:IH(),pts:st.pts,ai:st.ai,at:nowLocal(),by:me};saveText();touch();ro.disconnect();close();renderEditor()}
+          p.ceph={img,w:IW(),h:IH(),pts:st.pts,mm:st.mm,ai:st.ai,at:nowLocal(),by:me};saveText();touch();ro.disconnect();close();renderEditor()}
         catch(err){alert('儲存失敗：'+err.message);b.disabled=false;b.textContent='儲存'}
         return}
     });
@@ -483,6 +506,8 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 .ceph-side{overflow-y:auto;overflow-x:hidden;min-height:0;display:flex;flex-direction:column;gap:8px} /* 不要左右捲動 */
 .ceph-tools{display:flex;gap:6px;flex-wrap:wrap}.ceph-tools label{cursor:pointer;display:inline-flex;align-items:center;border:1px solid var(--accent);border-radius:6px;background:var(--panel);color:var(--accent);font-weight:700;padding:3px 10px}.ceph-tools label:hover{background:var(--accent-soft)} /* 上傳按鈕（label）要有外框，跟其他按鈕一樣 */
 .ceph-msg:empty{display:none}.ceph-msg{background:#fff8e1;border-radius:6px;padding:6px 8px;color:#6b5300}
+.ceph-rul{display:flex;flex-wrap:wrap;align-items:center;gap:4px;font-size:13px;font-weight:600}.ceph-rul input{width:70px;padding:3px 6px}.ceph-rul .hint{font-weight:400;font-size:11.5px}
+.ceph-list .cp.opt{border-style:dashed}.ceph-list .cp.opt .dot{border-color:#2196f3}.ceph-list .cp.opt.done .dot{background:#2196f3}
 .ceph-adj{display:flex;gap:10px;font-size:12px;color:var(--muted)}.ceph-adj label{flex:1;display:flex;align-items:center;gap:4px}.ceph-adj input{flex:1;min-width:0;width:0;padding:0;margin:0}
 .ceph-tabs{display:flex;border-bottom:2px solid var(--line,#ddd);gap:2px}.ceph-tabs button{flex:1;border:1px solid var(--line,#ddd);border-bottom:0;border-radius:8px 8px 0 0;background:var(--soft,#f3f5f6);color:var(--muted);font-weight:700;padding:7px 6px;margin-bottom:-2px}
 .ceph-tabs button.on{background:var(--panel,#fff);color:var(--accent);border-color:var(--accent);border-bottom:2px solid var(--panel,#fff)}.ceph-cnt{font-weight:400;font-size:12px}

@@ -2,6 +2,7 @@
 // 兩階段（提高準確度）：
 //   mode "coarse"：整張片子（長邊 1568 px，網頁端已畫上座標格線）→ 16 個點的大概位置
 //   mode "refine"：網頁端從原圖把每個點附近放大裁切（也畫上格線）→ 在放大圖上重新定位，再換算回原圖
+//   mode "ruler"：片子上有 mm 刻度的尺（coarse 時一起找）→ 放大尺的那一段，重新定兩個刻度並數出相隔幾 mm（算 mm 項目用）
 // AI 標的位置只是起點，醫師一定要在畫面上確認、拖曳修正後才計算角度。
 // 金鑰放在 Vercel 環境變數 ANTHROPIC_API_KEY；只有登入治療計劃單的人（Firebase 帳號或認證設備）才能呼叫。
 import Anthropic from "@anthropic-ai/sdk";
@@ -31,6 +32,9 @@ const POINTS = {
   Mo: "上下第一大臼齒的咬合接觸處（近心頰尖咬合的位置），用來定咬合平面",
 };
 
+// 比例尺（選填）：片子上有 mm 刻度的尺，取兩個相隔較遠的長刻度
+const RULER = `片子上如果有 mm 刻度的比例尺（常在鼻根定位桿／鼻托上，或片子邊緣的一段尺規），請取尺上兩個清楚的長刻度（通常每 10 mm 一條長刻度）當 R1、R2：兩點都在刻度線上、沿著尺的方向，盡量相隔遠一點（例如 30～80 mm），並數刻度算出兩點實際相隔幾 mm。`;
+
 const COMMON = `你是協助齒顎矯正醫師做側顱 X 光（lateral cephalogram）描圖的專家助理，熟悉解剖標記點的標準定義。
 - 影像上畫有黃色座標格線，邊緣數字是像素座標（原點在左上角，x 往右、y 往下）。請利用格線精確讀出座標。
 - 先仔細辨認周圍的解剖構造（顱底、蝶鞍、眼眶、上下顎骨輪廓、門牙與臼齒），再決定點的位置；標在骨頭或牙齒的輪廓上，不是軟組織。
@@ -38,7 +42,13 @@ const COMMON = `你是協助齒顎矯正醫師做側顱 X 光（lateral cephalog
 
 const SYS_COARSE = `${COMMON}
 - 這是整張側顱片。請找出指定的每一個點。格式：{"points":{"S":[x,y],...},"facing":"left"或"right","note":"簡短備註"}
-- 每個點都要給座標；看不清楚的也給最可能的位置，並在 note 說明哪些點不確定。facing 是病人臉朝向（臉在圖的左邊就是 "left"）。`;
+- 每個點都要給座標；看不清楚的也給最可能的位置，並在 note 說明哪些點不確定。facing 是病人臉朝向（臉在圖的左邊就是 "left"）。
+- 另外：${RULER}格式加上 "ruler":{"R1":[x,y],"R2":[x,y],"mm":數字}；片子上沒有比例尺或刻度看不清楚就給 "ruler":null。`;
+
+const SYS_RULER = `${COMMON}
+- 這是從側顱片放大裁切、包含比例尺的局部影像。${RULER}
+- 請仔細數兩點之間的小刻度（每格 1 mm）確認距離。座標是這張裁切圖自己的像素座標。
+- 格式：{"points":{"R1":[x,y],"R2":[x,y]},"mm":數字}；如果圖裡其實沒有比例尺，給 {"points":{},"mm":null}。`;
 
 const SYS_REFINE = `${COMMON}
 - 這些是從側顱片放大裁切的局部影像，每張只找一個指定的點。裁切時那個點的大概位置在影像中央附近，但可能有偏差，請依解剖定義找出正確位置。
@@ -53,6 +63,12 @@ const okImg = (im) => im && typeof im.image === "string" && im.image.length < 3_
   && Number(im.width) > 0 && Number(im.height) > 0 && Number(im.width) <= 4000 && Number(im.height) <= 4000;
 // 回傳的座標換成 0～1（相對於該張影像）；超出範圍或格式不對的不回傳
 const norm = (v, W, H) => Array.isArray(v) && v.length >= 2 && isFinite(v[0]) && isFinite(v[1]) && v[0] >= 0 && v[0] <= W && v[1] >= 0 && v[1] <= H ? [v[0] / W, v[1] / H] : null;
+
+const okMm = (v) => isFinite(v) && Number(v) >= 5 && Number(v) <= 300 ? Number(v) : null;
+const rulerOf = (pts, mm, W, H) => {
+  const a = norm(pts?.R1, W, H), b = norm(pts?.R2, W, H), m = okMm(mm);
+  return a && b && m && Math.hypot((a[0] - b[0]) * W, (a[1] - b[1]) * H) > 10 ? { R1: a, R2: b, mm: m } : null;
+};
 
 async function ask(system, content) {
   const response = await client.beta.messages.create({
@@ -99,17 +115,27 @@ export default async function handler(req, res) {
       for (const c of crops) { const v = norm(j.points[c.key], Number(c.width), Number(c.height)); if (v) points[c.key] = v; }
       return res.status(200).json({ points, model: response.model, usage: response.usage });
     }
+    if (body.mode === "ruler") {
+      // 放大的比例尺區域：重新定 R1、R2 並數 mm
+      if (!okImg(body)) return res.status(400).json({ error: "影像格式不正確或太大" });
+      const W = Number(body.width), H = Number(body.height);
+      const { j, response } = await ask(SYS_RULER, [
+        { type: "image", source: { type: "base64", media_type: body.mediaType, data: body.image } },
+        { type: "text", text: `這張裁切圖寬 ${W}、高 ${H} 像素。請找比例尺上的 R1、R2 兩個刻度並回傳兩點相隔的 mm。` },
+      ]);
+      return res.status(200).json({ ruler: rulerOf(j.points, j.mm, W, H), model: response.model, usage: response.usage });
+    }
     // coarse：整張片子
     if (!okImg(body)) return res.status(400).json({ error: "影像格式不正確或太大" });
     const W = Number(body.width), H = Number(body.height);
     const list = Object.entries(POINTS).map(([k, d]) => `- ${k}：${d}`).join("\n");
     const { j, response } = await ask(SYS_COARSE, [
       { type: "image", source: { type: "base64", media_type: body.mediaType, data: body.image } },
-      { type: "text", text: `這張側顱 X 光片寬 ${W} 像素、高 ${H} 像素。請標出以下各點：\n${list}` },
+      { type: "text", text: `這張側顱 X 光片寬 ${W} 像素、高 ${H} 像素。請標出以下各點：\n${list}\n- 比例尺（選填）：${RULER}` },
     ]);
     const points = {};
     for (const k of Object.keys(POINTS)) { const v = norm(j.points[k], W, H); if (v) points[k] = v; }
-    return res.status(200).json({ points, facing: j.facing === "right" ? "right" : "left", note: String(j.note || "").slice(0, 300), model: response.model, usage: response.usage });
+    return res.status(200).json({ points, ruler: rulerOf(j.ruler, j.ruler?.mm, W, H), facing: j.facing === "right" ? "right" : "left", note: String(j.note || "").slice(0, 300), model: response.model, usage: response.usage });
   } catch (e) {
     if (e.status && !(e instanceof Anthropic.APIError)) return res.status(e.status).json({ error: e.message });
     if (e instanceof Anthropic.AuthenticationError) return res.status(500).json({ error: "ANTHROPIC_API_KEY 金鑰無效" });
