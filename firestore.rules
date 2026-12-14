@@ -181,6 +181,11 @@ service cloud.firestore {
       allow write: if isKiosk() || canManage();
       // 一次性登錄連結（face-enroll.html）：不用登入，只能新增還沒登錄過的人，且要同時把連結標成已使用
       allow create: if linkEnrollOK(sid);
+      // 本人用自己的手機登錄（face-enroll.html?self=1）：可以讀自己那一筆（確認是否已登錄），只能新增、不能覆蓋
+      allow get: if isSelf(sid);
+      allow create: if isSelf(sid) && request.resource.data.keys().hasOnly(['staffId', 'emb', 'n', 'at', 'consentAt', 'device'])
+        && request.resource.data.staffId == sid && request.resource.data.device == 'self'
+        && request.resource.data.emb is string && request.resource.data.emb.size() < 100000;
     }
     function linkEnrollOK(sid) {
       let d = request.resource.data;

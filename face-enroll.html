@@ -8,9 +8,13 @@
 <link rel="icon" href="icons/icon-kiosk.svg">
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script>
-// 一次性臉部登錄連結（排班系統「出勤」產生）：face-enroll.html?t=連結代碼
-// 不需要登入；firestore.rules 檢查連結有效（指定人員、未使用、未過期），且這個人還沒登錄過臉部
+// 臉部登錄頁，兩種用法：
+// 1. 一次性連結（排班系統「出勤」產生）：face-enroll.html?t=連結代碼
+//    不需要登入；firestore.rules 檢查連結有效（指定人員、未使用、未過期），且這個人還沒登錄過臉部
+// 2. 本人登入後自行登錄（排班系統提醒還沒登錄臉部的助理）：face-enroll.html?self=1
+//    沿用排班系統的 Google 登入；firestore.rules 只允許新增自己（access 綁定的人員）還沒登錄過的臉部
 window.FIREBASE_CONFIG = {
   apiKey: "AIzaSyDVLHhcdtHGhcP3MpZZooCsx12faOZGkr4",
   authDomain: "assistant-schedular.firebaseapp.com",
@@ -65,7 +69,7 @@ button:disabled{opacity:.4}
   <!-- 讀取連結 -->
   <div id="vLoad"><h1>登錄臉部</h1><div class="spin"></div><p style="text-align:center">讀取連結中…</p></div>
   <!-- 連結無效 -->
-  <div id="vBad" hidden><div class="big">⚠️</div><h1>無法使用這個連結</h1><p id="badMsg"></p><p>請向主管索取新的登錄連結，或到診所打卡機上登錄。</p></div>
+  <div id="vBad" hidden><div class="big">⚠️</div><h1 id="badTitle">無法使用這個連結</h1><p id="badMsg"></p><p id="badHint">請向主管索取新的登錄連結，或到診所打卡機上登錄。</p><div class="row" id="badBack" hidden><button class="primary" data-back>回到排班系統</button></div></div>
   <!-- 說明與同意 -->
   <div id="vIntro" hidden>
     <h1>登錄臉部</h1>
@@ -73,7 +77,7 @@ button:disabled{opacity:.4}
     <p>登錄後就能在診所打卡機用臉部辨識打卡。整個過程約 1 分鐘，<b>請本人操作</b>。</p>
     <p>📱 請在光線充足的地方、拿下口罩，手機拿在臉的正前方。<br>依畫面箭頭依序做出以下 5 個角度：</p>
     <div class="steps"><div><b>●</b>正面</div><div><b>←</b>向左</div><div><b>→</b>向右</div><div><b>↑</b>抬頭</div><div><b>↓</b>低頭</div></div>
-    <p style="font-size:.88rem">只保存臉部特徵值（一串數字），不保存照片。這個連結只能使用一次，有效到 <span id="expAt"></span>。</p>
+    <p style="font-size:.88rem">只保存臉部特徵值（一串數字），不保存照片。<span id="linkNote">這個連結只能使用一次，有效到 <span id="expAt"></span>。</span></p>
     <label class="chk"><input type="checkbox" id="consent"><span>本人已閱讀並同意：診所蒐集本人臉部特徵值，僅用於出勤打卡辨識；離職或本人要求時刪除。（依個人資料保護法，需本人同意）</span></label>
     <div class="row"><button class="primary" id="startBtn">開始登錄</button></div>
   </div>
@@ -89,7 +93,7 @@ button:disabled{opacity:.4}
   <!-- 儲存中 -->
   <div id="vSave" hidden><h1>儲存中</h1><div class="spin"></div></div>
   <!-- 完成 -->
-  <div id="vDone" hidden><div class="big">✅</div><h1 style="text-align:center">登錄完成</h1><p style="text-align:center" id="doneMsg"></p><p style="text-align:center">之後到診所打卡機前，正對鏡頭就能打卡。<br>這個連結已失效，可以關閉頁面。</p></div>
+  <div id="vDone" hidden><div class="big">✅</div><h1 style="text-align:center">登錄完成</h1><p style="text-align:center" id="doneMsg"></p><p style="text-align:center">之後到診所打卡機前，正對鏡頭就能打卡。<br><span id="doneHint">這個連結已失效，可以關閉頁面。</span></p><div class="row" id="doneBack" hidden><button class="primary" data-back>回到排班系統</button></div></div>
   <!-- 失敗（可以重試） -->
   <div id="vFail" hidden><div class="big">😕</div><h1>沒有完成登錄</h1><p id="failMsg" class="msg-err"></p><div class="row"><button class="primary" id="retryBtn">再試一次</button></div></div>
 </div>
@@ -102,6 +106,9 @@ const view=v=>VIEWS.forEach(x=>$(x).hidden=x!==v);
 const MODEL_BASE='https://cdn.jsdelivr.net/npm/@vladmandic/human@3.3.6/models/';
 const SAMPLES=5,REAL=0.5,LIVE=0.5; // 與打卡機相同：5 個角度；防偽門檻用打卡機預設值
 const tok=(/[?&]t=([\w-]+)/.exec(location.search)||[])[1]||'';
+const SELF=!tok&&/[?&]self=1/.test(location.search); // 本人登入後自行登錄
+const backUrl='index.html'+(/[?&]local=/.test(location.search)?location.search.replace(/[?&](self|t)=[^&]*/g,'').replace(/^&/,'?'):'');
+document.addEventListener('click',e=>{if(e.target.closest('[data-back]'))location.href=backUrl;});
 const pad=n=>String(n).padStart(2,'0');
 const fmt=ms=>{const d=new Date(ms);return `${d.getMonth()+1}/${d.getDate()} ${pad(d.getHours())}:${pad(d.getMinutes())}`;};
 let link=null,human=null,stream=null,running=false;
@@ -111,6 +118,17 @@ const src=window.FIREBASE_CONFIG?(()=>{
   firebase.initializeApp(window.FIREBASE_CONFIG);const db=firebase.firestore();
   return {
     async get(){const s=await db.doc('enrollLinks/'+tok).get();return s.exists?s.data():null;},
+    // 本人模式：等排班系統的登入狀態，從 access/{Gmail} 找到綁定的人員
+    async me(){
+      const u=await new Promise(r=>{const off=firebase.auth().onAuthStateChanged(x=>{off();r(x);});});
+      if(!u)return {err:'login'};
+      const a=await db.doc('access/'+String(u.email||'').toLowerCase()).get(),sid=a.exists?a.data().staffId:'';
+      if(!sid)return {err:'nostaff'};
+      const st=await db.doc('staff/'+sid).get(),v=st.exists?st.data():{};
+      const f=await db.doc('faces/'+sid).get();
+      return {staffId:sid,staffName:[v.code,v.name].filter(Boolean).join(' '),has:f.exists};
+    },
+    async saveSelf(sid,emb,n){const now=Date.now();await db.doc('faces/'+sid).set({staffId:sid,emb,n,at:now,consentAt:now,device:'self'});},
     // 臉部資料與「連結已使用」一起寫入（規則要求兩者同時成立）
     async save(sid,emb,n){const now=Date.now(),b=db.batch();
       b.set(db.doc('faces/'+sid),{staffId:sid,emb,n,at:now,consentAt:now,device:'link',link:tok});
@@ -121,6 +139,12 @@ const src=window.FIREBASE_CONFIG?(()=>{
   const read=()=>{try{return JSON.parse(localStorage.getItem(KEY)||'null')||{};}catch(e){return {};}};
   return {
     async get(){return (read().enrollLinks||{})[tok]||null;},
+    async me(){const sid=(/[?&]as=\w+:([\w-]+)/.exec(location.search)||[])[1];if(!sid)return {err:'login'};
+      let r={};try{r=JSON.parse(localStorage.getItem(KEY.replace('clinic_kiosk_','clinic_roster_'))||'{}')||{};}catch(e){}
+      const v=(r.staff||[]).find(x=>x.id===sid);if(!v)return {err:'nostaff'};
+      return {staffId:sid,staffName:[v.code,v.name].filter(Boolean).join(' '),has:!!(read().faces||{})[sid]};},
+    async saveSelf(sid,emb,n){const d=read();if((d.faces||{})[sid])throw Object.assign(new Error('已登錄'),{code:'permission-denied'});
+      const now=Date.now();(d.faces=d.faces||{})[sid]={staffId:sid,emb,n,at:now,consentAt:now,device:'self'};localStorage.setItem(KEY,JSON.stringify(d));},
     async save(sid,emb,n){const d=read(),L=(d.enrollLinks||{})[tok];
       if(!L||L.used||L.exp<Date.now()||L.staffId!==sid)throw Object.assign(new Error('連結無效'),{code:'permission-denied'});
       if((d.faces||{})[sid])throw Object.assign(new Error('已登錄'),{code:'permission-denied'});
@@ -131,6 +155,15 @@ const src=window.FIREBASE_CONFIG?(()=>{
 
 // ---------- 讀取連結 ----------
 (async()=>{
+  if(SELF){
+    const bad=(t,m)=>{$('badTitle').textContent=t;$('badMsg').textContent=m;$('badHint').hidden=true;$('badBack').hidden=false;view('vBad');};
+    let me;try{me=await src.me();}catch(e){console.error(e);bad('無法讀取資料','讀取失敗：'+(e.code||e.message)+'。請確認網路連線後重新整理。');return;}
+    if(me.err==='login'){bad('請先登入','請先在這支手機上用 Google 帳號登入排班系統，再從排班系統進入臉部登錄。');return;}
+    if(me.err==='nostaff'){bad('帳號尚未綁定人員','你的帳號還沒有綁定人員，請聯絡管理者。');return;}
+    if(me.has){$('badBack').hidden=false;$('badHint').hidden=true;$('badTitle').textContent='已經登錄過臉部';$('badMsg').textContent=`${me.staffName} 已經登錄過臉部，不需要再登錄。需要重新登錄請聯絡管理者。`;view('vBad');return;}
+    link={staffId:me.staffId,staffName:me.staffName};
+    $('who').textContent=`👋 ${link.staffName}，你好`;$('linkNote').hidden=true;view('vIntro');return;
+  }
   if(!tok){$('badMsg').textContent='連結不完整，請確認有完整複製。';view('vBad');return;}
   try{link=await src.get();}catch(e){console.error(e);$('badMsg').textContent='讀取失敗：'+(e.code||e.message)+'。請確認網路連線後重新整理。';view('vBad');return;}
   if(!link){$('badMsg').textContent='找不到這個連結，可能已經被作廢。';view('vBad');return;}
@@ -224,11 +257,12 @@ async function runEnroll(){
   if(vecs.length<SAMPLES){fail(Date.now()-t0>=120000?`登錄逾時（停在「${STEPS[vecs.length].lb}」），請再試一次。`:'已取消登錄。');return;}
   view('vSave');
   try{
-    await src.save(link.staffId,JSON.stringify(vecs.map(v=>v.map(x=>Math.round(x*1e4)/1e4))),vecs.length);
+    const emb=JSON.stringify(vecs.map(v=>v.map(x=>Math.round(x*1e4)/1e4)));
+    if(SELF)await src.saveSelf(link.staffId,emb,vecs.length);else await src.save(link.staffId,emb,vecs.length);
     if(stream)stream.getTracks().forEach(t=>{try{t.stop();}catch(e){}});
-    $('doneMsg').textContent=`${link.staffName||''} 的臉部特徵已登錄。`;view('vDone');
+    $('doneMsg').textContent=`${link.staffName||''} 的臉部特徵已登錄。`;if(SELF){$('doneHint').hidden=true;$('doneBack').hidden=false;}view('vDone');
   }catch(e){console.error(e);
-    if(e.code==='permission-denied'){$('badMsg').textContent='連結已失效、過期，或這個人已經登錄過臉部。';view('vBad');}
+    if(e.code==='permission-denied'){$('badMsg').textContent=SELF?'沒有權限登錄，或你已經登錄過臉部。':'連結已失效、過期，或這個人已經登錄過臉部。';if(SELF){$('badTitle').textContent='無法登錄';$('badHint').hidden=true;$('badBack').hidden=false;}view('vBad');}
     else fail('儲存失敗：'+(e.code||e.message)+'。請確認網路連線後再試一次。');}
 }
 </script>

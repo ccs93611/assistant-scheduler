@@ -1561,6 +1561,7 @@ let pevents=[]; // 個人假事件 {id,staffId,kind,date,rel,months,end,child,no
 // 出勤（打卡裝置 kiosk.html 寫入）：只有排班管理以上會載入
 let punches=[]; // 打卡紀錄 {id,staffId,ts,date,src:'kiosk'|'manual',device,photo?,by?,note?,void?}，只載入出勤分頁選擇的月份
 let faceMeta={}; // faces/{staffId} 是否已登錄臉部 {staffId:{at,n}}（特徵值本身不留在網頁）
+let faceLoaded=false,myFace=null; // faceLoaded：faceMeta 已載入（排班管理以上、本機）；myFace：本人是否已登錄（本人權限只讀自己那一筆）
 let devices={}; // 打卡裝置 devices/{uid}={name,approved,at,hwId?,model?}
 let csPend=[],csHist=[]; // 耗材確認：待確認（醫師＝自己的；超級管理員＝全部）、所選月份的紀錄
 let revPunches=[]; // 加班審核分頁用：指定給自己（綁定的人員）審核的加班申請（不限月份）；所有人的申請在「出勤」分頁的「加班申請」
@@ -2097,7 +2098,7 @@ function handleWriteError(e){
 const KIOSK_KEY=LOCAL_KEY.replace('clinic_roster_local_v1','clinic_kiosk_local_v1');
 function loadKioskLocal(){
   try{const d=JSON.parse(localStorage.getItem(KIOSK_KEY)||'null')||{};
-    punches=d.punches||[];faceMeta=Object.fromEntries(Object.entries(d.faces||{}).map(([k,v])=>[k,{at:v.at,n:v.n}]));devices=d.devices||{};hwDevs=d.hw||{};kioskCfg=d.settings||{};
+    punches=d.punches||[];faceLoaded=true;faceMeta=Object.fromEntries(Object.entries(d.faces||{}).map(([k,v])=>[k,{at:v.at,n:v.n}]));devices=d.devices||{};hwDevs=d.hw||{};kioskCfg=d.settings||{};
     tpDevs=JSON.parse(localStorage.getItem(TPDEV_KEY)||'null')||{};tpHws=JSON.parse(localStorage.getItem(TPHW_KEY)||'null')||{};
   }catch(e){}
 }
@@ -2613,7 +2614,7 @@ function start(acc){
     db.collection('access').onSnapshot(snap=>{const m={};snap.docs.forEach(d=>{const v=d.data();if(v.staffId)m[v.staffId]={account:d.id,perm:v.perm,prevPerm:v.prevPerm||null,tp:v.tp||null,cs:v.cs||null,imp:v.imp||null,inv:v.inv||null};if(d.id===email)recheck(v);});if(!isAdmin&&!snap.docs.some(d=>d.id===email))recheck(null);accessLinks=m;renderAll();},e=>console.warn(e));
   }else db.doc('access/'+email).onSnapshot(s=>recheck(s.exists?s.data():null),e=>console.warn(e));
   if(mng){
-    db.collection('faces').onSnapshot(snap=>{const m={};snap.docs.forEach(d=>{const v=d.data();m[d.id]={at:v.at,n:v.n};});faceMeta=m;renderAll();},e=>console.warn(e));
+    db.collection('faces').onSnapshot(snap=>{const m={};snap.docs.forEach(d=>{const v=d.data();m[d.id]={at:v.at,n:v.n};});faceMeta=m;faceLoaded=true;renderAll();},e=>console.warn(e));
     db.collection('devices').onSnapshot(snap=>{devices=docsTo(snap);renderAll();},e=>console.warn(e));
     db.collection('hw').onSnapshot(snap=>{hwDevs=docsTo(snap);renderAll();},e=>console.warn(e));
     db.doc('kiosk/settings').onSnapshot(s=>{kioskCfg=s.exists?clone(s.data()):{};renderAll();
@@ -2621,6 +2622,8 @@ function start(acc){
       const pub=publicKioskRules(kioskCfg);db.doc('kiosk/rules').get().then(r=>{if(JSON.stringify(r.exists?r.data():null)!==JSON.stringify(pub))db.doc('kiosk/rules').set(pub).catch(()=>{});}).catch(()=>{});
     },e=>console.warn(e));
   }else if(sid){
+    // 本人：自己是否已登錄臉部（沒有的話提醒用手機登錄）
+    if(acc.perm==='self')db.doc('faces/'+sid).onSnapshot(s=>{myFace=s.exists;renderAll();},e=>console.warn(e));
     // 僅檢視／本人：自己的打卡（所有月份，畫面上再依月份篩選）與出勤規則
     db.collection('punches').where('staffId','==',sid).onSnapshot(snap=>{punches=snap.docs.map(d=>Object.assign({id:d.id},d.data()));ownPunchLoaded=true;renderAll();},e=>console.warn(e));
     db.doc('kiosk/rules').onSnapshot(s=>{kioskCfg=s.exists?clone(s.data()):{};renderAll();},e=>console.warn(e));
@@ -2739,6 +2742,27 @@ function effPerm(){ // admin = 本機模式或最高管理者（OWNER_EMAILS）�
   const sid=myStaffId();return sid?(accessLinks[sid].perm||'view'):'view';
 }
 function canLeaveFor(sid){if(!platformWrite)return false;const p=effPerm();return p==='admin'||p==='super'||p==='manage'||(p==='self'&&sid&&sid===myStaffId());}
+// 還沒登錄臉部的助理：登入後頂端顯示提醒，並在這次開啟時跳一次對話框，可以用自己的手機直接登錄（face-enroll.html?self=1）
+function needMyFace(){
+  const sid=myStaffId(),s=sid&&byId(sid);
+  if(!s||s.role!=='assistant'||s.active===false)return false;
+  if(!(mode==='live'||(mode==='local'&&SIM_AS)))return false;
+  if(!['self','manage','super'].includes(effPerm()))return false;
+  const has=faceLoaded?!!faceMeta[sid]:myFace;
+  return has===false;
+}
+const faceSelfUrl=()=>'face-enroll.html?self=1'+(mode==='local'&&SIM_AS?location.search.replace(/^\?/,'&'):'');
+function faceNag(b){
+  if(!needMyFace())return;
+  b.insertAdjacentHTML('beforeend',`<div class="banner warn" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">你還沒有登錄臉部，無法在打卡機用臉部辨識打卡。<button class="small primary" data-faceself>用這支手機登錄臉部</button></div>`);
+  if(sessionStorage.getItem('faceAsked'))return;
+  sessionStorage.setItem('faceAsked','1');
+  setTimeout(()=>dialog(`<h3>請登錄臉部</h3>
+    <p>你還沒有登錄臉部，登錄後才能在診所打卡機用臉部辨識打卡。</p>
+    <p>可以直接用<b>這支手機</b>登錄，約 1 分鐘：拿下口罩、在光線充足的地方，依畫面指示拍正面、左、右、抬頭、低頭。</p>
+    <p style="color:var(--sub);font-size:.9rem">現在不方便的話可以按「稍後」，頁面上方會保留提醒。</p>`,()=>{location.href=faceSelfUrl();},'現在登錄',false,'稍後'),300);
+}
+$('banner').addEventListener('click',e=>{if(e.target.closest('[data-faceself]'))location.href=faceSelfUrl();});
 function renderAll(){
   const mi=monthInfo();
   {const p=effPerm();canWrite=platformWrite&&(p==='admin'||p==='super'||p==='manage');}
@@ -2752,6 +2776,7 @@ function renderAll(){
   else if(viewOnly()) b.innerHTML=`<div class="banner">你的權限：${PERMS.view}${myStaffId()?'':'（尚未綁定人員）'}。${byId(myStaffId())?.role==='doctor'?'可以查看班表、自己的請假，以及待你審核的加班。':byId(myStaffId())?.role==='assistant'?'可以查看班表、自己的請假與自己的薪資。':'可以查看班表。'}如需修改，請洽診所管理者。</div>`;
   else if(mode==='local') b.innerHTML='<div class="banner">目前無法連到共用資料庫，資料只會存在這台裝置的瀏覽器裡。</div>';
   else b.innerHTML='';
+  faceNag(b);
   document.querySelectorAll('[data-w]').forEach(el=>el.disabled=!canWrite);
   // 沒有排班權限：定案按鈕直接隱藏（不只是停用）；其他排班按鈕在下方依分頁一起處理
   ['baselineBtn','baselineHint'].forEach(id=>$(id).style.display=canWrite?'':'none');
