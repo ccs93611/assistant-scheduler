@@ -1222,6 +1222,11 @@ body.gated .shell{display:none;}
           <p class="desc">只統計助理。「早+晚」「全天班」是同一天上這些班的天數；「主櫃」「跟診」「流動」是本月擔任該崗位的班數。「基本工時」只算基本診次（加診不計），每班 3.5 小時；助理同一天早、午、晚三班都是基本診時，當日計 10 小時；同一天上滿三班（含加診）另計單日超時 0.5 小時。「合理工時」＝可排班天數 × 8 小時；可排班天數＝期間天數－週日－診所休診日－非營業日－事前請假的日子，事後請假不影響。只計算統計期間內的日期；「加診數」是班表中以「加診」排入的診數；「排班總超時」＝單日超時＋加診數 × 3.5 小時。</p>
           <div class="scroll-x"><table class="list" id="statsTable"></table></div>
         </div>
+        <div class="card">
+          <div class="lv-title-row"><h2 id="lvStatTitle" style="margin:0">休假統計</h2></div>
+          <p class="desc">依上方統計期間，統計每位助理各假別的休假（只列出期間內有人請過的假別），以「天＋診」表示，兩診合計為一天。事前請一整天算一天、只請一診算一診；事後補登依實際診數；家庭照顧假以小時呈現。滑鼠移到數字上可以看實際請假的診數。</p>
+          <div class="scroll-x"><table class="list" id="lvStatTable"></table></div>
+        </div>
       </div>
     </section>
 
@@ -3406,6 +3411,28 @@ function renderStats(mi,counts){
         <td class="num">${c.hours.toFixed(1)}</td><td class="num">${reasonableDays(mi,s.id).toFixed(1)}</td><td class="num">${c.ot?`<span class="pill warn">${c.ot.toFixed(1)}</span>`:'<span style="color:var(--faint)">0</span>'}</td>${(()=>{const x=Math.round((c.hours-reasonableDays(mi,s.id))*10)/10,t=Math.round((Math.max(0,x)+(c.ot||0))*10)/10;const cell=v=>v>0?`<span class="pill warn">${v.toFixed(1)}</span>`:v<0?`<span style="color:var(--faint)">${v.toFixed(1)}</span>`:'<span style="color:var(--faint)">0</span>';const ot=schedOt(c);return `<td class="num">${c.extra?`<span class="pill" style="background:var(--extra);color:var(--extra-ink)">${c.extra}</span>`:'<span style="color:var(--faint)">0</span>'}</td><td class="num" style="white-space:nowrap"><b>${ot?`<span class="pill warn">${fmtHM(ot)}</span>`:'<span style="color:var(--faint)">0</span>'}</b></td>`;})()}
         </tr>`;
     }).join(''):`<tr><td colspan="16" class="empty">尚未建立助理。</td></tr>`)+'</tbody>';
+  renderLeaveStats(mi,list,lbl);
+}
+// 休假統計：統計期間內每位助理各假別，以「天＋診」顯示（u＝診的單位，兩診＝一天）
+// 事前：請兩診以上算一天、一診算一診；事後：依實際診數；家庭照顧假以小時呈現（d＝小時，不併入天＋診）
+function renderLeaveStats(mi,list,lbl){
+  $('lvStatTitle').textContent=`${lbl} 休假統計`;
+  const a=ymd(mi.first),z=ymd(mi.last),FC='家庭照顧假',t={},types=new Set();
+  const add=(sid,ty,d,n)=>{const x=(t[sid]=t[sid]||{})[ty]=(t[sid]?.[ty])||{d:0,n:0};x.d+=d;x.n+=n;types.add(ty);};
+  leaves.forEach(l=>{if(l.date<a||l.date>z)return;const n=(l.shifts||[]).length;if(!n)return;add(l.staffId,l.type||'其他',l.when==='after'?n:Math.min(n,PER_DAY),n);});
+  familyCare.forEach(l=>{if(l.date<a||l.date>z)return;const h=Number(l.hours)||0;if(h)add(l.staffId,FC,h,0);});
+  const order=[...$('lvType-assistant').options].map(o=>o.value);order.splice(order.indexOf('事假')+1,0,FC);
+  const cols=[...types].sort((x,y)=>(order.indexOf(x)+1||99)-(order.indexOf(y)+1||99));
+  const nf=v=>String(Math.round(v*10)/10);
+  const f=u=>{u=Math.round(u*10)/10;const dd=Math.floor(u/PER_DAY+1e-9),r=Math.round((u-dd*PER_DAY)*10)/10;return [dd?dd+'天':'',r?nf(r)+'診':''].filter(Boolean).join('+')||'0';};
+  const zero='<span style="color:var(--faint)">0</span>';
+  $('lvStatTable').innerHTML=`<thead><tr><th>人員</th>${cols.map(c=>`<th class="num">${esc(c)}</th>`).join('')}</tr></thead><tbody>`+
+    (!list.length?`<tr><td colspan="${cols.length+1}" class="empty">尚未建立助理。</td></tr>`:!cols.length?`<tr><td colspan="2" class="empty">這段期間沒有請假紀錄。</td></tr>`:
+    list.map(s=>{const r=t[s.id]||{};
+      const tds=cols.map(c=>{const x=r[c];if(!x)return `<td class="num">${zero}</td>`;
+        if(c===FC)return `<td class="num" style="white-space:nowrap">${nf(x.d)}小時</td>`;
+        return `<td class="num" style="white-space:nowrap" title="${esc(c)} 實際 ${nf(x.n)} 診">${f(x.d)}</td>`;}).join('');
+      return `<tr class="${s.active===false?'inactive':''}"><td><b>${esc(fullName(s))}</b></td>${tds}</tr>`;}).join(''))+'</tbody>';
 }
 
 // ---------- 薪資 ----------
