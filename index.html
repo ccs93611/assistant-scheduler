@@ -1487,7 +1487,7 @@ body.gated .shell{display:none;}
             <div class="field" style="width:190px"><label for="maxDN">助理每月早+晚上限</label><input id="maxDN" type="number" min="0" max="31"></div>
           </div>
           <div class="field" style="margin-bottom:16px"><span class="lb">健保只排這些助理（點名字切換；都不選代表不限制）</span><div class="excl-list" id="nhOnlyRow"></div></div>
-          <div class="banner" style="margin:0 0 18px">自動排班另外遵守：助理當月工時以合理工時為上限並盡量排滿（合理工時＝可排班天數×8；可排班天數＝當月天數－週日－診所休診日－非營業日－事前請假的日子），超過的部分計為加班，最多不超過上方「超時上限」。全天班與早+晚次數會盡量平均分配。同一醫師同一天盡量由同一位助理跟診。手動排班不受這些限制。</div>
+          <div class="banner" style="margin:0 0 18px">自動排班另外遵守：助理當月工時以合理工時為上限並盡量排滿（合理工時＝可排班天數×8；可排班天數＝當月天數－週日－診所休診日－非營業日－事前請假的日子），超過的部分計為加班，最多不超過上方「超時上限」。全天班、早+晚與總晚班次數會盡量平均分配。同一醫師同一天盡量由同一位助理跟診。手動排班不受這些限制。</div>
           <div class="lb" style="font-size:.72rem;color:var(--sub);margin-bottom:4px">營業時段（打勾＝營業時段；取消勾選＝非營業時段，不排班）</div>
           <div class="scroll-x"><table class="matrix" id="openMatrix"></table></div>
         </div>
@@ -4585,7 +4585,7 @@ function renderRulesDoc(){
     <h3>三、盡量做到的偏好 <span class="pill">越前面越優先</span></h3>
     <ol>
       <li>助理工時盡量不超過合理工時（不得已才用加班補足）。</li>
-      <li>全天班和早+晚次數盡量平均分配。</li>
+      <li>全天班、早+晚、總晚班次數盡量平均分配。</li>
       <li>同一醫師同一天，盡量由同一位助理跟診；同一位助理同一天跟診時，也盡量都跟同一位醫師。</li>
       <li>主櫃不連貫時，由當天全天班的助理整天擔任主櫃（原本在副櫃、流動、健保或跟診都可以；不破壞醫師的跟診連貫）。</li>
       <li>同一位助理同一天，盡量待在同一個位置（主櫃、副櫃、流動、健保），不在不同位置間來回換。</li>
@@ -4847,11 +4847,11 @@ function autoSchedule(fillOnly){
     const ex=overBy(id,idxOf(key),dayHours(cur.length+1)-dayHours(cur.length));
     return ex>1e-9?1e6+1000*ex:0; // 優先度高於全天班、早+晚的平均分配
   };
-  // ---- 規則 3、4：每月全天班、早+晚 次數上限，並盡量平均 ----
+  // ---- 規則 3、4：每月全天班、早+晚 次數上限，並盡量平均（總晚班次數也盡量平均） ----
   const MAXF=Number.isFinite(cfg.maxFullDays)?cfg.maxFullDays:10, MAXDN=Number.isFinite(cfg.maxDN)?cfg.maxDN:2;
   const comboOf=a=>a.length===3?'full':(a.length===2&&a[0]==='day'&&a[1]==='night')?'dn':null;
-  const cnt={};assts.forEach(a=>cnt[a.id]={full:0,dn:0});
-  mi.dates.forEach(({wk,dow})=>assts.forEach(a=>{const c=comboOf(setOn(wk,dow,a.id));if(c)cnt[a.id][c]++;}));
+  const cnt={};assts.forEach(a=>cnt[a.id]={full:0,dn:0,night:0});
+  mi.dates.forEach(({wk,dow})=>assts.forEach(a=>{const on=setOn(wk,dow,a.id),c=comboOf(on);if(c)cnt[a.id][c]++;if(on.includes('night'))cnt[a.id].night++;}));
   const asstOk=(id,wk,dow,key,shId)=>{
     if(!cnt[id])return true;
     const cur=setOn(wk,dow,id);if(cur.includes(shId))return false;
@@ -4862,15 +4862,19 @@ function autoSchedule(fillOnly){
     return hoursOk(id,idxOf(key),dayHours(nxt.length)-dayHours(cur.length));
   };
   const comboAfter=(id,wk,dow,shId)=>{const cur=setOn(wk,dow,id);return comboOf(SHIFTS.map(x=>x.id).filter(x=>cur.includes(x)||x===shId));};
-  // 平均分配：會多出全天班（或早+晚）的人，若次數已高於目前最少的人，就排在後面（優先度高於規則 5、6）
-  const actA=activeStaff('assistant').filter(x=>cnt[x.id]).map(x=>x.id);
+  // 平均分配：會多出全天班（或早+晚、晚班）的人，若次數已高於目前最少的人，就排在後面（優先度高於規則 5、6）
+  // 教育中的助理不自動排，不列入「最少的人」
+  const actA=activeStaff('assistant').filter(x=>cnt[x.id]&&!isTraining(x.id)).map(x=>x.id);
   const minOf=k=>actA.length?Math.min(...actA.map(i=>cnt[i][k])):0;
-  const balance=(id,wk,dow,shId)=>{if(!cnt[id])return 0;const c=comboAfter(id,wk,dow,shId);if(!c)return 0;return 10000*Math.max(0,cnt[id][c]-minOf(c));};
+  const balance=(id,wk,dow,shId)=>{if(!cnt[id])return 0;let p=0;const c=comboAfter(id,wk,dow,shId);
+    if(c)p+=10000*Math.max(0,cnt[id][c]-minOf(c));
+    if(shId==='night')p+=10000*Math.max(0,cnt[id].night-minOf('night'));
+    return p;};
   const commit=(id,wk,dow,key,shId,cur,pi)=>{ // cur = 加入前當天的班別
     month[id]=(month[id]||0)+1;(posN[id]=posN[id]||[0,0,0,0,0])[pi]++;
     if(!cnt[id])return;
     const c0=comboOf(cur),c1=comboOf(setOn(wk,dow,id));
-    if(c0)cnt[id][c0]--;if(c1)cnt[id][c1]++;
+    if(c0)cnt[id][c0]--;if(c1)cnt[id][c1]++;if(shId==='night')cnt[id].night++;
     H[id][idxOf(key)]=dayHours(basicOn(wk,dow,id));
   };
   const baseOk=(s,cell,wk,dow,key,sh)=>!cell.some(a=>a.includes(s.id))&&!onLeave(s.id,key,sh.id)&&
@@ -4991,7 +4995,7 @@ function autoSchedule(fillOnly){
         if(!asstOk(a.id,wk,dow,key,sh.id))return;
         const pi=(!ppl(cell[1]).length&&!isExcluded(1,a.id))?1:(!isExcluded(3,a.id)?3:(!isExcluded(1,a.id)?1:-1));
         if(pi<0)return;
-        const score=ppl(cell.flat()).length*10+(cur.length?0:1)+(hash(a.id+key+sh.id)&7)/100;
+        const score=ppl(cell.flat()).length*10+(cur.length?0:1)+(sh.id==='night'?15*Math.max(0,cnt[a.id].night-minOf('night')):0)+(hash(a.id+key+sh.id)&7)/100;
         if(!best||score<best.score)best={wk,dow,key,sh,ck,cell,pi,cur,score};
       }));
       if(!best){const d=limitOf(a.id)-sumOf(a.id);if(d>=3)short.push(`${a.code||a.name} 差 ${fmtH(d)}h`);break;}
