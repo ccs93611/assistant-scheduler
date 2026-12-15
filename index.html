@@ -606,11 +606,10 @@ table.duty-table th.duty-grp{background:var(--slot); padding:4px 6px; font-weigh
 table.duty-table th.duty-grp span{writing-mode:vertical-rl; letter-spacing:.2em;}
 table.duty-table th.duty-name{text-align:left; font-weight:600; color:var(--ink); white-space:normal; min-width:150px; max-width:240px; background:var(--panel);}
 table.duty-table th.duty-name small{display:block; font-weight:400; color:var(--sub); font-size:.7rem;}
-table.duty-table tr.duty-last td,table.duty-table tr.duty-last th,table.duty-table th.duty-freq.duty-end{border-bottom:2px solid var(--sub);}
-table.duty-table th.duty-freq{font-weight:400; color:var(--sub); font-size:.72rem; background:var(--panel); vertical-align:middle; padding:4px 6px;}
-table.duty-table tr.duty-c-blue td:not(.duty-off),table.duty-table tr.duty-c-blue th.duty-name,table.duty-table tr.duty-c-blue th.duty-freq{background:color-mix(in srgb,#5b8fd6 16%,var(--panel));}
-table.duty-table tr.duty-c-orange td:not(.duty-off),table.duty-table tr.duty-c-orange th.duty-name,table.duty-table tr.duty-c-orange th.duty-freq{background:color-mix(in srgb,#f0a050 18%,var(--panel));}
-table.duty-table tr.duty-c-yellow td:not(.duty-off),table.duty-table tr.duty-c-yellow th.duty-name,table.duty-table tr.duty-c-yellow th.duty-freq{background:color-mix(in srgb,#f5d020 32%,var(--panel));}
+table.duty-table tr.duty-last td,table.duty-table tr.duty-last th{border-bottom:2px solid var(--sub);}
+table.duty-table tr.duty-c-blue td:not(.duty-off),table.duty-table tr.duty-c-blue th.duty-name{background:color-mix(in srgb,#5b8fd6 16%,var(--panel));}
+table.duty-table tr.duty-c-orange td:not(.duty-off),table.duty-table tr.duty-c-orange th.duty-name{background:color-mix(in srgb,#f0a050 18%,var(--panel));}
+table.duty-table tr.duty-c-yellow td:not(.duty-off),table.duty-table tr.duty-c-yellow th.duty-name{background:color-mix(in srgb,#f5d020 32%,var(--panel));}
 table.duty-table td.duty-cell{font-weight:600; min-width:38px;}
 table.duty-table td.duty-ed{cursor:pointer;} table.duty-table td.duty-ed:hover{outline:2px solid var(--accent); outline-offset:-2px;}
 .duty-me{background:var(--accent); color:var(--accent-ink); border-radius:3px; padding:0 2px; font-weight:700;}
@@ -1197,7 +1196,8 @@ body.gated .shell{display:none;}
       <div class="stack">
         <div class="card">
           <div class="lv-title-row"><button type="button" class="small" id="dutyPrev" aria-label="上個月">◀</button><h2 id="dutyTitle" style="margin:0">工作安排</h2><button type="button" class="small" id="dutyNext" aria-label="下個月">▶</button>
-            <button class="primary" id="dutyAutoBtn" style="margin-left:12px">自動分配</button><button id="dutyEditBtn">編輯項目</button><span class="lv-range" id="dutyInfo"></span></div>
+            <button class="primary" id="dutyAutoBtn" style="margin-left:12px">自動分配</button><button id="dutyEditBtn">編輯項目</button><button id="dutyPubBtn">發布</button><span class="lv-range" id="dutyInfo"></span></div>
+          <p class="hint" id="dutyPubNote" hidden style="margin:6px 0 0"></p>
           <p class="desc">每天的清潔與開關機工作由誰負責。「自動分配」依班表分配，規則請看「排班表 ▾ <a href="#" data-gotab="dutyrules">工作安排規則</a>」；點格子可以手動修改。灰色是休診日；<span class="duty-me">粗體底色</span>是你自己。</p>
           <div class="scroll-x"><table class="duty-table" id="dutyTable"></table></div>
         </div>
@@ -6029,8 +6029,10 @@ function dutyVtSync(){
 let dutyData={};
 const DUTY_LOCAL=LOCAL_KEY+'_duty';
 const dutyGet=ym=>{if(mode==='local'){try{return (JSON.parse(localStorage.getItem(DUTY_LOCAL)||'{}')[ym])||{};}catch(e){return {};}}return dutyData[ym]||{};};
-async function dutySave(ym,a){
-  const v={a,vt:dutyVt(),updatedAt:Date.now(),updatedBy:myDisplayName()};
+// 發布：pub true＝所有人都看得到；false＝只有排班管理以上看得到。舊資料沒有 pub 欄位，視為已發布；新的月份第一次存檔時是未發布
+const dutyPub=ym=>{const m=dutyGet(ym);return !!m.a&&m.pub!==false;};
+async function dutySave(ym,a,patch){
+  const o=dutyGet(ym),v=Object.assign({a,vt:dutyVt(),updatedAt:Date.now(),updatedBy:myDisplayName(),pub:o.a?o.pub!==false:false},o.pubAt?{pubAt:o.pubAt,pubBy:o.pubBy||''}:{},patch||{});
   if(mode==='local'){let m={};try{m=JSON.parse(localStorage.getItem(DUTY_LOCAL)||'{}');}catch(e){}m[ym]=v;localStorage.setItem(DUTY_LOCAL,JSON.stringify(m));renderAll();return;}
   dutyData[ym]=v;renderAll();await db.doc('duty/'+ym).set(v);
 }
@@ -6079,18 +6081,28 @@ function dutyAuto(all){
 function renderDuty(mi){
   const tasks=dutyTasks(),a=dutyGet(mi.ym).a||{},me=myStaffId(),ed=canWrite;
   $('dutyTitle').textContent=`${mi.label} 工作安排`;
-  $('dutyAutoBtn').hidden=$('dutyEditBtn').hidden=!ed;
-  const meta=dutyGet(mi.ym);$('dutyInfo').textContent=meta.updatedAt?`最後修改：${meta.updatedBy||''} ${fmtAt(meta.updatedAt)}`:'';
-  const head=`<thead><tr><th colspan="3" class="duty-item">項目</th>${mi.dates.map(x=>`<th class="duty-d${dutyOff(x)?' duty-off':''}${x.dow===5?' duty-sat':''}">${x.d.getDate()}<small>${DAYS[x.dow]}</small></th>`).join('')}</tr></thead>`;
-  const fq=t=>[t.firstN>0?`月初 ${t.firstN} 天`:'',t.freq?`每週 ${t.freq} 次`:''].filter(Boolean).join('・');
+  $('dutyAutoBtn').hidden=$('dutyEditBtn').hidden=$('dutyPubBtn').hidden=!ed;
+  const meta=dutyGet(mi.ym),pub=dutyPub(mi.ym);$('dutyInfo').textContent=meta.updatedAt?`最後修改：${meta.updatedBy||''} ${fmtAt(meta.updatedAt)}`:'';
+  $('dutyPubBtn').textContent=pub?'取消發布':'發布';$('dutyPubBtn').classList.toggle('primary',!pub);
+  const pn=ed?(pub?`已發布${meta.pubAt?`（${esc(meta.pubBy||'')} ${fmtAt(meta.pubAt)}）`:''}，所有人都看得到；之後的修改會直接更新。`:'尚未發布：目前只有排班管理以上看得到，排好後按「發布」讓所有人看到。'):'';
+  $('dutyPubNote').hidden=!pn;$('dutyPubNote').innerHTML=pn;$('dutyPubNote').classList.toggle('att-bad',ed&&!pub);
+  // 還沒發布的月份：其他人只看到提示
+  if(!ed&&!pub){$('dutyInfo').textContent='';$('dutyTable').innerHTML=`<tbody><tr><td class="att-mute" style="padding:12px">${mi.label}工作安排尚未發布，管理者發布後就能看到。</td></tr></tbody>`;return;}
+  const head=`<thead><tr><th colspan="2" class="duty-item">項目</th>${mi.dates.map(x=>`<th class="duty-d${dutyOff(x)?' duty-off':''}${x.dow===5?' duty-sat':''}">${x.d.getDate()}<small>${DAYS[x.dow]}</small></th>`).join('')}</tr></thead>`;
+  const cell=(t,x,ids,span,note)=>`<td class="duty-cell${ed?' duty-ed':''}" data-duty="${esc(t.id)}|${x.d.getDate()}" data-date="${x.key}"${span>1?` colspan="${span}"`:''}${note?` title="${note}"`:''}>${ids.map(id=>`<span class="${id===me?'duty-me':''}">${esc(byId(id)?.code||'?')}</span>`).join('.')}</td>`;
+  // 每週 1 次的項目：同一週週一到週六合併成一格（週日休診時另外一格灰色）；格子裡是那一週負責的人
+  const weekly=t=>{const pick=new Map(dutyDays(t,mi).map(x=>[x.wk,x]));let h='';const W=[];
+    mi.dates.forEach(x=>{const last=W[W.length-1];if(x.dow===6&&dutyOff(x)){W.push({off:true,L:[x]});return;}if(last&&!last.off&&last.wk===x.wk)last.L.push(x);else W.push({wk:x.wk,L:[x]});});
+    W.forEach(w=>{if(w.off){h+='<td class="duty-off"></td>';return;}
+      const open=w.L.filter(x=>!dutyOff(x));if(!open.length){h+=`<td class="duty-off"${w.L.length>1?` colspan="${w.L.length}"`:''}></td>`;return;}
+      const has=open.filter(x=>(a[t.id+'|'+x.d.getDate()]||[]).length),x=has[0]||pick.get(w.wk)||open[0];
+      const ids=[...new Set(has.flatMap(z=>a[t.id+'|'+z.d.getDate()]))];
+      h+=cell(t,x,ids,w.L.length,ids.length?`排在 ${x.d.getMonth()+1}/${x.d.getDate()}（${DAYS[x.dow]}）`:'');});
+    return h;};
   const body=DUTY_GROUPS.map(([g,gl])=>{const L=tasks.filter(t=>(t.g||'pre')===g);if(!L.length)return '';
-    // 頻率欄：同一組裡相鄰、頻率相同的項目合併成一格（每天的項目留空）
-    const span=L.map((t,i)=>{const v=fq(t);if(!v)return 1;if(i&&fq(L[i-1])===v)return 0;let n=1;while(i+n<L.length&&fq(L[i+n])===v)n++;return n;});
-    const fcell=(t,i)=>span[i]?`<th class="duty-freq${i+span[i]===L.length?' duty-end':''}"${span[i]>1?` rowspan="${span[i]}"`:''}>${esc(fq(t))}</th>`:'';
-    return L.map((t,i)=>`<tr class="duty-row${t.color?' duty-c-'+t.color:''}${i===L.length-1?' duty-last':''}">${i?'':`<th rowspan="${L.length}" class="duty-grp"><span>${esc(gl)}</span></th>`}<th class="duty-name">${esc(t.name)}</th>${fcell(t,i)}`+
-      mi.dates.map(x=>{if(dutyOff(x))return '<td class="duty-off"></td>';const ids=a[t.id+'|'+x.d.getDate()]||[];
-        return `<td class="duty-cell${ed?' duty-ed':''}" data-duty="${esc(t.id)}|${x.d.getDate()}" data-date="${x.key}">${ids.map(id=>`<span class="${id===me?'duty-me':''}">${esc(byId(id)?.code||'?')}</span>`).join('.')}</td>`;}).join('')+'</tr>').join('');}).join('');
-  $('dutyTable').innerHTML=head+'<tbody>'+(body||`<tr><td class="att-mute" colspan="${mi.dates.length+3}">還沒有工作項目${ed?'，按「編輯項目」新增':''}</td></tr>`)+'</tbody>';
+    return L.map((t,i)=>`<tr class="duty-row${t.color?' duty-c-'+t.color:''}${i===L.length-1?' duty-last':''}">${i?'':`<th rowspan="${L.length}" class="duty-grp"><span>${esc(gl)}</span></th>`}<th class="duty-name">${esc(t.name)}${t.freq||t.firstN>0?`<small>${[t.firstN>0?`月初 ${t.firstN} 天`:'',t.freq?`每週 ${t.freq} 次`:''].filter(Boolean).join('・')}</small>`:''}</th>`+
+      (t.freq===1?weekly(t):mi.dates.map(x=>dutyOff(x)?'<td class="duty-off"></td>':cell(t,x,a[t.id+'|'+x.d.getDate()]||[])).join(''))+'</tr>').join('');}).join('');
+  $('dutyTable').innerHTML=head+'<tbody>'+(body||`<tr><td class="att-mute" colspan="${mi.dates.length+2}">還沒有工作項目${ed?'，按「編輯項目」新增':''}</td></tr>`)+'</tbody>';
 }
 // 工作安排規則頁（排班表 ▾ 工作安排規則）：依目前的工作項目即時產生
 function renderDutyRules(){
@@ -6186,6 +6198,14 @@ function dutyEditTasks(){
 document.addEventListener('click',e=>{const a=e.target.closest('[data-gotab]');if(!a)return;e.preventDefault();prefs.tab=a.dataset.gotab;savePrefs();renderAll();window.scrollTo(0,0);});
 $('dutyTable').addEventListener('click',e=>{const td=e.target.closest('td.duty-ed');if(td)dutyCellEdit(td);});
 $('dutyEditBtn').addEventListener('click',dutyEditTasks);
+$('dutyPubBtn').addEventListener('click',()=>{
+  if(!canWrite)return;const mi=monthInfo(),pub=dutyPub(mi.ym),a=dutyGet(mi.ym).a||{};
+  if(!pub&&!Object.keys(a).length){toast('這個月還沒有分配任何工作，請先分配再發布。','warn');return;}
+  dialog(pub?`<h3>取消發布・${mi.label}工作安排</h3><p>取消後，排班管理以下的人就看不到這個月的工作安排，直到再次發布。</p>`
+    :`<h3>發布・${mi.label}工作安排</h3><p>發布後所有人都看得到這個月的工作安排；之後的修改也會直接更新給大家看。</p>`,()=>{
+    dutySave(mi.ym,a,pub?{pub:false}:{pub:true,pubAt:Date.now(),pubBy:myDisplayName()}).then(()=>toast(pub?'已取消發布。':'已發布工作安排。')).catch(e=>{console.error(e);toast('儲存失敗：'+(e.code==='permission-denied'?'沒有權限':e.message),'warn');});
+  },pub?'取消發布':'發布');
+});
 $('dutyAutoBtn').addEventListener('click',()=>{
   if(!canWrite)return;const mi=monthInfo();
   dialog(`<h3>自動分配・${mi.label}</h3><p>依班表分配：開診前的工作給當天有早班的助理、收診後給當天有晚班的助理（那天沒有晚班時給最後一班）、開診後給當天有上班的助理；「優先全天」的項目先給當天上最多班的人；其餘輪流平均分配。</p>
