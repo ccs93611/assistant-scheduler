@@ -216,7 +216,7 @@ table.grid{border-collapse:collapse; width:100%; min-width:1000px;}
 .grid tr > :first-child{border-left:none;}
 .grid thead th,.grid td.slot,.grid td.closed{border-left:2px solid var(--day-line); border-right:2px solid var(--day-line);} /* 日與日之間的分隔線 */
 .grid tr > :last-child{border-right:none;}
-.grid thead th{background:var(--accent-soft); font-weight:500; text-align:center; padding:4px 3px; font-size:.72rem; line-height:1.3;}
+.grid thead th{background:color-mix(in srgb,var(--accent-soft) 45%,var(--slot)); font-weight:500; text-align:center; padding:4px 3px; font-size:.72rem; line-height:1.3;}
 .grid thead th.out{color:var(--faint);}
 .grid thead th.today{box-shadow:inset 0 -3px 0 var(--accent);}
 .hol-scroll{overflow:auto; border:1px solid var(--line); border-radius:8px;} /* 不設 overscroll-behavior:contain，否則滑鼠在列表上時滾輪無法帶動整頁 */
