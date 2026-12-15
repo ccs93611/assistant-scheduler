@@ -606,10 +606,11 @@ table.duty-table th.duty-grp{background:var(--slot); padding:4px 6px; font-weigh
 table.duty-table th.duty-grp span{writing-mode:vertical-rl; letter-spacing:.2em;}
 table.duty-table th.duty-name{text-align:left; font-weight:600; color:var(--ink); white-space:normal; min-width:150px; max-width:240px; background:var(--panel);}
 table.duty-table th.duty-name small{display:block; font-weight:400; color:var(--sub); font-size:.7rem;}
-table.duty-table tr.duty-last td,table.duty-table tr.duty-last th{border-bottom:2px solid var(--sub);}
-table.duty-table tr.duty-c-blue td:not(.duty-off),table.duty-table tr.duty-c-blue th.duty-name{background:color-mix(in srgb,#5b8fd6 16%,var(--panel));}
-table.duty-table tr.duty-c-orange td:not(.duty-off),table.duty-table tr.duty-c-orange th.duty-name{background:color-mix(in srgb,#f0a050 18%,var(--panel));}
-table.duty-table tr.duty-c-yellow td:not(.duty-off),table.duty-table tr.duty-c-yellow th.duty-name{background:color-mix(in srgb,#f5d020 32%,var(--panel));}
+table.duty-table tr.duty-last td,table.duty-table tr.duty-last th,table.duty-table th.duty-freq.duty-end{border-bottom:2px solid var(--sub);}
+table.duty-table th.duty-freq{font-weight:400; color:var(--sub); font-size:.72rem; background:var(--panel); vertical-align:middle; padding:4px 6px;}
+table.duty-table tr.duty-c-blue td:not(.duty-off),table.duty-table tr.duty-c-blue th.duty-name,table.duty-table tr.duty-c-blue th.duty-freq{background:color-mix(in srgb,#5b8fd6 16%,var(--panel));}
+table.duty-table tr.duty-c-orange td:not(.duty-off),table.duty-table tr.duty-c-orange th.duty-name,table.duty-table tr.duty-c-orange th.duty-freq{background:color-mix(in srgb,#f0a050 18%,var(--panel));}
+table.duty-table tr.duty-c-yellow td:not(.duty-off),table.duty-table tr.duty-c-yellow th.duty-name,table.duty-table tr.duty-c-yellow th.duty-freq{background:color-mix(in srgb,#f5d020 32%,var(--panel));}
 table.duty-table td.duty-cell{font-weight:600; min-width:38px;}
 table.duty-table td.duty-ed{cursor:pointer;} table.duty-table td.duty-ed:hover{outline:2px solid var(--accent); outline-offset:-2px;}
 .duty-me{background:var(--accent); color:var(--accent-ink); border-radius:3px; padding:0 2px; font-weight:700;}
@@ -5998,12 +5999,19 @@ const DUTY_DEFAULT=[
   {id:'dt7',name:'Call 牙統 P3 回診',g:'open',n:1,freq:0,firstN:5},{id:'dt8',name:'午晚診坐櫃台（值班）',g:'open',n:1,freq:0},
   {id:'dt9',name:'打掃廁所',g:'post',n:1,freq:0,link:{t:'diff',id:'dt10'}},{id:'dt10',name:'收集垃圾',g:'post',n:1,freq:0,link:{t:'diff',id:'dt9'}},
   {id:'dt11',name:'設備關機（燈、空調、空壓機、X光機、吸唾機、RO機）',g:'post',n:1,freq:0,link:{t:'same',id:'dt12'}},{id:'dt12',name:'診療椅、電腦關機、管線消毒、放氣、拆膠膜',g:'post',n:1,freq:0,link:{t:'same',id:'dt11'}},
-  {id:'dt13',name:'掃地',g:'post',n:1,freq:2,color:'orange'},{id:'dt14',name:'二樓整理',g:'post',n:1,freq:0,full:true},
+  {id:'dt13',name:'掃地',g:'post',n:1,freq:2,color:'orange'},
   {id:'dt15',name:'拖地',g:'post',n:1,freq:1,color:'orange'},{id:'dt16',name:'擦拭（架子、桌面、玻璃）',g:'post',n:1,freq:3,color:'orange'},
+  {id:'dt14',name:'二樓整理',g:'post',n:1,freq:0,full:true},
 ];
 // 已經存過的項目（舊版沒有 firstN、link 欄位）：預設項目補上月初天數與搭配規則；在「編輯項目」存過一次後就以存下的為準
 const DUTY_FILL=Object.fromEntries(DUTY_DEFAULT.map(t=>[t.id,{firstN:t.firstN||0,link:t.link||null}]));
-const dutyTasks=()=>Array.isArray(cfg.dutyTasks)?cfg.dutyTasks.map(t=>{const d=DUTY_FILL[t.id];if(!d||('firstN' in t&&'link' in t))return t;const o=Object.assign({},t);if(!('firstN' in o))o.firstN=d.firstN;if(!('link' in o))o.link=d.link;return o;}):DUTY_DEFAULT;
+// 舊版存下的項目順序：「二樓整理」移到收診後工作最下方
+const dutyTasks=()=>{if(!Array.isArray(cfg.dutyTasks))return DUTY_DEFAULT;
+  const old=cfg.dutyTasks.some(t=>DUTY_FILL[t.id]&&!('firstN' in t&&'link' in t));
+  let L=cfg.dutyTasks.map(t=>{const d=DUTY_FILL[t.id];if(!d||('firstN' in t&&'link' in t))return t;const o=Object.assign({},t);if(!('firstN' in o))o.firstN=d.firstN;if(!('link' in o))o.link=d.link;return o;});
+  const i=L.findIndex(t=>t.id==='dt14');
+  if(old&&i>=0&&(L[i].g||'pre')==='post'){const t=L[i];L=L.filter(x=>x!==t);let j=-1;L.forEach((x,k)=>{if((x.g||'pre')==='post')j=k;});L.splice(j+1,0,t);}
+  return L;};
 // 搭配規則：link {t:'same' 排同樣的人／'diff' 排不同人, id 另一個項目}；雙向生效，對方項目不存在時忽略
 function dutyRel(tasks){
   const ids=new Set(tasks.map(t=>t.id)),r={};
@@ -6073,12 +6081,16 @@ function renderDuty(mi){
   $('dutyTitle').textContent=`${mi.label} 工作安排`;
   $('dutyAutoBtn').hidden=$('dutyEditBtn').hidden=!ed;
   const meta=dutyGet(mi.ym);$('dutyInfo').textContent=meta.updatedAt?`最後修改：${meta.updatedBy||''} ${fmtAt(meta.updatedAt)}`:'';
-  const head=`<thead><tr><th colspan="2" class="duty-item">項目</th>${mi.dates.map(x=>`<th class="duty-d${dutyOff(x)?' duty-off':''}${x.dow===5?' duty-sat':''}">${x.d.getDate()}<small>${DAYS[x.dow]}</small></th>`).join('')}</tr></thead>`;
+  const head=`<thead><tr><th colspan="3" class="duty-item">項目</th>${mi.dates.map(x=>`<th class="duty-d${dutyOff(x)?' duty-off':''}${x.dow===5?' duty-sat':''}">${x.d.getDate()}<small>${DAYS[x.dow]}</small></th>`).join('')}</tr></thead>`;
+  const fq=t=>[t.firstN>0?`月初 ${t.firstN} 天`:'',t.freq?`每週 ${t.freq} 次`:''].filter(Boolean).join('・');
   const body=DUTY_GROUPS.map(([g,gl])=>{const L=tasks.filter(t=>(t.g||'pre')===g);if(!L.length)return '';
-    return L.map((t,i)=>`<tr class="duty-row${t.color?' duty-c-'+t.color:''}${i===L.length-1?' duty-last':''}">${i?'':`<th rowspan="${L.length}" class="duty-grp"><span>${esc(gl)}</span></th>`}<th class="duty-name">${esc(t.name)}${t.freq||t.firstN>0?`<small>${[t.firstN>0?`月初 ${t.firstN} 天`:'',t.freq?`每週 ${t.freq} 次`:''].filter(Boolean).join('・')}</small>`:''}</th>`+
+    // 頻率欄：同一組裡相鄰、頻率相同的項目合併成一格（每天的項目留空）
+    const span=L.map((t,i)=>{const v=fq(t);if(!v)return 1;if(i&&fq(L[i-1])===v)return 0;let n=1;while(i+n<L.length&&fq(L[i+n])===v)n++;return n;});
+    const fcell=(t,i)=>span[i]?`<th class="duty-freq${i+span[i]===L.length?' duty-end':''}"${span[i]>1?` rowspan="${span[i]}"`:''}>${esc(fq(t))}</th>`:'';
+    return L.map((t,i)=>`<tr class="duty-row${t.color?' duty-c-'+t.color:''}${i===L.length-1?' duty-last':''}">${i?'':`<th rowspan="${L.length}" class="duty-grp"><span>${esc(gl)}</span></th>`}<th class="duty-name">${esc(t.name)}</th>${fcell(t,i)}`+
       mi.dates.map(x=>{if(dutyOff(x))return '<td class="duty-off"></td>';const ids=a[t.id+'|'+x.d.getDate()]||[];
         return `<td class="duty-cell${ed?' duty-ed':''}" data-duty="${esc(t.id)}|${x.d.getDate()}" data-date="${x.key}">${ids.map(id=>`<span class="${id===me?'duty-me':''}">${esc(byId(id)?.code||'?')}</span>`).join('.')}</td>`;}).join('')+'</tr>').join('');}).join('');
-  $('dutyTable').innerHTML=head+'<tbody>'+(body||`<tr><td class="att-mute" colspan="${mi.dates.length+2}">還沒有工作項目${ed?'，按「編輯項目」新增':''}</td></tr>`)+'</tbody>';
+  $('dutyTable').innerHTML=head+'<tbody>'+(body||`<tr><td class="att-mute" colspan="${mi.dates.length+3}">還沒有工作項目${ed?'，按「編輯項目」新增':''}</td></tr>`)+'</tbody>';
 }
 // 工作安排規則頁（排班表 ▾ 工作安排規則）：依目前的工作項目即時產生
 function renderDutyRules(){
