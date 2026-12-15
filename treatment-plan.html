@@ -200,7 +200,7 @@ tr.drop-after td{box-shadow:inset 0 -3px 0 var(--accent)}
 .blx-hc:hover:not(:disabled){border-color:var(--accent)}.blx-hc:disabled{opacity:.55;cursor:default}
 .blx-hc img{height:32px;width:auto;flex:none}.blx-hc small{display:block;color:var(--muted);font-size:11px}.blx-hc .ph{color:var(--muted)}
 .modal.bhc-modal{max-width:min(1060px,100%)}.modal.stm-modal{max-width:min(1000px,100%)}
-.stm-pick{overflow-x:auto}.stm-pick th.stm-d{font-size:13px;padding:5px 4px}.stm-pick th.stm-pl{font-size:11px;font-weight:600;background:#fff;color:var(--muted)}
+.stm-pick{overflow-x:auto}.stm-pick th.stm-d{font-size:13px;padding:5px 4px}.stm-pick th.stm-d small{font-weight:400;font-size:11px;opacity:.85}.stm-pick th.stm-pl{font-size:11px;font-weight:600;background:#fff;color:var(--muted)}
 .stm-pick th.stm-sf{font-size:10.5px;background:#f4f4f4;font-weight:600}.stm-pick td.im img{height:84px}.stm-pick td.na{color:#bbb}
 .stm-pick td .bhc-b{font-size:11px;padding:4px 3px;white-space:nowrap}.stm-pick tbody tr:nth-child(even) td{background:#e9f6f0}
 .blx-hc.stm-btn img{height:38px}
@@ -1270,16 +1270,43 @@ const itemPaid=(p,id,exceptPay)=>p.payments.filter(x=>x.itemId===id&&x!==exceptP
 // 美國Hiossen植體：治療內容改為選擇平台／直徑與長度
 const HIOSSEN='美國Hiossen植體';
 const HIOSSEN_PLAT=[
-  {name:'Mini 窄徑平台',note:'內部六角 2.1mm',dia:['3.2','3.5'],len:['7','8.5','10','11.5','13','15']},
-  {name:'Regular 標準平台',note:'內部六角 2.5mm',dia:['4.0','4.5','5.0','5.5'],len:['6','7','8.5','10','11.5','13','15']},
-  {name:'Ultra-Wide 寬徑平台',note:'標準平台連接',dia:['6.0','7.0'],len:['6','7','8.5','10','11.5','13']}];
+  {name:'Mini 窄徑平台',note:'內部六角 2.1mm',dia:['3.2','3.5'],len:['8.5','10','11.5','13','15'],img:'mini',col:'#d9a441'},
+  {name:'Regular 標準平台',note:'內部六角 2.5mm',dia:['4.0','4.5','5.0','5.5'],len:['6','7','8.5','10','11.5','13','15'],img:'regular',col:'#2f7fc1'},
+  {name:'Ultra-Wide 寬徑平台',note:'標準平台連接',dia:['6.0','7.0'],len:['6','7','8.5','10','11.5','13'],img:'ultra',col:'#3a3f44'}];
+const HIO_LENS=['6','7','8.5','10','11.5','13','15'];
+const hioImg=dia=>{const p=hiossenPlat(dia);return p?`media/hio-impl/${p.img}.png`:''};
+// 點選視窗：平台 × 直徑（圖片）× 長度（原廠 ET 型錄；15 mm 為特殊訂製）；回傳 {dia,len}（'' 清除；undefined 取消）
+function hioPick(im){const cols=HIOSSEN_PLAT.flatMap(p=>p.dia.map(d=>({p,d})));
+  const cell=(c,len)=>hiossenLens(c.d).includes(len)?`<td><button type="button" class="bhc-b${im.dia===c.d&&im.len===len?' on':''}" data-dia="${c.d}" data-len="${len}">Ø${c.d} × ${len}${len==='15'?'*':''}</button></td>`:'<td class="na">–</td>';
+  return modal(`<h3>Hiossen ET III 植體</h3><div class="hint">直接點選直徑 × 長度（* 15 mm 為特殊訂製；Regular 的 6 mm 僅限 Ø5.0 以上）</div>
+    <div class="bhc stm-pick"><table><thead>
+      <tr><th class="gh" rowspan="3">長度</th>${HIOSSEN_PLAT.map(p=>`<th colspan="${p.dia.length}" class="stm-d" style="background:${p.col};color:#fff">${p.name}<br><small>${p.note}</small></th>`).join('')}</tr>
+      <tr>${HIOSSEN_PLAT.map(p=>`<td colspan="${p.dia.length}" class="im"><img src="media/hio-impl/${p.img}.png" alt=""></td>`).join('')}</tr>
+      <tr>${cols.map(c=>`<th class="stm-pl">Ø${c.d} mm</th>`).join('')}</tr></thead>
+    <tbody>${HIO_LENS.map(len=>`<tr><th>${len} mm</th>${cols.map(c=>cell(c,len)).join('')}</tr>`).join('')}</tbody></table></div>
+    <div class="acts">${im.dia?'<button data-x="clear">清除</button>':''}<span class="sp"></span><button data-x="cancel">取消</button></div>`,
+  (box,close)=>{box.classList.add('bhc-modal','stm-modal');box.addEventListener('click',e=>{const b=e.target.closest('[data-dia]');if(b)return close({dia:b.dataset.dia,len:b.dataset.len});
+    const x=e.target.dataset.x;if(x==='clear')close('');if(x==='cancel')close(undefined)})});
+}
 const hiossenPlat=dia=>HIOSSEN_PLAT.find(p=>p.dia.includes(dia));
-// 可選長度：Regular 的 6mm 僅限直徑 5.0 以上；15mm 多為特殊訂製
+// 可選長度：Regular 的 6mm 僅限直徑 5.0 以上；15mm 為特殊訂製（原廠 ET 型錄）
 const hiossenLens=dia=>{const p=hiossenPlat(dia);if(!p)return [];return p.len.filter(l=>!(p.name.startsWith('Regular')&&l==='6'&&parseFloat(dia)<5))};
 // 對應癒合帽：Mini 植體（Ø3.2／3.5）用 Mini (M) 連接平台；其餘（Ø4.0～7.0）用 Regular (R) 連接平台
 const HEAL_H=['3.0','4.0','5.0','7.0','9.0'];
 const healDias=dia=>!dia?[]:hiossenPlat(dia).name.startsWith('Mini')?['4.0','4.5','5.0']:['4.0','4.5','5.0','5.5','6.0','7.0','8.0'];
 const healConn=dia=>!dia?'':hiossenPlat(dia).name.startsWith('Mini')?'Mini (M) 連接平台':'Regular (R) 連接平台';
+const hioHealImg=dia=>`media/hio-impl/heal-${hiossenPlat(dia)?.name.startsWith('Mini')?'mini':'regular'}.png`;
+// 癒合帽點選視窗：依植體平台列出外徑 × 高度；回傳 {hd,hh}（'' 清除；undefined 取消）
+function hioHealPick(im){const ds=healDias(im.dia),mini=hiossenPlat(im.dia).name.startsWith('Mini');
+  return modal(`<h3>Hiossen ET 癒合帽（${healConn(im.dia)}）</h3><div class="hint">植體 Ø${esc(im.dia)}；直接點選外徑 × 高度${mini?'（Mini 黃色，用於 Ø3.2／3.5 植體）':''}</div>
+    <div class="bhc stm-pick"><table><thead>
+      <tr><th class="gh" rowspan="2">高度</th><td colspan="${ds.length}" class="im"><img src="${hioHealImg(im.dia)}" alt=""></td></tr>
+      <tr>${ds.map(v=>`<th class="dia">Ø${v} mm${v==='8.0'?' UW':''}</th>`).join('')}</tr></thead>
+    <tbody>${HEAL_H.map(h=>`<tr><th>H ${h} mm</th>${ds.map(v=>`<td><button type="button" class="bhc-b${im.hd===v&&im.hh===h?' on':''}" data-hd="${v}" data-hh="${h}">Ø${v} × H${h}</button></td>`).join('')}</tr>`).join('')}</tbody></table></div>
+    <div class="acts">${im.hd?'<button data-x="clear">清除</button>':''}<span class="sp"></span><button data-x="cancel">取消</button></div>`,
+  (box,close)=>{box.classList.add('bhc-modal');box.addEventListener('click',e=>{const b=e.target.closest('[data-hd]');if(b)return close({hd:b.dataset.hd,hh:b.dataset.hh});
+    const x=e.target.dataset.x;if(x==='clear')close('');if(x==='cancel')close(undefined)})});
+}
 const hiossenText=im=>{const p=im&&hiossenPlat(im.dia);if(!p)return '';
   return `${p.name} Ø${im.dia}${im.len?' × '+im.len+' mm':''}${im.hd?`／癒合帽 Ø${im.hd}${im.hh?' × H'+im.hh:''} mm`:''}`};
 // 瑞士 Straumann BLC／BLX 植體：選直徑與長度（各直徑可用的長度不同）；BLX 另可選癒合帽，BLC 沒有癒合帽選單
@@ -1372,11 +1399,9 @@ function trtNoteCell(p,x,d){
   if(n!==HIOSSEN){const r=stmRow(n,im.dia),code=stmCode(n,im.dia,im.len,im.sf);
     return `<div class="imp-row${n===BLX?' blx':''}"><div class="imp-grp"><div class="imp-lbl">植體</div><button type="button" class="blx-hc stm-btn" data-stmpick ${d}>${r?`<img src="${stmImg(n,im.dia)}" alt=""><span>Ø${im.dia}${im.len?' × '+im.len+' mm':''}<small>${r[1]}${im.sf&&im.len?'・'+im.sf:''}${code?'・'+code:''}</small></span>`:'<span class="ph">點選植體</span>'}</button></div>${n===BLX?blxHealCell(im,d):''}</div>
     ${n===BLX&&im.dia&&stmRow(BLX,im.dia)?.[1]!=='WB'?'<div class="hint imp-plat">WB Closure Cap 僅限 WB 平台植體（BLX Ø5.0 以上）</div>':''}`}
-  return `<div class="imp-row"><div class="imp-grp"><div class="imp-lbl">植體</div><div class="imp-pick"><select data-k="impDia" ${d}><option value="">直徑</option>${HIOSSEN_PLAT.map(pl=>`<optgroup label="${pl.name}（${pl.note}）">${pl.dia.map(v=>`<option value="${v}" ${im.dia===v?'selected':''}>Ø${v}</option>`).join('')}</optgroup>`).join('')}</select>
-<span class="imp-x">×</span><select data-k="impLen" ${d||(im.dia?'':'disabled')}><option value="">長度</option>${lens.map(v=>`<option value="${v}" ${im.len===v?'selected':''}>${v} mm${v==='15'&&hiossenPlat(im.dia).name.startsWith('Regular')?'*':''}</option>`).join('')}</select></div></div>
-    <div class="imp-grp"><div class="imp-lbl">癒合帽</div><div class="imp-pick"><select data-k="impHd" title="癒合帽外徑" ${d||(im.dia?'':'disabled')}><option value="">外徑</option>${healDias(im.dia).map(v=>`<option value="${v}" ${im.hd===v?'selected':''}>Ø${v}${v==='8.0'?' UW':''}</option>`).join('')}</select>
-<span class="imp-x">×</span><select data-k="impHh" title="穿齦高度" ${d||(im.dia?'':'disabled')}><option value="">高度</option>${HEAL_H.map(v=>`<option value="${v}" ${im.hh===v?'selected':''}>H ${v}</option>`).join('')}</select></div></div></div>
-    ${im.dia?`<div class="hint imp-plat">${esc(hiossenPlat(im.dia).name)}（${esc(hiossenPlat(im.dia).note)}）・癒合帽用 ${healConn(im.dia)}${hiossenPlat(im.dia).name.startsWith('Regular')?'・15 mm* 為特殊訂製':''}</div>`:''}`;
+  return `<div class="imp-row"><div class="imp-grp"><div class="imp-lbl">植體</div><button type="button" class="blx-hc stm-btn" data-hiopick ${d}>${hiossenPlat(im.dia)?`<img src="${hioImg(im.dia)}" alt=""><span>Ø${im.dia}${im.len?' × '+im.len+' mm'+(im.len==='15'?'*':''):''}<small>${esc(hiossenPlat(im.dia).name)}</small></span>`:'<span class="ph">點選植體</span>'}</button></div>
+    <div class="imp-grp"><div class="imp-lbl">癒合帽</div><button type="button" class="blx-hc" data-hiohealpick ${d||(im.dia?'':'disabled title="請先選植體"')}>${im.hd?`<img src="${hioHealImg(im.dia)}" alt=""><span>Ø${im.hd}${im.hd==='8.0'?' UW':''}${im.hh?' × H'+im.hh:''} mm<small>${healConn(im.dia)}</small></span>`:'<span class="ph">點選癒合帽</span>'}</button></div></div>
+    ${im.dia?`<div class="hint imp-plat">${esc(hiossenPlat(im.dia).name)}（${esc(hiossenPlat(im.dia).note)}）・癒合帽用 ${healConn(im.dia)}${im.len==='15'?'・15 mm* 為特殊訂製':''}</div>`:''}`;
 }
 // 每筆治療紀錄：按「儲存」後鎖住不能改，要改先按「修改」（舊資料有內容的視為已儲存）
 const trtSaved=x=>x.saved??!!(x.itemId||x.note||x.remark);
@@ -1564,6 +1589,14 @@ $('#main').addEventListener('change',e=>{
 $('#main').addEventListener('click',async e=>{
   const p=cur();if(!p)return;
   if(e.target.closest('[data-ceph]')){e.preventDefault();openCeph(p);return} // 側顱分析（js/ceph.js；僅檢視也能看）
+  if(e.target.closest('[data-hiohealpick]')){if(!canEdit())return;const r=rowOf(p,e.target);if(!r||!r.row)return; // Hiossen 癒合帽點選
+    const it=r.row,im=it.implant=it.implant||{};if(!im.dia)return;const v=await hioHealPick(im);if(v===undefined)return;
+    Object.assign(im,v||{hd:'',hh:''});implNorm(HIOSSEN,im);it.note=implText(HIOSSEN,im);
+    r.tr.querySelector('.t-note').innerHTML=trtNoteCell(p,it,'');touch();return}
+  if(e.target.closest('[data-hiopick]')){if(!canEdit())return;const r=rowOf(p,e.target);if(!r||!r.row)return; // Hiossen 植體點選
+    const it=r.row,im=it.implant=it.implant||{},v=await hioPick(im);if(v===undefined)return;
+    Object.assign(im,v||{dia:'',len:''});implNorm(HIOSSEN,im);it.note=implText(HIOSSEN,im);
+    r.tr.querySelector('.t-note').innerHTML=trtNoteCell(p,it,'');touch();return}
   if(e.target.closest('[data-stmpick]')){if(!canEdit())return;const r=rowOf(p,e.target);if(!r||!r.row)return; // Straumann 植體點選
     const it=r.row,im=it.implant=it.implant||{},n=implBase(p.items.find(i=>i.id===it.itemId)?.name);if(!STM_CAT[n])return;
     const v=await stmPick(n,im);if(v===undefined)return;
