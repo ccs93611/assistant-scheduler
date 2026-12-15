@@ -352,7 +352,7 @@ Expo（React Native）外殼，用 WebView 開啟正式網址的 `consumables.ht
 - 資料：`csItems/{id}`（`{date, month, pName, pBirth, chartNo, tooth, item, spec（規格，例如 Bone screw 的長度；在 consumables.html 的 `ITEM_SPECS` 設定）, qty, doctorId, doctorName, assistantId, assistantName, status: pending|rejected|confirmed, reason, prevReason, review:{by, byName, at}, hist:[{a, at, by, note}], createdAt, createdBy, updatedAt, updatedBy}`）、`csConfig/settings`（`{items: [耗材種類]}`）。
 - 讀取量：登記頁讀「未完成（待確認＋退回）」與所選月份；醫師只讀自己的待確認，月份紀錄進分頁選月份時才讀。都是單欄位或等值查詢，不需要另建複合索引。
 - 規則：登記只能是待確認；醫師只能把指定給自己的待確認紀錄改成確認或退回，且只能改審核欄位；已確認的只有超級管理員能改或刪。**新增這個功能後要把 `firestore.rules` 重新發布到 Firebase。**
-- 與治療計劃單聯動（植體，共用 `js/cs-link.js`）：耗材登記送出植體（Hiossen／Straumann BLC／BLX）後，讀同病歷號的治療計劃單，對照同日期、同品牌、同牙位的治療紀錄；治療計劃單的植體治療紀錄按「儲存」後，反過來對照耗材登記。另一邊沒有就跳出詢問，按「帶入」開啟另一邊並預填好（直徑 × 長度也帶過去），由填寫的人確認後再送出／儲存。病患有好幾張計劃單時，挑進行中、有這個品牌植體項目且牙位相符的那張。預填內容暫存在 localStorage（`xinhai_link_prefill`，15 分鐘內有效），網址只帶 `link=1`。沒有另一邊的讀取權限時不對照。
+- 與治療計劃單聯動（植體，共用 `js/cs-link.js`）：耗材登記送出植體（Hiossen／Straumann BLC／BLX）後，讀同病歷號（忽略大小寫、空白與符號；用 `chartK` 欄位查，耗材登記也會存 `chartK`，沒有這個欄位的舊資料用原本的病歷號查）的所有治療計劃單（不限期限、狀態），對照同日期、同品牌、同牙位的治療紀錄；治療計劃單的植體治療紀錄按「儲存」後，反過來對照耗材登記。另一邊沒有就跳出詢問，按「帶入」開啟另一邊並預填好（直徑 × 長度也帶過去），由填寫的人確認後再送出／儲存。病患有好幾張計劃單時，挑進行中、有這個品牌植體項目且牙位相符的那張。預填內容暫存在 localStorage（`xinhai_link_prefill`，15 分鐘內有效），網址只帶 `link=1`。沒有另一邊的讀取權限時不對照。
 - 本機測試：`consumables.html?local=1&perm=self&as=助理id` 與 `index.html?local=1&as=view:醫師id` 共用同一份瀏覽器資料（`xinhai_cs_local_v1`）。
 
 ## 本機使用

@@ -160,7 +160,7 @@ tr.editing td{background:var(--accent-soft)}
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="js/read-counter.js"></script>
 <script src="js/device-modal.js"></script>
-<script src="js/cs-link.js?v=1"></script>
+<script src="js/cs-link.js?v=2"></script>
 <script>
 // 與排班系統（index.html）共用同一個 Firebase 專案、Google 登入與權限（access/{Gmail}.perm）
 window.FIREBASE_CONFIG = {
@@ -617,7 +617,7 @@ $('#form').addEventListener('submit',async e=>{
   const old=editing&&items.get(editing),now=Date.now(),who=myName();
   const xs=specs.map(spec=>{const qty=grid?gridSel[spec]:Number(g('fQty'));
     const x=old?JSON.parse(JSON.stringify(old)):{id:newId(),createdAt:now,createdBy:who,hist:[]};
-    Object.assign(x,{date:g('fDate'),month:g('fDate').slice(0,7),pName:g('fName'),pBirth:g('fBirth'),chartNo:g('fChart'),tooth:g('fTooth'),item:g('fItem'),spec,qty,
+    Object.assign(x,{date:g('fDate'),month:g('fDate').slice(0,7),pName:g('fName'),pBirth:g('fBirth'),chartNo:g('fChart'),chartK:CsLink.key(g('fChart')),tooth:g('fTooth'),item:g('fItem'),spec,qty,
       doctorId:g('fDoc'),doctorName:byId(g('fDoc'))?.name||'',assistantId:g('fAsst'),assistantName:byId(g('fAsst'))?.name||'',
       scanner:sp?.op?g('fScan'):'',scannerName:sp?.op?byId(g('fScan'))?.name||'':'',
       status:'pending',updatedAt:now,updatedBy:who});
@@ -638,13 +638,16 @@ $('#form').addEventListener('submit',async e=>{
 /* ====== 與治療計劃單聯動（植體）：js/cs-link.js ====== */
 // 讀這位病患（病歷號相同）的治療計劃單；本機測試讀治療計劃單的本機資料庫
 async function loadTpPlans(chartNo){
-  const C=(chartNo||'').trim();if(!C)return [];
-  if(fs){const sn=await fs.collection('tpPlans').where('chartNo','==',C).get();
-    return sn.docs.map(d=>{try{return JSON.parse(d.data().json)}catch(e){return null}}).filter(Boolean)}
+  const C=(chartNo||'').trim(),K=CsLink.key(C);if(!K)return [];
+  // 病歷號忽略大小寫、空白與符號：用 chartK（去掉符號後的病歷號）查，沒有 chartK 的舊單用原本的病歷號查
+  if(fs){const col=fs.collection('tpPlans'),m=new Map();
+    const sns=await Promise.all([col.where('chartNo','==',C),...CsLink.keys(C).map(k=>col.where('chartK','==',k))].map(q=>q.get()));
+    sns.forEach(sn=>sn.docs.forEach(d=>{if(m.has(d.id))return;try{m.set(d.id,JSON.parse(d.data().json))}catch(e){}}));
+    return [...m.values()].filter(p=>CsLink.key(p.chartNo)===K)}
   const db=await new Promise((res,rej)=>{const r=indexedDB.open('xinhai-treatment-plan',1);
     r.onupgradeneeded=()=>{const d=r.result;d.createObjectStore('plans',{keyPath:'id'});d.createObjectStore('kv')};r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});
   const all=await new Promise((res,rej)=>{const q=db.transaction('plans','readonly').objectStore('plans').getAll();q.onsuccess=()=>res(q.result||[]);q.onerror=()=>rej(q.error)});
-  db.close();return all.filter(p=>(p.chartNo||'').trim()===C);
+  db.close();return all.filter(p=>CsLink.key(p.chartNo)===K);
 }
 // 送出植體登記後：對照治療紀錄（同病歷號、同日期、同品牌、同牙位），沒有就詢問是否帶入治療計劃單
 async function checkTp(xs){

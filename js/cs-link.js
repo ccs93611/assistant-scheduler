@@ -25,6 +25,9 @@ window.CsLink=(()=>{
   const spec=(d,l)=>`∅${d} × ${l} mm`;                                 // 與耗材登記的規格文字相同
   const parseSpec=s=>{const m=/^∅(\S+) × (\S+) mm$/.exec(s||'');return m?{dia:m[1],len:m[2]}:null};
   const fmtD=d=>(d||'').replace(/-/g,'/');
+  // 病歷號比對：忽略大小寫、空白與符號（全形、半形都算），例如「A-001」「a 001」「Ａ００１」都算同一個
+  const key=v=>String(v??'').normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]/gu,'');
+  const keys=v=>[...new Set([key(v),String(v??'').toLowerCase().replace(/[^\p{L}\p{N}]/gu,'')])].filter(Boolean); // 查詢用：也涵蓋治療計劃單舊的 chartK 算法（沒有 NFKC）
   // 交接資料
   const KEY='xinhai_link_prefill';
   function put(to,data){try{localStorage.setItem(KEY,JSON.stringify({to,at:Date.now(),data}))}catch(e){}}
@@ -74,5 +77,5 @@ window.CsLink=(()=>{
     const b=document.createElement('div');b.className='csl-bar';b.innerHTML='<span></span><button type="button">知道了</button>';
     b.querySelector('span').textContent=text;b.querySelector('button').onclick=()=>b.remove();document.body.appendChild(b);
   }
-  return {BRANDS,CS_ITEMS,tpBase,tpToCs,csToTp,teeth,isFront,spec,parseSpec,fmtD,put,take,open,ask,banner};
+  return {key,keys,BRANDS,CS_ITEMS,tpBase,tpToCs,csToTp,teeth,isFront,spec,parseSpec,fmtD,put,take,open,ask,banner};
 })();
