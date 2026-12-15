@@ -201,12 +201,13 @@ tr.drop-after td{box-shadow:inset 0 -3px 0 var(--accent)}
 .blx-hc img{height:32px;width:auto;flex:none}.blx-hc small{display:block;color:var(--muted);font-size:11px}.blx-hc .ph{color:var(--muted)}
 .modal.bhc-modal{max-width:min(1060px,100%)}
 .bhc{display:flex;flex-direction:column;gap:14px;margin-top:8px}.bhc h4{margin:0 0 6px;font-size:13px;color:#0f7c80}
-.bhc-cc{display:flex;gap:8px;flex-wrap:wrap}.bhc-g{display:flex;flex-wrap:wrap;gap:16px 20px;align-items:flex-start}
+.bhc-cc{display:flex;gap:8px;flex-wrap:wrap}.bhc-g{display:grid;grid-template-columns:repeat(3,max-content);gap:16px 20px;align-items:start} /* 第二列 for Bridge 對齊上面 AH 2／AH 4 那兩欄 */
+@media (max-width:900px){.bhc-g{display:flex;flex-wrap:wrap}}
 .bhc-b{border:1px solid #ccc;border-radius:8px;background:#fff;padding:5px 8px;cursor:pointer;font-size:12px;color:var(--ink);display:flex;flex-direction:column;align-items:center;gap:2px;min-width:92px}
 .bhc-b img{height:46px}.bhc-b span{color:var(--muted);font-size:11px}
 .bhc-b:hover:not(:disabled){border-color:#0f7c80;background:#f2fafa}.bhc-b.on{border-color:#0f7c80;background:#dff2f2;box-shadow:inset 0 0 0 2px #0f7c80;font-weight:700}
 .bhc-b:disabled{opacity:.35;cursor:not-allowed}
-.bhc table{border-collapse:collapse;font-size:12px}.bhc th,.bhc td{border:1px solid #d6d6d6;padding:3px;text-align:center}
+.bhc table{border-collapse:collapse;font-size:12px;width:auto}.bhc th,.bhc td{border:1px solid #d6d6d6;padding:3px;text-align:center}
 .bhc th.gh,.bhc tbody th{background:#f3c9a0;padding:3px 8px;white-space:nowrap}.bhc th.dia{background:#b9cde6;white-space:nowrap;padding:3px 8px}
 .bhc td.im img{height:60px}.bhc td .bhc-b{min-width:0;width:100%;padding:4px 6px}.blx .imp-pick [data-k="impHd"]{width:90px}.blx .imp-pick [data-k="impHh"]{width:70px}.blx .imp-pick [data-k="impHa"]{width:82px}
 .imp-pick [data-k="impDia"]{width:64px}.imp-pick [data-k="impLen"]{width:88px}.imp-pick [data-k="impHd"]{width:86px}.imp-pick [data-k="impHh"]{width:64px}
