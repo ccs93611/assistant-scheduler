@@ -3004,15 +3004,17 @@ function renderSchedule(mi){
 }
 // 班表格子裡的代號：醫師代號開頭的「Dr.」縮小、變淺，讓後面的名字較醒目
 const codeHtml=id=>{const c=esc(codeOf(id));const m=byId(id)?.role==="doctor"&&/^(dr\.?\s*)(.+)$/i.exec(c);return m?`<small class="dr-pre">${m[1]}</small>${m[2]}`:c;};
+// 自動排班設定裡週日三個時段都是非營業時段時，班表不顯示週日（休診日只是單一日期，不影響）
+const dayHidden=dow=>dow===6&&SHIFTS.every(sh=>isClosed(dow,sh.id));
 function renderWeeks(mi){
   const liveView=prefs.tab==='schedule'&&schedViewOf()==='live'; // 異動班表：排入有請假的診次也維持原本顏色
   const today=ymd(new Date());
   const keepX={ym:$('weeks').dataset.ym,x:[...document.querySelectorAll('#weeks .table-wrap')].map(el=>el.scrollLeft)};$('weeks').dataset.ym=mi.ym;
   $('weeks').innerHTML=mi.mondays.map(mon=>{
-    const wk=ymd(mon);const sun=new Date(mon);sun.setDate(mon.getDate()+6);
+    const wk=ymd(mon);const sun=new Date(mon);sun.setDate(mon.getDate()+6-(dayHidden(6)?1:0)); // 週日整天非營業就不顯示，週標題只寫到週六
     const days=[...Array(7)].map((_,i)=>{const d=new Date(mon);d.setDate(mon.getDate()+i);return {d,key:ymd(d),out:d.getMonth()!==mi.first.getMonth()};});
     let gaps=0;
-    const head=days.map((x,i)=>{
+    const head=days.map((x,i)=>{if(dayHidden(i))return '';
       const ids=new Set();SHIFTS.forEach(sh=>leaveIdx.get(x.key+'|'+sh.id)?.forEach(id=>ids.add(id)));
       const lv=ids.size?`<div class="day-leave">假 ${[...ids].map(codeOf).map(esc).join('、')}</div>`:'';
       const hd=holidayOf(x.key);return `<th class="${x.out?'out':''}${x.key===today?' today':''}${hd?' hol':''}">週${DAYS[i]}<br>${md(x.d)}${hd?`<div class="day-hol">休診日${hd.name?'・'+esc(hd.name):''}</div>`:''}${lv}</th>`;
@@ -3036,6 +3038,7 @@ function renderWeeks(mi){
     }));
     const body=SHIFTS.map(sh=>{
       const tds=days.map((x,dow)=>{
+        if(dayHidden(dow))return '';
         if(closedAt(dow,sh.id,x.key)){const h=holidayOf(x.key);return `<td class="closed${h?' holiday':''}">${h?'休診':'非營業時段'}${h&&h.name?`<br><small>${esc(h.name)}</small>`:''}</td>`;}
         const ck=dow+'_'+sh.id;const cell=getCell(wk,ck);const xs=new Set(getExtra(wk,ck));
         const cols=POS.map((p,pi)=>{
