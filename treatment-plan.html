@@ -2514,7 +2514,31 @@ function pickPhotos(row){photoTarget=row;
   modal(`<button class="modal-x" data-x="close" title="關閉">✕</button><h3>新增收據照片</h3>
     <div class="acts" style="justify-content:center;gap:12px"><button class="btn-primary" data-src="cam" style="font-size:17px;padding:12px 20px">📷 開啟相機</button><button data-src="lib" style="font-size:17px;padding:12px 20px">🖼 從相簿選</button></div>`,
   (box,close)=>box.addEventListener('click',e=>{if(e.target.closest('[data-x="close"]')){close();return}const b=e.target.closest('[data-src]');if(!b)return;
+    if(b.dataset.src==='cam'&&navigator.mediaDevices?.getUserMedia){close();openCamera(row);return}
     const inp=$(b.dataset.src==='cam'?'#cameraInput':'#photoInput');inp.value='';inp.click();close()}))}
+// 網頁內開相機（getUserMedia）：治療計劃單 App 的內嵌網頁不能用 capture 檔案欄位開相機，改在頁面裡直接取鏡頭畫面拍照
+// 第一次使用時平板會詢問是否允許相機；可以連拍多張，每張拍完就上傳，按「完成」關閉
+async function openCamera(row){
+  let stream;
+  try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080}},audio:false})}
+  catch(err){console.error(err);alert(err&&err.name==='NotAllowedError'?'沒有相機權限。請到平板的「設定 → 應用程式 → 新海治療計劃單 → 權限」開啟相機，或改用「從相簿選」。':'無法開啟相機：'+(err&&err.message||err)+'。可以改用「從相簿選」。');return}
+  const p=cur();let n=0,busy=false;
+  await modal(`<h3>拍收據照片<span class="sp"></span><small class="cam-n" style="font-weight:400;color:var(--muted)"></small></h3>
+    <div style="position:relative;background:#000;border-radius:6px;overflow:hidden"><video class="cam-v" autoplay playsinline muted style="display:block;width:100%;max-height:65vh;object-fit:contain"></video><div class="cam-flash" style="position:absolute;inset:0;background:#fff;opacity:0;transition:opacity .25s;pointer-events:none"></div></div>
+    <div class="acts" style="justify-content:center;gap:12px;margin-top:10px"><button class="btn-primary" data-cam="shot" style="font-size:18px;padding:12px 28px">📷 拍照</button><button data-cam="done" style="font-size:18px;padding:12px 24px">完成</button></div>`,
+  (box,close)=>{box.style.maxWidth='min(96vw,900px)';box.style.width='96vw';const v=box.querySelector('.cam-v');v.srcObject=stream;
+    box.addEventListener('click',async e=>{const b=e.target.closest('[data-cam]');if(!b)return;
+      if(b.dataset.cam==='done'){close();return}
+      if(busy||!v.videoWidth||!p)return;busy=true;b.disabled=true;
+      try{const sc=Math.min(1,1280/Math.max(v.videoWidth,v.videoHeight)),c=document.createElement('canvas');c.width=Math.round(v.videoWidth*sc);c.height=Math.round(v.videoHeight*sc);
+        c.getContext('2d').drawImage(v,0,0,c.width,c.height);let d=c.toDataURL('image/jpeg',.72);if(d.length>900000)d=c.toDataURL('image/jpeg',.55);
+        const fl=box.querySelector('.cam-flash');fl.style.opacity=.8;setTimeout(()=>fl.style.opacity=0,120);
+        row.photos.push(await DB.putFile(d,p.id));n++;touch();box.querySelector('.cam-n').textContent=`已拍 ${n} 張`}
+      catch(err){console.error(err);alert('照片上傳失敗')}
+      busy=false;b.disabled=false})});
+  stream.getTracks().forEach(t=>t.stop());
+  renderEditor();
+}
 const onPhotoPicked=async e=>{
   const row=photoTarget;if(!row)return;
   const p=cur();if(!p)return;const ind=$('#saveInd');if(ind)ind.textContent='上傳照片中…';
