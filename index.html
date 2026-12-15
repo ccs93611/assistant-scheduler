@@ -950,6 +950,7 @@ body.gated .shell{display:none;}
         <button role="menuitem" data-tab="rules">排班規則</button>
         <button role="menuitem" data-tab="stats">工時統計</button>
         <button role="menuitem" data-tab="duty">工作安排</button>
+        <button role="menuitem" data-tab="dutyrules">工作安排規則</button>
       </div>
     </div>
     <div class="tab-grp" data-grp="出勤">
@@ -1196,8 +1197,17 @@ body.gated .shell{display:none;}
         <div class="card">
           <div class="lv-title-row"><button type="button" class="small" id="dutyPrev" aria-label="上個月">◀</button><h2 id="dutyTitle" style="margin:0">工作安排</h2><button type="button" class="small" id="dutyNext" aria-label="下個月">▶</button>
             <button class="primary" id="dutyAutoBtn" style="margin-left:12px">自動分配</button><button id="dutyEditBtn">編輯項目</button><span class="lv-range" id="dutyInfo"></span></div>
-          <p class="desc">每天的清潔與開關機工作由誰負責。「自動分配」依班表：開診前給當天有早班的助理、收診後給當天有晚班的助理（那天沒有晚班時給最後一班），輪流平均分配；點格子可以手動修改（開診前只能選有早班的人，其他工作當天有上班就能選）。灰色是休診日；<span class="duty-me">粗體底色</span>是你自己。</p>
+          <p class="desc">每天的清潔與開關機工作由誰負責。「自動分配」依班表分配，規則請看「排班表 ▾ <a href="#" data-gotab="dutyrules">工作安排規則</a>」；點格子可以手動修改。灰色是休診日；<span class="duty-me">粗體底色</span>是你自己。</p>
           <div class="scroll-x"><table class="duty-table" id="dutyTable"></table></div>
+        </div>
+      </div>
+    </section>
+    <section id="tab-dutyrules" hidden>
+      <div class="stack">
+        <div class="card">
+          <h2>工作安排規則</h2>
+          <p class="desc">「工作安排」自動分配與手動修改時依照的規則，會跟著「編輯項目」的設定即時更新。</p>
+          <div class="rules-doc" id="dutyRulesDoc"></div>
         </div>
       </div>
     </section>
@@ -2723,7 +2733,7 @@ const viewOnlyAssistant=()=>lowPerm()&&byId(myStaffId())?.role==='assistant'; //
 const lowPerm=()=>(mode==='live'||(mode==='local'&&SIM_AS))&&['view','self'].includes(effPerm());
 function viewTabs(){
   const r=byId(myStaffId())?.role;
-  return ['schedule','duty',...(r==='assistant'?['att','leave','pay','perf','lottery']:[]),...(r==='doctor'?['docleave','otrev','cscheck']:[]),...(r!=='doctor'&&csAdmin()?['cscheck']:[]),...(impLv()!=='none'?['implant']:[]),...(invLv()!=='none'?['invis']:[])];
+  return ['schedule','duty','dutyrules',...(r==='assistant'?['att','leave','pay','perf','lottery']:[]),...(r==='doctor'?['docleave','otrev','cscheck']:[]),...(r!=='doctor'&&csAdmin()?['cscheck']:[]),...(impLv()!=='none'?['implant']:[]),...(invLv()!=='none'?['invis']:[])];
 }
 // 「登記本人請假」以下的人在請假分頁只看到自己的資料：繪製時暫時只留自己的請假、家庭照顧假、事件與人員
 function withOwnData(fn){
@@ -2816,7 +2826,7 @@ function renderAll(){
     // 只有一項看得到時不用下拉：按鈕直接顯示那一頁的名稱（含括號數字），點了就切過去
     g.classList.toggle('single',vis.length===1);btn.setAttribute('aria-haspopup',vis.length===1?'false':'menu');
     btn.innerHTML=vis.length===1?esc(vis[0].textContent):`${esc(g.dataset.grp)}${curName&&curName!==g.dataset.grp?'・'+esc(curName):''}${badge?`（${badge}）`:''}<span class="dd-car">▾</span>`;});
-  ['schedule','docleave','leave','lottery','holidays','stats','duty','att','attrules','otrev','cscheck','implant','invis','devices','pay','payrules','perf','nathol','settings','rules'].forEach(t=>$('tab-'+t).hidden=t!==prefs.tab);
+  ['schedule','docleave','leave','lottery','holidays','stats','duty','att','attrules','otrev','cscheck','implant','invis','devices','pay','payrules','perf','nathol','settings','rules','dutyrules'].forEach(t=>$('tab-'+t).hidden=t!==prefs.tab);
   const counts=monthCounts(mi);
   renderPool(counts,mi);
   if(prefs.tab==='schedule') renderSchedule(mi);
@@ -2846,6 +2856,7 @@ function renderAll(){
   if(prefs.tab==='implant') renderImplant();
   if(prefs.tab==='invis') renderInvis();
   if(prefs.tab==='duty') renderDuty(mi);
+  if(prefs.tab==='dutyrules') renderDutyRules();
 }
 
 const otMax=()=>Number.isFinite(cfg.otMax)?cfg.otMax:3;
@@ -5984,13 +5995,22 @@ const DUTY_COLORS={'':'無',blue:'藍',orange:'橘',yellow:'黃'};
 const DUTY_DEFAULT=[
   {id:'dt1',name:'打掃門口',g:'pre',n:2,freq:0},{id:'dt2',name:'整理諮詢室跟模型',g:'pre',n:2,freq:0},{id:'dt3',name:'倒垃圾',g:'pre',n:2,freq:0,color:'yellow'},
   {id:'dt4',name:'擦大門玻璃',g:'pre',n:1,freq:1,color:'blue'},{id:'dt5',name:'集油棉和吸唾管清潔',g:'pre',n:1,freq:1,color:'blue'},{id:'dt6',name:'清石膏沉澱箱',g:'pre',n:2,freq:1,color:'blue'},
-  {id:'dt7',name:'Call 牙統 P3 回診',g:'open',n:1,freq:0},{id:'dt8',name:'午晚診坐櫃台（值班）',g:'open',n:1,freq:0},
-  {id:'dt9',name:'打掃廁所',g:'post',n:1,freq:0},{id:'dt10',name:'收集垃圾',g:'post',n:1,freq:0},
-  {id:'dt11',name:'設備關機（燈、空調、空壓機、X光機、吸唾機、RO機）',g:'post',n:1,freq:0},{id:'dt12',name:'診療椅、電腦關機、管線消毒、放氣、拆膠膜',g:'post',n:1,freq:0},
+  {id:'dt7',name:'Call 牙統 P3 回診',g:'open',n:1,freq:0,firstN:5},{id:'dt8',name:'午晚診坐櫃台（值班）',g:'open',n:1,freq:0},
+  {id:'dt9',name:'打掃廁所',g:'post',n:1,freq:0,link:{t:'diff',id:'dt10'}},{id:'dt10',name:'收集垃圾',g:'post',n:1,freq:0,link:{t:'diff',id:'dt9'}},
+  {id:'dt11',name:'設備關機（燈、空調、空壓機、X光機、吸唾機、RO機）',g:'post',n:1,freq:0,link:{t:'same',id:'dt12'}},{id:'dt12',name:'診療椅、電腦關機、管線消毒、放氣、拆膠膜',g:'post',n:1,freq:0,link:{t:'same',id:'dt11'}},
   {id:'dt13',name:'掃地',g:'post',n:1,freq:2,color:'orange'},{id:'dt14',name:'二樓整理',g:'post',n:1,freq:0,full:true},
   {id:'dt15',name:'拖地',g:'post',n:1,freq:1,color:'orange'},{id:'dt16',name:'擦拭（架子、桌面、玻璃）',g:'post',n:1,freq:3,color:'orange'},
 ];
-const dutyTasks=()=>Array.isArray(cfg.dutyTasks)?cfg.dutyTasks:DUTY_DEFAULT;
+// 已經存過的項目（舊版沒有 firstN、link 欄位）：預設項目補上月初天數與搭配規則；在「編輯項目」存過一次後就以存下的為準
+const DUTY_FILL=Object.fromEntries(DUTY_DEFAULT.map(t=>[t.id,{firstN:t.firstN||0,link:t.link||null}]));
+const dutyTasks=()=>Array.isArray(cfg.dutyTasks)?cfg.dutyTasks.map(t=>{const d=DUTY_FILL[t.id];if(!d||('firstN' in t&&'link' in t))return t;const o=Object.assign({},t);if(!('firstN' in o))o.firstN=d.firstN;if(!('link' in o))o.link=d.link;return o;}):DUTY_DEFAULT;
+// 搭配規則：link {t:'same' 排同樣的人／'diff' 排不同人, id 另一個項目}；雙向生效，對方項目不存在時忽略
+function dutyRel(tasks){
+  const ids=new Set(tasks.map(t=>t.id)),r={};
+  const add=(a,b,k)=>{const o=r[a]=r[a]||{same:[],diff:[]};if(!o[k].includes(b))o[k].push(b);};
+  tasks.forEach(t=>{const l=t.link;if(l&&(l.t==='same'||l.t==='diff')&&l.id!==t.id&&ids.has(l.id)){add(t.id,l.id,l.t);add(l.id,t.id,l.t);}});
+  return id=>r[id]||{same:[],diff:[]};
+}
 // 值班項目（名稱含「值班」）：存進每個月的 duty/{YYYY-MM}.vt，打卡機用來判斷「事由選值班、當天有排值班」的加班自動核准（firestore.rules 也會檢查）
 const dutyVt=()=>dutyTasks().filter(t=>/值班/.test(t.name||'')).map(t=>t.id);
 // 排班管理以上：本月與之後月份的 vt 跟目前的工作項目不一致時更新（改了項目名稱、舊資料沒有 vt）
@@ -6017,7 +6037,8 @@ function dutyPeople(x){
 }
 // 每週 k 次的項目：在那一週有開診的日子裡平均挑 k 天
 function dutyDays(t,mi){
-  const days=mi.dates.filter(x=>!dutyOff(x));if(!t.freq)return days;
+  let days=mi.dates.filter(x=>!dutyOff(x));if(t.firstN>0)days=days.slice(0,t.firstN); // 只排月初：當月前幾個開診日
+  if(!t.freq)return days;
   const byWk={};days.forEach(x=>(byWk[x.wk]=byWk[x.wk]||[]).push(x));
   return Object.values(byWk).flatMap(L=>{const k=Math.min(t.freq,L.length),pick=new Set();for(let i=0;i<k;i++)pick.add(Math.min(L.length-1,Math.round((i+0.5)*L.length/k-0.5)));return [...pick].map(i=>L[i]);});
 }
@@ -6029,16 +6050,23 @@ function dutyAuto(all){
   const add=(tid,d,id)=>{total[id]=(total[id]||0)+1;per[tid+'|'+id]=(per[tid+'|'+id]||0)+1;day[d+'|'+id]=(day[d+'|'+id]||0)+1;};
   Object.entries(a).forEach(([k,ids])=>{const [tid,d]=k.split('|');(ids||[]).forEach(id=>add(tid,d,id));});
   const h=s=>{let x=0;for(const c of s)x=(x*31+c.charCodeAt(0))|0;return (x>>>0)%97/1000;};
-  let filled=0,short=0;
+  let filled=0,short=0,clash=0;const rel=dutyRel(tasks);
   tasks.forEach(t=>dutyDays(t,mi).forEach(x=>{
     const d=x.d.getDate(),k=t.id+'|'+d;if((a[k]||[]).length)return;
     const P=dutyPeople(x),pool=t.g==='pre'?P.pre:t.g==='post'?P.post:P.all;
     if(!pool.length){short++;return;}
-    const score=id=>(t.full?-(P.cnt[id]||0)*10000:0)+(day[d+'|'+id]||0)*100+(per[t.id+'|'+id]||0)*10+(total[id]||0)+h(id+k);
-    const pick=[...pool].sort((p,q)=>score(p)-score(q)).slice(0,Math.max(1,t.n||1));
+    const R=rel(t.id),n=Math.max(1,t.n||1);
+    // 排同樣的人：搭配的項目當天已經有人，就直接沿用（限這個項目可以排的人）
+    const mate=R.same.map(id=>(a[id+'|'+d]||[]).filter(z=>pool.includes(z))).find(v=>v.length);
+    if(mate){const pick=mate.slice(0,n);a[k]=pick;pick.forEach(id=>add(t.id,d,id));filled++;return;}
+    // 排不同人：避開搭配的項目當天已經排的人；當天人數不夠時才只好排同一人
+    const bad=new Set(R.diff.flatMap(id=>a[id+'|'+d]||[]));
+    let cand=pool.filter(id=>!bad.has(id));if(cand.length<Math.min(n,pool.length)){if(bad.size)clash++;cand=pool;}
+    const score=id=>(bad.has(id)?1e6:0)+(t.full?-(P.cnt[id]||0)*10000:0)+(day[d+'|'+id]||0)*100+(per[t.id+'|'+id]||0)*10+(total[id]||0)+h(id+k);
+    const pick=[...cand].sort((p,q)=>score(p)-score(q)).slice(0,n);
     a[k]=pick;pick.forEach(id=>add(t.id,d,id));filled++;
   }));
-  dutySave(mi.ym,a).then(()=>toast(`已自動分配 ${filled} 格${short?`（${short} 格當天沒有符合的助理，留空）`:''}。`)).catch(e=>{console.error(e);toast('儲存失敗：'+(e.code==='permission-denied'?'沒有權限（只有排班管理以上可以修改，或安全規則尚未更新）':e.message),'warn');});
+  dutySave(mi.ym,a).then(()=>toast(`已自動分配 ${filled} 格${short?`（${short} 格當天沒有符合的助理，留空）`:''}${clash?`（${clash} 格當天人數不夠，要排不同人的項目只能排同一人）`:''}。`)).catch(e=>{console.error(e);toast('儲存失敗：'+(e.code==='permission-denied'?'沒有權限（只有排班管理以上可以修改，或安全規則尚未更新）':e.message),'warn');});
 }
 function renderDuty(mi){
   const tasks=dutyTasks(),a=dutyGet(mi.ym).a||{},me=myStaffId(),ed=canWrite;
@@ -6047,10 +6075,38 @@ function renderDuty(mi){
   const meta=dutyGet(mi.ym);$('dutyInfo').textContent=meta.updatedAt?`最後修改：${meta.updatedBy||''} ${fmtAt(meta.updatedAt)}`:'';
   const head=`<thead><tr><th colspan="2" class="duty-item">項目</th>${mi.dates.map(x=>`<th class="duty-d${dutyOff(x)?' duty-off':''}${x.dow===5?' duty-sat':''}">${x.d.getDate()}<small>${DAYS[x.dow]}</small></th>`).join('')}</tr></thead>`;
   const body=DUTY_GROUPS.map(([g,gl])=>{const L=tasks.filter(t=>(t.g||'pre')===g);if(!L.length)return '';
-    return L.map((t,i)=>`<tr class="duty-row${t.color?' duty-c-'+t.color:''}${i===L.length-1?' duty-last':''}">${i?'':`<th rowspan="${L.length}" class="duty-grp"><span>${esc(gl)}</span></th>`}<th class="duty-name">${esc(t.name)}${t.freq?`<small>每週 ${t.freq} 次</small>`:''}</th>`+
+    return L.map((t,i)=>`<tr class="duty-row${t.color?' duty-c-'+t.color:''}${i===L.length-1?' duty-last':''}">${i?'':`<th rowspan="${L.length}" class="duty-grp"><span>${esc(gl)}</span></th>`}<th class="duty-name">${esc(t.name)}${t.freq||t.firstN>0?`<small>${[t.firstN>0?`月初 ${t.firstN} 天`:'',t.freq?`每週 ${t.freq} 次`:''].filter(Boolean).join('・')}</small>`:''}</th>`+
       mi.dates.map(x=>{if(dutyOff(x))return '<td class="duty-off"></td>';const ids=a[t.id+'|'+x.d.getDate()]||[];
         return `<td class="duty-cell${ed?' duty-ed':''}" data-duty="${esc(t.id)}|${x.d.getDate()}" data-date="${x.key}">${ids.map(id=>`<span class="${id===me?'duty-me':''}">${esc(byId(id)?.code||'?')}</span>`).join('.')}</td>`;}).join('')+'</tr>').join('');}).join('');
   $('dutyTable').innerHTML=head+'<tbody>'+(body||`<tr><td class="att-mute" colspan="${mi.dates.length+2}">還沒有工作項目${ed?'，按「編輯項目」新增':''}</td></tr>`)+'</tbody>';
+}
+// 工作安排規則頁（排班表 ▾ 工作安排規則）：依目前的工作項目即時產生
+function renderDutyRules(){
+  const tasks=dutyTasks(),R=dutyRel(tasks),q=t=>`「${esc(t.name)}」`;
+  const pairs=k=>{const seen=new Set(),out=[];tasks.forEach(t=>R(t.id)[k].forEach(id=>{const key=[t.id,id].sort().join('|');if(seen.has(key))return;seen.add(key);out.push(`${q(t)}和${q(tasks.find(z=>z.id===id))}`);}));return out;};
+  const same=pairs('same'),diff=pairs('diff'),first=tasks.filter(t=>t.firstN>0),wk=tasks.filter(t=>t.freq),full=tasks.filter(t=>t.full);
+  const li=a=>a.map(x=>`<li>${x}</li>`).join('');
+  $('dutyRulesDoc').innerHTML=`
+    <h3>一、誰可以做</h3>
+    <ul><li><b>開診前</b>：當天有早班的助理（早班不營業時，用當天第一個營業的班）。手動修改也只能選有早班的人。</li>
+    <li><b>開診後</b>：當天有上班的助理。</li>
+    <li><b>收診後工作</b>：當天有晚班的助理（那天沒有晚班時，例如週六，用最後一個營業的班）。手動修改時當天有上班就能選。</li>
+    <li>休診日與整天非營業的日子（表格灰色）不排。</li></ul>
+    <h3>二、哪幾天要排</h3>
+    <ul><li>沒有另外設定的項目每天都排。</li>
+    ${first.length?li(first.map(t=>`${q(t)}：只排月初，當月前 ${t.firstN} 個開診日，不會整個月都排。`)):''}
+    ${wk.length?`<li>每週固定次數的項目，在那一週有開診的日子裡平均挑幾天：${wk.map(t=>`${q(t)}每週 ${t.freq} 次`).join('、')}。</li>`:''}</ul>
+    <h3>三、搭配規則</h3>
+    <ul>${same.length?li(same.map(x=>`${x}排同樣的人。`)):''}${diff.length?li(diff.map(x=>`${x}排不同人；當天可以排的人只有一位時，只好排同一人。`)):''}${same.length||diff.length?'':'<li>目前沒有設定。</li>'}
+    ${same.length?'<li>手動修改「排同樣的人」的其中一項，另一項會一起改成同樣的人；「排不同人」的兩項手動選到同一人時會提醒。</li>':diff.length?'<li>「排不同人」的兩項手動選到同一人時會提醒。</li>':''}</ul>
+    <h3>四、平均分配</h3>
+    <ul>${full.length?`<li>${full.map(q).join('、')}優先給當天上最多班的人。</li>`:''}
+    <li>其他項目依序比較：當天已經分到幾件 → 這個項目本月做過幾次 → 本月總件數，最少的優先，輪流平均。</li>
+    <li>條件都一樣時用固定規則決定，同樣的班表每次分配的結果相同。</li></ul>
+    <h3>五、自動分配</h3>
+    <ul><li>「只補空格」：保留已經填好的格子，只分配空的。</li><li>「整月重新分配」：清掉這個月所有格子後重新分配。</li>
+    <li>自動分配只分配上面規則允許的日子；手動修改不受「哪幾天要排」限制。</li></ul>
+    ${tasks.some(t=>/值班/.test(t.name||''))?`<h3>六、值班</h3><ul><li>名稱含「值班」的項目（${tasks.filter(t=>/值班/.test(t.name||'')).map(q).join('、')}）：當天排到的人，在打卡機加班事由選「值班」時自動核准。</li></ul>`:''}`;
 }
 // 點格子：選這一天這個項目的負責人（可以多選）；當天有上班的人標綠框
 function dutyCellEdit(td){
@@ -6065,6 +6121,13 @@ function dutyCellEdit(td){
     const ids=[...ov.querySelectorAll('.duty-pk.on')].map(b=>b.dataset.pk);
     if(ov.querySelector('.duty-pk.on.off')){toast(t.g==='pre'?'有選到當天沒有早班的人，請先取消。':'有選到當天沒有上班的人，請先取消。','warn');return false;}
     const a=clone(dutyGet(mi.ym).a||{});if(ids.length)a[td.dataset.duty]=ids;else delete a[td.dataset.duty];
+    // 搭配規則：「排同樣的人」的項目當天一起改成同樣的人；「排不同人」的項目選到同一人時提醒
+    const tasks=dutyTasks(),R=dutyRel(tasks)(tid),nm=id=>tasks.find(z=>z.id===id)?.name||'';const synced=[];
+    R.same.forEach(id=>{const m=tasks.find(z=>z.id===id),ok=(m.g==='pre'?P.pre:P.all),v=ids.filter(z=>ok.includes(z)),k=id+'|'+d;
+      if(JSON.stringify(a[k]||[])===JSON.stringify(v))return;if(v.length)a[k]=v;else delete a[k];synced.push(nm(id));});
+    const dup=R.diff.filter(id=>(a[id+'|'+d]||[]).some(z=>ids.includes(z)));
+    if(synced.length)toast(`「${synced.join('」「')}」也一起改成同樣的人。`);
+    if(dup.length)toast(`提醒：「${t.name}」和「${dup.map(nm).join('」「')}」排到同一人，規則是要排不同人。`,'warn');
     dutySave(mi.ym,a).catch(e=>{console.error(e);toast('儲存失敗：'+(e.code==='permission-denied'?'沒有權限':e.message),'warn');});
   },'儲存');
   const ov=document.querySelector('.overlay:last-of-type');
@@ -6078,27 +6141,37 @@ function dutyEditTasks(){
     <td><select data-f="g">${DUTY_GROUPS.map(([k,l])=>`<option value="${k}"${(t.g||'pre')===k?' selected':''}>${l}</option>`).join('')}</select></td>
     <td><input data-f="n" type="number" min="1" max="5" value="${t.n||1}" style="width:56px"></td>
     <td><select data-f="freq">${[0,1,2,3,4,5].map(k=>`<option value="${k}"${(t.freq||0)===k?' selected':''}>${k?`每週 ${k} 次`:'每天'}</option>`).join('')}</select></td>
+    <td><input data-f="firstN" type="number" min="0" max="31" value="${t.firstN>0?t.firstN:''}" placeholder="整月" style="width:64px" title="只排當月前幾個開診日；空白＝整月"></td>
     <td style="text-align:center"><input data-f="full" type="checkbox"${t.full?' checked':''} title="優先給當天上最多班的人"></td>
+    <td><select data-f="link" style="max-width:220px"><option value="">無</option>${['same','diff'].map(k=>`<optgroup label="${k==='same'?'排同樣的人':'排不同人'}">${L.filter(o=>o.id!==t.id).map(o=>`<option value="${k}:${esc(o.id)}"${t.link&&t.link.t===k&&t.link.id===o.id?' selected':''}>${k==='same'?'同':'不同'}：${esc(o.name.length>14?o.name.slice(0,14)+'…':o.name)}</option>`).join('')}</optgroup>`).join('')}</select></td>
     <td><select data-f="color">${Object.entries(DUTY_COLORS).map(([k,l])=>`<option value="${k}"${(t.color||'')===k?' selected':''}>${l}</option>`).join('')}</select></td>
     <td style="white-space:nowrap"><button type="button" class="small" data-mv="-1" title="上移">↑</button> <button type="button" class="small" data-mv="1" title="下移">↓</button> <button type="button" class="small danger" data-del title="刪除">刪除</button></td></tr>`;
   const draw=ov=>{ov.querySelector('#dutyTaskBody').innerHTML=L.map(row).join('');};
-  const grab=ov=>{ov.querySelectorAll('#dutyTaskBody tr').forEach(tr=>{const t=L[+tr.dataset.i];tr.querySelectorAll('[data-f]').forEach(el=>{const f=el.dataset.f;t[f]=el.type==='checkbox'?el.checked:(f==='n'||f==='freq')?Math.max(f==='n'?1:0,Number(el.value)||0):el.value.trim();});});};
+  const grab=ov=>{ov.querySelectorAll('#dutyTaskBody tr').forEach(tr=>{const t=L[+tr.dataset.i];tr.querySelectorAll('[data-f]').forEach(el=>{const f=el.dataset.f;t[f]=el.type==='checkbox'?el.checked:f==='link'?(el.value?{t:el.value.split(':')[0],id:el.value.slice(el.value.indexOf(':')+1)}:null):(f==='n'||f==='freq'||f==='firstN')?Math.max(f==='n'?1:0,Number(el.value)||0):el.value.trim();});});};
+  // 搭配規則是雙向的：改了一邊，另一邊跟著改（原本的搭配對象解除）
+  const relink=(ov,i)=>{grab(ov);const t=L[i];
+    L.forEach(o=>{if(o!==t&&o.link&&o.link.id===t.id&&!(t.link&&t.link.id===o.id))o.link=null;});
+    const m=t.link&&L.find(o=>o.id===t.link.id);
+    if(m){if(m.link&&m.link.id!==t.id){const op=L.find(o=>o.id===m.link.id);if(op&&op.link&&op.link.id===m.id)op.link=null;}m.link={t:t.link.t,id:t.id};}
+    draw(ov);};
   dialog(`<h3>編輯工作項目</h3>
-    <p class="hint" style="margin:0 0 8px">開診前＝當天有早班的助理、收診後＝當天有晚班的助理（那天沒有晚班時用最後一班）、開診後＝當天有上班的助理；自動分配依這個規則。手動選人時，開診前只能選有早班的人，其他工作當天有上班就能選。「優先全天」：優先給當天上最多班的人。刪除項目後，該項目已分配的紀錄不再顯示。</p>
-    <div class="scroll-x"><table class="list"><thead><tr><th>項目</th><th>分組</th><th>每格人數</th><th>頻率</th><th>優先全天</th><th>底色</th><th></th></tr></thead><tbody id="dutyTaskBody"></tbody></table></div>
+    <p class="hint" style="margin:0 0 8px">開診前＝當天有早班的助理、收診後＝當天有晚班的助理（那天沒有晚班時用最後一班）、開診後＝當天有上班的助理；自動分配依這個規則。手動選人時，開診前只能選有早班的人，其他工作當天有上班就能選。「只排月初」：只排當月前幾個開診日，空白＝整月。「優先全天」：優先給當天上最多班的人。「搭配規則」：和另一個項目當天排同樣的人或不同人（兩邊會自動對應）。刪除項目後，該項目已分配的紀錄不再顯示。</p>
+    <div class="scroll-x"><table class="list"><thead><tr><th>項目</th><th>分組</th><th>每格人數</th><th>頻率</th><th>只排月初（天）</th><th>優先全天</th><th>搭配規則</th><th>底色</th><th></th></tr></thead><tbody id="dutyTaskBody"></tbody></table></div>
     <p style="margin:8px 0 0"><button type="button" class="small" data-addtask>＋ 新增項目</button> <button type="button" class="small" data-resettask>恢復成預設項目</button></p>`,ov=>{
     grab(ov);if(L.some(t=>!t.name)){toast('項目名稱不能空白。','warn');return false;}
     store.cfg(Object.assign({},cfg,{dutyTasks:L}));toast('已更新工作項目。');
   },'儲存');
   const ov=document.querySelector('.overlay:last-of-type');ov.querySelector('.dialog').classList.add('wide');draw(ov);
+  ov.addEventListener('change',e=>{const el=e.target.closest('[data-f=link]');if(el)relink(ov,+el.closest('tr').dataset.i);});
   ov.addEventListener('click',e=>{
     if(e.target.closest('[data-addtask]')){grab(ov);L.push({id:uid('dt'),name:'新項目',g:'post',n:1,freq:0});draw(ov);return;}
     if(e.target.closest('[data-resettask]')){L=clone(DUTY_DEFAULT);draw(ov);return;}
     const tr=e.target.closest('#dutyTaskBody tr');if(!tr)return;const i=+tr.dataset.i;
-    if(e.target.closest('[data-del]')){grab(ov);L.splice(i,1);draw(ov);return;}
+    if(e.target.closest('[data-del]')){grab(ov);const del=L[i].id;L.splice(i,1);L.forEach(o=>{if(o.link&&o.link.id===del)o.link=null;});draw(ov);return;}
     const mv=e.target.closest('[data-mv]');if(mv){grab(ov);const j=i+Number(mv.dataset.mv);if(j<0||j>=L.length)return;[L[i],L[j]]=[L[j],L[i]];draw(ov);}
   });
 }
+document.addEventListener('click',e=>{const a=e.target.closest('[data-gotab]');if(!a)return;e.preventDefault();prefs.tab=a.dataset.gotab;savePrefs();renderAll();window.scrollTo(0,0);});
 $('dutyTable').addEventListener('click',e=>{const td=e.target.closest('td.duty-ed');if(td)dutyCellEdit(td);});
 $('dutyEditBtn').addEventListener('click',dutyEditTasks);
 $('dutyAutoBtn').addEventListener('click',()=>{
