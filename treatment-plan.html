@@ -748,6 +748,7 @@ tfoot td{font-weight:700;background:var(--soft)}
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="js/read-counter.js"></script>
 <script src="js/device-modal.js"></script>
+<script src="js/cs-link.js?v=1"></script>
 <script>
 // 與排班系統（index.html）共用同一個 Firebase 專案、Google 登入與權限（access/{Gmail}.perm）
 window.FIREBASE_CONFIG = {
@@ -1665,7 +1666,7 @@ $('#main').addEventListener('click',async e=>{
     return;
   }
   const t=e.target.closest('[data-k]');if(!t)return;const r=rowOf(p,t);if(!r||!r.row)return;const k=t.dataset.k,L=p.status!=='open',IL=L||!!p.finalized;
-  if(k==='trtSave'){r.row.saved=t.dataset.to==='1';touch();flushPending();renderEditor();return}
+  if(k==='trtSave'){r.row.saved=t.dataset.to==='1';touch();flushPending();renderEditor();if(r.row.saved)checkCs(p,r.row);return}
   if(k==='del'&&r.name==='treatments'&&trtSaved(r.row))return; // 已儲存的治療紀錄不能刪
   if(k==='del'){
     // 刪除前一律跳出詢問
@@ -3112,7 +3113,57 @@ function afterLogin(){
   $('#newBtn').hidden=!canEdit();
   // 統計、資料備份、雲端讀取只有超級管理員看得到；設定按鈕的字樣只列出看得到的分頁
   $('#statsBtn').hidden=PERM!=='admin';$('#settingsBtn').textContent=PERM==='admin'?'⚙ 價目表／人員／備份':'⚙ 價目表／人員';
-  renderList();renderEditor();
+  renderList();renderEditor();applyLink();
+}
+/* ====== 與耗材登記聯動（植體）：js/cs-link.js ====== */
+// 讀這位病患（病歷號相同）的植體耗材登記；本機測試讀耗材登記的本機資料
+async function loadCs(chartNo){
+  const C=(chartNo||'').trim();if(!C)return [];
+  if(fs){const col=fs.collection('csItems').where('chartNo','==',C);
+    const sn=await col.get().catch(()=>col.where('item','in',CsLink.CS_ITEMS).get()); // 只有「植體數量」權限的人只能讀植體的登記
+    return sn.docs.map(d=>d.data())}
+  try{return (JSON.parse(localStorage.getItem('xinhai_cs_local_v1')||'null')?.items||[]).filter(x=>(x.chartNo||'').trim()===C)}catch(e){return []}
+}
+// 植體治療紀錄按「儲存」後：對照耗材登記（同病歷號、同日期、同品牌、同牙位），沒有就詢問是否帶入耗材登記
+async function checkCs(p,row){
+  const it=p.items.find(i=>i.id===row.itemId),csItem=it&&!it.custom&&CsLink.tpToCs(it.name);
+  const C=(p.chartNo||'').trim();if(!csItem||!C||!row.date)return;
+  let list;try{list=await loadCs(C)}catch(e){console.warn('對照耗材登記失敗',e);return} // 沒有耗材權限就不對照
+  const recs=list.filter(x=>x.date===row.date&&x.item===csItem);
+  const tt=CsLink.teeth(payTeeth(row).teeth),have=new Set(recs.flatMap(x=>CsLink.teeth(x.tooth)));
+  const blank=recs.filter(x=>!CsLink.teeth(x.tooth).length).reduce((t,x)=>t+(Number(x.qty)||1),0); // 沒填牙位的登記：每支抵一顆
+  let miss=tt.filter(t=>!have.has(t));if(miss.length<=blank)miss=[];
+  if(tt.length?!miss.length:recs.length)return;
+  const im=row.implant||{},spec=im.dia&&im.len?CsLink.spec(im.dia,im.len):'';
+  const d={date:row.date,pName:p.name||'',pBirth:p.birthday||'',chartNo:C,tooth:miss.join('、'),item:csItem,spec,qty:miss.length||1,doctor:(p.doctor||'').trim()};
+  CsLink.ask({title:'耗材登記還沒有這筆植體',
+    html:`<b>${esc(d.pName)}</b>（病歷號 ${esc(C)}）的耗材登記還沒有：<ul><li>${esc(CsLink.fmtD(d.date))}　${esc(d.tooth||'（未填牙位）')}　${esc(csItem)}${spec?' '+esc(spec):''}${d.qty>1?'　共 '+d.qty+' 支':''}</li></ul>要帶入耗材登記嗎？<div class="csl-sub">會開啟耗材登記並預填好，確認後按「送出」。</div>`,
+    onYes:()=>{flushPending();CsLink.put('cs',d);CsLink.open('consumables.html')}});
+}
+// 從耗材登記帶入：在指定的計劃單新增治療紀錄（未儲存），等填寫的人確認後按「儲存」
+let linkDone=false;
+async function applyLink(){
+  if(linkDone)return;linkDone=true;
+  const d=CsLink.take('tp');if(!d)return;
+  if(!canEdit()){alert('你沒有編輯治療計劃單的權限，無法帶入治療紀錄。');return}
+  let p=plans.get(d.planId);
+  if(!p&&fs){try{const sn=await fs.doc('tpPlans/'+d.planId).get();if(sn.exists)p=addPlanDoc(sn)}catch(e){console.warn(e)}}
+  if(!p){alert('找不到要帶入的治療計劃單。');return}
+  await openPlan(p.id,true);
+  if(p.status!=='open'){alert(`治療計劃單 ${p.no||''} 已結單，無法新增治療紀錄。`);return}
+  const n=[];
+  for(const r of d.rows||[]){
+    const base=CsLink.csToTp(r.item),cands=p.items.filter(i=>!i.custom&&CsLink.tpBase(i.name)===base);
+    const t0=(r.teeth||[])[0],item=cands.find(i=>CsLink.teeth(i.teeth).some(t=>(r.teeth||[]).includes(t)))
+      ||(t0&&cands.find(i=>i.name.endsWith(CsLink.isFront(t0)?'-前牙':'-後牙')))||cands[0]||null;
+    const x={id:uid(),date:r.date,itemId:item?item.id:null,teeth:[...(r.teeth||[])],pontics:[],bridgeTeeth:[],bridgeGroups:[],note:'',remark:item?'':'由耗材登記帶入：'+r.item,saved:false};
+    if(item&&r.dia){const nm=CsLink.tpBase(item.name),im={dia:r.dia,len:r.len||''};implNorm(nm,im);x.implant=im;x.note=implText(nm,im)}
+    (p.treatments=p.treatments||[]).push(x);n.push(x);
+  }
+  if(!n.length)return;
+  touch();renderEditor();
+  setTimeout(()=>{const tr=document.querySelector(`[data-list="treatments"][data-id="${n[0].id}"]`);if(tr)tr.scrollIntoView({block:'center'})},400); // 等開單的捲動結束再捲到新的治療紀錄
+  CsLink.banner(`已從耗材登記帶入 ${n.length} 筆治療紀錄，請確認內容${n.some(x=>!x.itemId)?'（項目請自行選擇）':''}後按「儲存」。`);
 }
 // 本機模式（開發測試）
 async function bootLocal(){

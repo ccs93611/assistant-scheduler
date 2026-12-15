@@ -160,6 +160,7 @@ tr.editing td{background:var(--accent-soft)}
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="js/read-counter.js"></script>
 <script src="js/device-modal.js"></script>
+<script src="js/cs-link.js?v=1"></script>
 <script>
 // 與排班系統（index.html）共用同一個 Firebase 專案、Google 登入與權限（access/{Gmail}.perm）
 window.FIREBASE_CONFIG = {
@@ -304,7 +305,7 @@ const ITEM_SPECS={
   // 矯正骨釘：直徑（列）× 長度（欄）的表格，存成例如「∅1.6 × 8 mm」
   '矯正骨釘':{label:'規格',matrix:{rowLabel:'直徑 (Diameter)',colLabel:'長度 (Length)',rows:['1.4','1.6','1.8'],cols:['6','8','10','12']}},
   // Hiossen 植體：直徑 × 長度，規格與治療計劃單（treatment-plan.html 的 HIOSSEN_PLAT）相同
-  //   Mini 窄徑 Ø3.2／3.5：7～15 mm；Regular 標準 Ø4.0～5.5：6～15 mm（6 mm 僅限 Ø5.0 以上）；Ultra-Wide 寬徑 Ø6.0／7.0：6～13 mm；15 mm 多為特殊訂製
+  //   Mini 窄徑 Ø3.2／3.5：8.5～15 mm；Regular 標準 Ø4.0～5.5：6～15 mm（6 mm 僅限 Ø5.0 以上）；Ultra-Wide 寬徑 Ø6.0／7.0：6～13 mm；15 mm 多為特殊訂製
   '植體(Hiossen)':{label:'規格',matrix:{rowLabel:'直徑',colLabel:'長度',rows:['3.2','3.5','4.0','4.5','5.0','5.5','6.0','7.0'],cols:['6','7','8.5','10','11.5','13','15'],colNote:{'15':'*'},foot:'* 15 mm 多為特殊訂製；斜線格是沒有的規格',
     group:r=>['3.2','3.5'].includes(r)?'Mini 窄徑平台（內部六角 2.1mm）':['6.0','7.0'].includes(r)?'Ultra-Wide 寬徑平台（標準平台連接）':'Regular 標準平台（內部六角 2.5mm）',
     valid:(r,c)=>{const d=parseFloat(r);return d<4?!['6','7'].includes(c):d<6?!(c==='6'&&d<5):c!=='15'}}},
@@ -492,7 +493,7 @@ function subscribeMonth(){
 }
 function startCloud(){
   afterLogin();
-  fs.collection('staff').onSnapshot(snap=>{staff=snap.docs.map(d=>({id:d.id,...d.data()}));fillSelects();render()},e=>console.warn(e));
+  fs.collection('staff').onSnapshot(snap=>{staff=snap.docs.map(d=>({id:d.id,...d.data()}));fillSelects();render();applyLink()},e=>{console.warn(e);applyLink()});
   fs.doc('csConfig/settings').onSnapshot(s=>{cfg=s.exists?s.data():{};fillItems();syncItemImg()},e=>console.warn(e));
   if(SCHED_SUPER)fs.doc('csPrice/settings').onSnapshot(s=>{PRICES=normPrices(s.exists?(s.data().p||{}):{});render();renderStats()},e=>console.warn(e));
   fs.collection('csItems').where('status','in',['pending','rejected']).onSnapshot(snap=>{
@@ -509,7 +510,7 @@ function bootLocal(){
     const d=Local.load();cfg=d.cfg||{};items=new Map(d.items.map(x=>[x.id,normItem(x)]));
     fillSelects();fillItems();render();
   };
-  loadAll();afterLogin();
+  loadAll();afterLogin();applyLink();
   addEventListener('storage',e=>{if(e.key===LOCAL_KEY||e.key===ROSTER_KEY)loadAll()});
 }
 
@@ -629,11 +630,62 @@ $('#form').addEventListener('submit',async e=>{
     for(const x of xs){await DB.put(x);if(!fs)items.set(x.id,x)}
     try{localStorage.setItem('cs_last_asst',xs[0].assistantId)}catch(err){}
     if(old){setEditing(null);clearForm(true);toast(old.status==='rejected'?'已重新送出，等醫師確認':'已儲存修改')}
-    else{['fTooth','fItem'].forEach(k=>$('#'+k).value='');$('#fQty').value=1;syncSpec();$('#fItemBtn').focus();toast(xs.length>1?`已登記 ${xs.length} 筆，等醫師確認`:'已登記，等醫師確認')}
+    else{['fTooth','fItem'].forEach(k=>$('#'+k).value='');$('#fQty').value=1;syncSpec();$('#fItemBtn').focus();toast(xs.length>1?`已登記 ${xs.length} 筆，等醫師確認`:'已登記，等醫師確認');checkTp(xs)}
     render();
   }catch(err){console.error(err);alert('儲存失敗：'+(err.code==='permission-denied'?'沒有權限（確認的紀錄不能修改，或安全規則尚未更新）':err.message))}
   finally{btn.disabled=false}
 });
+/* ====== 與治療計劃單聯動（植體）：js/cs-link.js ====== */
+// 讀這位病患（病歷號相同）的治療計劃單；本機測試讀治療計劃單的本機資料庫
+async function loadTpPlans(chartNo){
+  const C=(chartNo||'').trim();if(!C)return [];
+  if(fs){const sn=await fs.collection('tpPlans').where('chartNo','==',C).get();
+    return sn.docs.map(d=>{try{return JSON.parse(d.data().json)}catch(e){return null}}).filter(Boolean)}
+  const db=await new Promise((res,rej)=>{const r=indexedDB.open('xinhai-treatment-plan',1);
+    r.onupgradeneeded=()=>{const d=r.result;d.createObjectStore('plans',{keyPath:'id'});d.createObjectStore('kv')};r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});
+  const all=await new Promise((res,rej)=>{const q=db.transaction('plans','readonly').objectStore('plans').getAll();q.onsuccess=()=>res(q.result||[]);q.onerror=()=>rej(q.error)});
+  db.close();return all.filter(p=>(p.chartNo||'').trim()===C);
+}
+// 送出植體登記後：對照治療紀錄（同病歷號、同日期、同品牌、同牙位），沒有就詢問是否帶入治療計劃單
+async function checkTp(xs){
+  const imp=xs.filter(x=>CsLink.csToTp(x.item));if(!imp.length)return;
+  let plans;try{plans=await loadTpPlans(imp[0].chartNo)}catch(e){console.warn('對照治療計劃單失敗',e);return} // 沒有治療計劃單權限就不對照
+  const nm=(p,id)=>p.items?.find(i=>i.id===id)?.name||'';
+  const miss=[];
+  imp.forEach(x=>{
+    const recs=plans.flatMap(p=>(p.treatments||[]).filter(t=>t.date===x.date&&CsLink.tpToCs(nm(p,t.itemId))===x.item));
+    const have=new Set(recs.flatMap(t=>CsLink.teeth(t.teeth))),tt=CsLink.teeth(x.tooth);
+    const m=tt.length?tt.filter(t=>!have.has(t)):(recs.length?null:[]);
+    if(m&&(m.length||!tt.length))miss.push({x,teeth:m});
+  });
+  if(!miss.length)return;
+  const C=imp[0].chartNo,pn=esc(imp[0].pName);
+  if(!plans.length){CsLink.ask({title:'對照治療計劃單',yes:null,html:`找不到 <b>${pn}</b>（病歷號 ${esc(C)}）的治療計劃單，無法對照或帶入治療紀錄。<div class="csl-sub">如果病歷號有誤，請修改後重新送出。</div>`});return}
+  // 有好幾張單時，挑最符合的那張：進行中、有這個品牌的植體項目、項目牙位含這顆牙
+  const score=p=>{let v=p.status==='open'?100:0;
+    for(const it of p.items||[]){const b=CsLink.tpToCs(it.name);if(!miss.some(m=>m.x.item===b))continue;v=Math.max(v,(p.status==='open'?100:0)+10);
+      const pt=CsLink.teeth(it.teeth);if(miss.some(m=>m.x.item===b&&m.teeth.some(t=>pt.includes(t))))v=Math.max(v,(p.status==='open'?100:0)+20)}
+    return v};
+  const plan=[...plans].sort((a,b)=>score(b)-score(a)||(b.updatedAt||0)-(a.updatedAt||0))[0];
+  const rows=miss.map(({x,teeth})=>({date:x.date,item:x.item,teeth,...(CsLink.parseSpec(x.spec)||{})}));
+  const li=rows.map(r=>`<li>${esc(CsLink.fmtD(r.date))}　${esc(r.teeth.join('、')||'（未填牙位）')}　${esc(r.item)}${r.dia?' '+esc(CsLink.spec(r.dia,r.len)):''}</li>`).join('');
+  CsLink.ask({title:'治療計劃單還沒有這筆治療紀錄',
+    html:`<b>${pn}</b>（病歷號 ${esc(C)}）的治療計劃單還沒有以下植體的治療紀錄：<ul>${li}</ul>要帶入治療計劃單嗎？<div class="csl-sub">會開啟治療計劃單 ${esc(plan.no||'')}${plan.status!=='open'?'（已結單）':''} 並預填好治療紀錄，確認後按「儲存」。</div>`,
+    onYes:()=>{CsLink.put('tp',{planId:plan.id,rows});CsLink.open('treatment-plan.html')}});
+}
+// 從治療計劃單帶入：預填登記表單，等填寫的人確認後送出
+let linkDone=false;
+function applyLink(){
+  if(linkDone||!canEdit())return;linkDone=true;
+  const d=CsLink.take('cs');if(!d)return;
+  if(editing)setEditing(null);
+  $('#fDate').value=d.date||today();$('#fName').value=d.pName||'';$('#fBirth').value=d.pBirth||'';$('#fChart').value=d.chartNo||'';$('#fTooth').value=d.tooth||'';
+  const doc=people('doctor').find(s=>s.name===d.doctor||codeName(s)===d.doctor||s.code===d.doctor);if(doc)$('#fDoc').value=doc.id;
+  fillItems(d.item);$('#fItem').value=d.item;
+  const sp=ITEM_SPECS[d.item];syncSpec(sp?.opts.includes(d.spec)?d.spec:'',d.qty||1);if(!isGrid(sp))$('#fQty').value=d.qty||1;
+  $('#form').scrollIntoView({behavior:'smooth',block:'start'});
+  CsLink.banner('已從治療計劃單帶入，請確認內容（規格、數量、醫師、助理）後按「送出」。');
+}
 function clearForm(keepStaff){
   ['fName','fBirth','fChart','fTooth','fItem'].forEach(k=>$('#'+k).value='');$('#fQty').value=1;syncSpec();
   if(!keepStaff){$('#fDoc').value=''}
