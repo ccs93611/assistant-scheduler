@@ -528,6 +528,7 @@ td.closed{background:repeating-linear-gradient(135deg,var(--slot) 0 6px,transpar
 }
 .pos.doc .item{border-color:color-mix(in srgb,var(--doc) 45%,transparent);}
 .item.asst,.pos.doc .item.asst{background:var(--chip); border-color:var(--chip); color:var(--ink);} /* 與左方助理名單相同的綠色 */
+#weeks .item.asst{font-size:.74rem; line-height:.696rem;} /* 班表裡助理代號字放大，行高固定為原本的 .58rem×1.2，外框大小不變 */
 .item.asst.extra,.pos.doc .item.asst.extra{background:var(--extra); border-color:var(--extra); color:var(--extra-ink);} /* 加診 */
 /* 異動班表：事後請假以紅色斜線劃掉（保留原本顏色） */
 .item.slashed::after{content:''; position:absolute; inset:0; pointer-events:none; border-radius:inherit;
