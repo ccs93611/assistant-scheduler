@@ -49,7 +49,7 @@ window.OWNER_EMAILS = ['ccs93611@gmail.com'];
   --doc:#B8895A; --doc-soft:rgba(184,137,90,.10);
   --warn:#B4432E; --warn-soft:#F6E1DB; --ok:#3F7A58;
   --asst-bg:#CFEBD6; --asst-bd:#7FBF91; --asst-ink:#1D4A2B;
-  --day-line:#A3AAA0;
+  --day-line:#A3AAA0; --week-bd:#A9A597; /* 班表每週外框 */
   --slot:#EFEDE5; --chip:#E4E9E2; --shadow:0 8px 28px rgba(31,42,36,.18);
   --extra:#B3C6E7; --extra-bd:#8FA9D6; --extra-ink:#1B2F52; /* 加診：實心藍（格子外框同底色）；--extra-bd 用於按鈕等較深處 */
 }
@@ -60,7 +60,7 @@ window.OWNER_EMAILS = ['ccs93611@gmail.com'];
     --line:#353C32; --accent:#8DB5A2; --accent-ink:#10160F; --accent-soft:#2A3A32;
     --doc:#D8A876; --doc-soft:rgba(216,168,118,.10);
     --warn:#E6866D; --warn-soft:#3D2620; --ok:#86C29D;
-    --asst-bg:#23452F; --asst-bd:#3F7D55; --asst-ink:#CDEBD6; --day-line:#5E6A5B; --slot:#262C22; --chip:#2E362A; --shadow:0 8px 28px rgba(0,0,0,.5);
+    --asst-bg:#23452F; --asst-bd:#3F7D55; --asst-ink:#CDEBD6; --day-line:#5E6A5B; --week-bd:#6B7864; --slot:#262C22; --chip:#2E362A; --shadow:0 8px 28px rgba(0,0,0,.5);
   --extra:#4F6D9E; --extra-bd:#4F6D9E; --extra-ink:#FFFFFF;
   }
 }
@@ -70,7 +70,7 @@ window.OWNER_EMAILS = ['ccs93611@gmail.com'];
   --line:#353C32; --accent:#8DB5A2; --accent-ink:#10160F; --accent-soft:#2A3A32;
   --doc:#D8A876; --doc-soft:rgba(216,168,118,.10);
   --warn:#E6866D; --warn-soft:#3D2620; --ok:#86C29D;
-  --asst-bg:#23452F; --asst-bd:#3F7D55; --asst-ink:#CDEBD6; --day-line:#5E6A5B; --slot:#262C22; --chip:#2E362A; --shadow:0 8px 28px rgba(0,0,0,.5);
+  --asst-bg:#23452F; --asst-bd:#3F7D55; --asst-ink:#CDEBD6; --day-line:#5E6A5B; --week-bd:#6B7864; --slot:#262C22; --chip:#2E362A; --shadow:0 8px 28px rgba(0,0,0,.5);
   --extra:#4F6D9E; --extra-bd:#4F6D9E; --extra-ink:#FFFFFF;
 }
 *{box-sizing:border-box;}
@@ -206,7 +206,7 @@ body.self-extra-on #weeks .pos .gap.sx-ok:hover{background:color-mix(in srgb,var
 .sched-bar .seg button{padding:5px 14px; font-size:.82rem;}
 #origNote[hidden]{display:none;}
 .weeks.orig .week{border-style:dashed;}
-.week{background:var(--panel); border:1px solid var(--line); border-radius:10px; overflow:hidden;}
+.week{background:var(--panel); border:2px solid var(--week-bd); border-radius:10px; overflow:hidden; box-shadow:0 2px 8px rgba(0,0,0,.12);} /* 每週外框加粗加深 */
 .week-head{display:flex; justify-content:space-between; align-items:center; padding:6px 10px; border-bottom:1px solid var(--line);}
 .week-head span{font-weight:500;}
 .week-head .gapcount{font-size:.75rem; color:var(--warn); margin-left:10px; font-weight:400;}
@@ -858,7 +858,7 @@ body.gated .shell{display:none;}
   color:var(--ink);
 }
 .export-sheet h2{margin:0; padding:4px 2px 8px; font-size:1.3rem;}
-.export-sheet .week{margin-bottom:0;} .export-sheet .grid thead th:not(.hol){background:var(--slot);}
+.export-sheet .week{margin-bottom:0; border:1px solid var(--line); box-shadow:none;} .export-sheet .grid thead th:not(.hol){background:var(--slot);}
 .export-sheet .table-wrap{overflow:visible;}
 .export-sheet .item.ph,.export-sheet .gap:not(.manual){visibility:hidden;}
 .export-sheet .item{font-size:.74rem; padding:2px 1px;}
