@@ -748,7 +748,7 @@ tfoot td{font-weight:700;background:var(--soft)}
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="js/read-counter.js"></script>
 <script src="js/device-modal.js"></script>
-<script src="js/cs-link.js?v=1"></script>
+<script src="js/cs-link.js?v=2"></script>
 <script>
 // 與排班系統（index.html）共用同一個 Firebase 專案、Google 登入與權限（access/{Gmail}.perm）
 window.FIREBASE_CONFIG = {
@@ -803,6 +803,7 @@ window.OWNER_EMAILS = ['ccs93611@gmail.com']; // 要和 index.html、firestore.r
   <main id="main"><div class="empty">從<span class="at-side">左側</span><span class="at-top">上方</span>選一張治療計劃單，或按「新增治療計劃單」。</div></main>
 </div>
 <input type="file" id="photoInput" accept="image/*" multiple hidden>
+<input type="file" id="cameraInput" accept="image/*" capture="environment" hidden>
 <div id="gate" class="gate" hidden><div class="gate-box"><h2>新海美學牙醫・治療計劃單</h2><p id="gateMsg">連線中…</p><div id="gateActs"></div></div></div>
 <input type="file" id="importInput" accept="application/json,.json" hidden>
 
@@ -1243,7 +1244,7 @@ function renderEditorMain(viewing){
         <td class="r-amt" data-label="本次開立收據金額"><input class="num" type="number" min="0" step="1" inputmode="numeric" data-k="amount" value="${r.amount||''}"></td>
         <td class="r-taken" data-label="患者已領收據" style="text-align:center"><input type="checkbox" data-k="taken" ${r.taken?'checked':''} style="width:20px;height:20px"></td>
         <td class="r-note" data-label="備註"><textarea class="note-ta" data-k="note" rows="1">${esc(r.note)}</textarea></td>
-        <td class="r-photo" data-label="照相紀錄"><div class="thumbs">${r.photos.map((ph,i)=>`<img src="${isPhotoData(ph)?ph:(fileCache.get(ph)||BLANK_IMG)}" data-fid="${isPhotoData(ph)?'':esc(ph)}" data-k="photo" data-i="${i}" alt="收據照片">`).join('')}<span class="add-photo" data-k="addPhoto" title="拍照／上傳">＋</span></div></td>
+        <td class="r-photo" data-label="照相紀錄"><div class="thumbs">${r.photos.map((ph,i)=>`<img src="${isPhotoData(ph)?ph:(fileCache.get(ph)||BLANK_IMG)}" data-fid="${isPhotoData(ph)?'':esc(ph)}" data-k="photo" data-i="${i}" alt="收據照片">`).join('')}<span class="add-photo" data-k="addPhoto" title="拍照／從相簿上傳">＋</span></div></td>
         <td class="r-hand" data-label="經手助理"><input data-k="handler" data-pp="asst" autocomplete="off" value="${esc(r.handler||'')}" placeholder="經手助理"></td>
         <td class="r-sig" data-label="患者簽名">${r.sig?`<img class="sig-mini" src="${r.sig}" data-k="sig" alt="簽名">`:`<button class="btn-sm btn-unsigned" data-k="sig" title="點此請患者簽名">未簽</button>`}</td>
         <td class="r-del no-print"><button class="btn-sm btn-ghost btn-danger btn-x" data-k="del" title="刪除">✕</button></td>
@@ -2507,8 +2508,14 @@ $('#main').addEventListener('pointerdown',e=>{
 
 /* 照片 */
 let photoTarget=null;
-function pickPhotos(row){photoTarget=row;$('#photoInput').value='';$('#photoInput').click()}
-$('#photoInput').addEventListener('change',async e=>{
+// 按＋先詢問：開相機拍照，或從相簿／檔案選（電腦沒有相機時，開相機會改成選檔）
+// 檔案選擇要在按鈕點擊當下直接觸發，手機瀏覽器才會開，所以在按鈕的 click 裡同步呼叫
+function pickPhotos(row){photoTarget=row;
+  modal(`<button class="modal-x" data-x="close" title="關閉">✕</button><h3>新增收據照片</h3>
+    <div class="acts" style="justify-content:center;gap:12px"><button class="btn-primary" data-src="cam" style="font-size:17px;padding:12px 20px">📷 開啟相機</button><button data-src="lib" style="font-size:17px;padding:12px 20px">🖼 從相簿選</button></div>`,
+  (box,close)=>box.addEventListener('click',e=>{if(e.target.closest('[data-x="close"]')){close();return}const b=e.target.closest('[data-src]');if(!b)return;
+    const inp=$(b.dataset.src==='cam'?'#cameraInput':'#photoInput');inp.value='';inp.click();close()}))}
+const onPhotoPicked=async e=>{
   const row=photoTarget;if(!row)return;
   const p=cur();if(!p)return;const ind=$('#saveInd');if(ind)ind.textContent='上傳照片中…';
   for(const f of e.target.files){
@@ -2517,7 +2524,8 @@ $('#photoInput').addEventListener('change',async e=>{
     catch(err){console.error(err);alert('照片上傳失敗：'+f.name)}
   }
   touch();renderEditor();
-});
+};
+$('#photoInput').addEventListener('change',onPhotoPicked);$('#cameraInput').addEventListener('change',onPhotoPicked);
 const BLANK_IMG='data:image/gif;base64,R0lGODlhAQABAAAAACw=';
 // 雲端照片：畫面上先放空白圖，再逐張讀取
 function loadPhotos(){document.querySelectorAll('img[data-fid]:not([data-fid=""])').forEach(async img=>{if(img.dataset.loaded)return;img.dataset.loaded=1;try{img.src=await DB.getFile(img.dataset.fid)||BLANK_IMG}catch(e){img.alt='讀取失敗'}})}
@@ -3118,11 +3126,14 @@ function afterLogin(){
 /* ====== 與耗材登記聯動（植體）：js/cs-link.js ====== */
 // 讀這位病患（病歷號相同）的植體耗材登記；本機測試讀耗材登記的本機資料
 async function loadCs(chartNo){
-  const C=(chartNo||'').trim();if(!C)return [];
-  if(fs){const col=fs.collection('csItems').where('chartNo','==',C);
-    const sn=await col.get().catch(()=>col.where('item','in',CsLink.CS_ITEMS).get()); // 只有「植體數量」權限的人只能讀植體的登記
-    return sn.docs.map(d=>d.data())}
-  try{return (JSON.parse(localStorage.getItem('xinhai_cs_local_v1')||'null')?.items||[]).filter(x=>(x.chartNo||'').trim()===C)}catch(e){return []}
+  const C=(chartNo||'').trim(),K=CsLink.key(C);if(!K)return [];
+  // 病歷號忽略大小寫、空白與符號：用 chartK 查（之後登記的才有），舊的登記用原本的病歷號查
+  if(fs){const col=fs.collection('csItems'),m=new Map();
+    const get=q=>q.get().catch(()=>q.where('item','in',CsLink.CS_ITEMS).get()); // 只有「植體數量」權限的人只能讀植體的登記
+    const sns=await Promise.all([col.where('chartNo','==',C),col.where('chartK','==',K)].map(get));
+    sns.forEach(sn=>sn.docs.forEach(d=>m.set(d.id,d.data())));
+    return [...m.values()].filter(x=>CsLink.key(x.chartNo)===K)}
+  try{return (JSON.parse(localStorage.getItem('xinhai_cs_local_v1')||'null')?.items||[]).filter(x=>CsLink.key(x.chartNo)===K)}catch(e){return []}
 }
 // 植體治療紀錄按「儲存」後：對照耗材登記（同病歷號、同日期、同品牌、同牙位），沒有就詢問是否帶入耗材登記
 async function checkCs(p,row){
