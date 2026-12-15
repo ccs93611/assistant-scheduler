@@ -199,7 +199,7 @@ tr.drop-after td{box-shadow:inset 0 -3px 0 var(--accent)}
 .blx-hc{display:flex;align-items:center;gap:6px;min-height:34px;padding:3px 8px;border:1px solid var(--line);border-radius:8px;background:#fff;cursor:pointer;text-align:left;font-size:12.5px;line-height:1.25;max-width:280px;color:var(--ink)}
 .blx-hc:hover:not(:disabled){border-color:var(--accent)}.blx-hc:disabled{opacity:.55;cursor:default}
 .blx-hc img{height:32px;width:auto;flex:none}.blx-hc small{display:block;color:var(--muted);font-size:11px}.blx-hc .ph{color:var(--muted)}
-.modal.bhc-modal{max-width:min(1060px,100%)}.modal.stm-modal{max-width:min(1320px,100%)}
+.modal.bhc-modal{max-width:min(1060px,100%)}.modal.stm-modal{max-width:min(1000px,100%)}
 .stm-pick{overflow-x:auto}.stm-pick th.stm-d{font-size:13px;padding:5px 4px}.stm-pick th.stm-pl{font-size:11px;font-weight:600;background:#fff;color:var(--muted)}
 .stm-pick th.stm-sf{font-size:10.5px;background:#f4f4f4;font-weight:600}.stm-pick td.im img{height:84px}.stm-pick td.na{color:#bbb}
 .stm-pick td .bhc-b{font-size:11px;padding:4px 3px;white-space:nowrap}.stm-pick tbody tr:nth-child(even) td{background:#e9f6f0}
@@ -1297,16 +1297,15 @@ const stmCode=(n,dia,len,sf)=>{const r=stmRow(n,dia);return r&&len&&sf&&STRAUMAN
 const stmImg=(n,dia)=>{const c=STM_CAT[n],i=c?c.d.findIndex(x=>x[0]===dia):-1;return i>=0?`media/stm-impl/${c.img}-${i}.png`:''};
 const STM_SF={SLActive:'Roxolid SLActive',SLA:'Roxolid SLA'};
 const STM_COL=['#ece6da','#c8201c','#9ba1a4','#1f8a55','#8a4b93','#7a5646','#3a3f44']; // 型錄各直徑的顏色
-// 點選視窗：直徑（平台、圖片）× 長度，每格兩個貨號（SLActive／SLA）；回傳 {dia,len,sf}（'' 清除；undefined 取消）
+// 點選視窗：直徑（平台、圖片）× 長度，只用 Roxolid SLA；回傳 {dia,len,sf}（'' 清除；undefined 取消）
 function stmPick(n,im){const c=STM_CAT[n],D=c.d,L=STM_LENS();
   const cell=(r,len,sf)=>{const code=stmCode(n,r[0],len,sf);return code?`<td><button type="button" class="bhc-b${im.dia===r[0]&&im.len===len&&im.sf===sf?' on':''}" data-dia="${r[0]}" data-len="${len}" data-sf="${sf}">${code}</button></td>`:'<td class="na">–</td>'};
-  return modal(`<h3>${esc(n.replace(/^瑞士|植體$/g,''))} 植體</h3><div class="hint">直接點選貨號（直徑 × 長度、表面處理）</div>
+  return modal(`<h3>${esc(n.replace(/^瑞士|植體$/g,''))} 植體（Roxolid SLA）</h3><div class="hint">直接點選貨號（直徑 × 長度）</div>
     <div class="bhc stm-pick"><table><thead>
-      <tr><th class="gh" rowspan="4">長度</th>${D.map((r,i)=>`<th colspan="2" class="stm-d" style="background:${STM_COL[i]};color:${i?'#fff':'#333'}">Ø${r[0]} mm</th>`).join('')}</tr>
-      <tr>${D.map(r=>`<th colspan="2" class="stm-pl">${r[1]==='RB'?'RB (Regular Base)':'WB (Wide Base)'}</th>`).join('')}</tr>
-      <tr>${D.map(r=>`<td colspan="2" class="im"><img src="${stmImg(n,r[0])}" alt=""></td>`).join('')}</tr>
-      <tr>${D.map(()=>'<th class="stm-sf">SLActive</th><th class="stm-sf">SLA</th>').join('')}</tr></thead>
-    <tbody>${L.map(len=>`<tr><th>${len} mm</th>${D.map(r=>cell(r,len,'SLActive')+cell(r,len,'SLA')).join('')}</tr>`).join('')}</tbody></table></div>
+      <tr><th class="gh" rowspan="3">長度</th>${D.map((r,i)=>`<th class="stm-d" style="background:${STM_COL[i]};color:${i?'#fff':'#333'}">Ø${r[0]} mm</th>`).join('')}</tr>
+      <tr>${D.map(r=>`<th class="stm-pl">${r[1]==='RB'?'RB (Regular Base)':'WB (Wide Base)'}</th>`).join('')}</tr>
+      <tr>${D.map(r=>`<td class="im"><img src="${stmImg(n,r[0])}" alt=""></td>`).join('')}</tr></thead>
+    <tbody>${L.map(len=>`<tr><th>${len} mm</th>${D.map(r=>cell(r,len,'SLA')).join('')}</tr>`).join('')}</tbody></table></div>
     <div class="acts">${im.dia?'<button data-x="clear">清除</button>':''}<span class="sp"></span><button data-x="cancel">取消</button></div>`,
   (box,close)=>{box.classList.add('bhc-modal','stm-modal');box.addEventListener('click',e=>{const b=e.target.closest('[data-dia]');if(b)return close({dia:b.dataset.dia,len:b.dataset.len,sf:b.dataset.sf});
     const x=e.target.dataset.x;if(x==='clear')close('');if(x==='cancel')close(undefined)})});
