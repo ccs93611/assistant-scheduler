@@ -1030,6 +1030,7 @@ body.gated .shell{display:none;}
             <button type="button" class="small danger" id="clearDocBtn" data-w>清空本月醫師</button>
             <span class="hint" id="baseInfo" style="margin:0"></span>
             <button type="button" class="small" id="baselineBtn" data-w>定案</button>
+            <button type="button" class="small danger" id="unbaseBtn" data-w>取消定案</button>
             <button type="button" class="small" id="extraOpenBtn">開放加診</button>
             <button type="button" class="small" id="swapOpenBtn">開放換班</button>
             <button type="button" class="small" id="shiftLogBtn" data-slog>加診換班日誌</button>
@@ -2389,8 +2390,9 @@ const store={
   },
   // 原始班表：Firestore 以 baselines/{YYYY-MM} 存，週班表同樣以 JSON 字串編碼（不接受巢狀陣列）
   async baseline(ym,obj){
-    baselines[ym]=obj;renderAll();
+    if(obj)baselines[ym]=obj;else delete baselines[ym];renderAll();
     if(!db){saveLocal();return;}
+    if(!obj)return queue('baselines/'+ym,()=>db.doc('baselines/'+ym).delete()); // 取消定案
     const enc={ym:obj.ym,at:obj.at,by:obj.by||'',weeks:Object.fromEntries(Object.entries(obj.weeks).map(([wk,cells])=>[wk,encCells(cells)]))};
     return queue('baselines/'+ym,()=>db.doc('baselines/'+ym).set(enc));
   },
@@ -2992,6 +2994,7 @@ function renderSchedule(mi){
   $('baselineBtn').textContent=b?'重新定案':'定案';
   $('baseInfo').style.display=view==='live'?'none':''; // 定案只在原始班表
   ['baselineBtn','baselineHint'].forEach(id=>$(id).style.display=canWrite&&view!=='live'?'':'none');
+  $('unbaseBtn').style.display=canWrite&&view!=='live'&&b?'':'none';
   {const o=extraOpen[mi.ym],xb=$('extraOpenBtn'),on=!!o,wait=on&&!openNow(o);xb.style.display=canWrite&&view==='live'?'':'none';xb.disabled=!b&&!on;xb.title=b||on?(wait?`已排定 ${fmtAt(o.from)} 開放加診，按一下可以取消排定`:''):'請先定案，才能開放助理自行加診';
    xb.textContent=wait?`⏰ ${fmtOpenAt(o.from)} 開放加診`:on?'停止開放加診':'開放加診';xb.classList.toggle('xopen-on',on&&!wait);xb.classList.toggle('open-wait',wait);}
   {const o=swapOpen[mi.ym],sb=$('swapOpenBtn'),on=!!o,wait=on&&!openNow(o);sb.style.display=canWrite&&view==='live'?'':'none';sb.disabled=!b&&!on;sb.title=b||on?(wait?`已排定 ${fmtAt(o.from)} 開放換班，按一下可以取消排定`:''):'請先定案，才能開放助理換班';
@@ -7481,6 +7484,31 @@ $('baselineBtn').onclick=()=>{
     prefs.schedView='live';savePrefs();selectedId=null;renderAll();
     toast(exists?`已重新定案 ${mi.label} 班表。`:`已定案 ${mi.label} 班表，接下來請在「異動班表」修改。`);
   },exists?'重新定案':'定案',!!exists);
+};
+// 取消定案：班表退回定案時的原始班表（定案後在異動班表改的內容全部捨棄），月份回到「尚未定案」，可以再修改原始班表
+// 跨月的週只退回本月那幾天，其他月份的日子維持目前的班表；同時停止本月的開放加診、換班
+$('unbaseBtn').onclick=()=>{
+  if(!canWrite)return;
+  const mi=monthInfo(),b=baselines[mi.ym];if(!b)return;
+  dialog(`<h3>取消定案・${mi.label}</h3><p>班表會退回 <b>${fmtAt(b.at)}</b> 定案時的原始班表，${mi.label}回到「尚未定案」，可以重新修改原始班表，改好後再按「定案」。</p>
+    <p><b style="color:var(--warn)">定案後在「異動班表」做的修改（含助理加診、換班）會全部捨棄，無法復原。</b>本月的開放加診、開放換班也會一併停止；加診換班日誌保留。</p>`,()=>{
+    const wks=mi.mondays.map(m=>ymd(m));
+    wks.forEach(wk=>{
+      const mon=parseYmd(wk),inM=[...Array(7)].map((_,i)=>{const d=new Date(mon);d.setDate(mon.getDate()+i);return ymd(d).slice(0,7)===mi.ym;});
+      const cur=weeks[wk]||{},old=b.weeks?.[wk]||{},whole=inM.every(Boolean),out={};
+      new Set([...Object.keys(cur),...Object.keys(old)]).forEach(k=>{
+        const m=/^[LTX]?(\d)_/.exec(k),useOld=m?inM[+m[1]]:whole;
+        const v=useOld?old[k]:cur[k];if(v!==undefined)out[k]=clone(v);
+      });
+      store.week(wk,out);
+    });
+    if(extraOpen[mi.ym])store.extraOpen(mi.ym,null,wks);
+    if(swapOpen[mi.ym])store.swapOpen(mi.ym,null,wks);
+    store.baseline(mi.ym,null);
+    schedHist=[];lastUndo=null;
+    prefs.schedView='orig';savePrefs();selectedId=null;renderAll();
+    toast(`已取消定案，${mi.label}班表退回定案時的版本，可以修改原始班表了。`);
+  },'取消定案',true,'返回');
 };
 // 清空本月助理／醫師：只移除該職務的人，另一種職務保留
 // 助理：移除所有崗位的助理，並清掉跟診配對、加診標記、教育配對（醫師與手動缺口保留）
