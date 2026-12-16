@@ -305,7 +305,7 @@ npx eas-cli build -p ios --profile preview       # 需 Apple Developer 帳號，
 ```
 平板建議開「螢幕固定」（Android）／「引導使用模式」（iPad），避免被切到其他 App。
 
-**下載頁**：`app.html`（正式網址 `/app.html`，排班系統「出勤 → 打卡裝置」右上角也有連結）提供最新版 APK 的下載按鈕、QR code（指向下載頁本身，換版本不用重印）、版本與安裝步驟，內容讀 `app-latest.json`。每次建置完成後，在 `apps/kiosk-app` 執行 `node set-latest.js "這一版的更新說明"` 更新 `app-latest.json`，再 commit／push。`eas.json` 的 preview 設定 `autoIncrement`，每次建置版本號（第 N 版）自動加 1。
+**下載頁**：`app.html`（正式網址 `/app.html`，排班系統「出勤 → 打卡裝置」右上角也有連結）提供最新版 APK 的下載按鈕、QR code（指向下載頁本身，換版本不用重印）、版本與安裝步驟，內容讀 `app-latest.json`（耗材 App 是 `app-cs.html`、治療計劃單 App 是 `app-tp.html`）。每次建置完成後，在該 App 的資料夾（`apps/kiosk-app`、`apps/cs-app`、`apps/tp-app`）執行 `node set-latest.js "這一版的更新說明"`：會把 APK 下載到網站的 `apk/`（`xinhai-kiosk.apk`、`xinhai-cs.apk`、`xinhai-tp.apk`，換版直接覆蓋）並更新 `app-latest.json`，再把 `apk/` 與 `app-latest.json` 一起 commit／push。APK 放在網站本身，是因為 Expo 免費帳號的建置檔只保留約 30 天，直接用 Expo 的連結過一個月就會下載失敗（`NoSuchKey`）。`eas.json` 的 preview 設定 `autoIncrement`，每次建置版本號（第 N 版）自動加 1。
 
 **本機測試**：`index.html?local=名稱` 與 `kiosk.html?local=名稱` 共用 localStorage（打卡資料存在 `clinic_kiosk_local_v1_名稱`）；沒有相機時可在主控台用 `__kiosk.simulate('人員id')` 模擬辨識成功。
 

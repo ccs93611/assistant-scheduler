@@ -1,24 +1,24 @@
 {
   "android": {
     "version": "1.0.0",
-    "build": 4,
-    "builtAt": "2026-10-27T16:47:25.896Z",
-    "url": "https://expo.dev/artifacts/eas/-2ET6VVRagUDf2CvHR1w9Vco19GqjyuOjcc7mGhHrdM.apk",
-    "notes": "App 圖示改為黑色系"
+    "build": 5,
+    "builtAt": "2026-12-16T09:55:00.438Z",
+    "url": "apk/xinhai-kiosk.apk?v=5",
+    "notes": "重新建置：舊的下載連結已失效，改由本網站提供下載，功能與上一版相同"
   },
   "ios": null,
   "cs": {
     "version": "1.0.0",
-    "build": 4,
-    "builtAt": "2026-10-29T16:48:49.716Z",
-    "url": "https://expo.dev/artifacts/eas/sCSD8KzsULMCn1PvYsIlydGT1SixLo7fN8yJqpSDYfE.apk",
-    "notes": "新增「登入」：認證設備可用平板瀏覽器登入個人帳號；與打卡 App 共用金鑰"
+    "build": 5,
+    "builtAt": "2026-12-16T09:55:14.574Z",
+    "url": "apk/xinhai-cs.apk?v=5",
+    "notes": "重新建置：舊的下載連結已失效，改由本網站提供下載，功能與上一版相同"
   },
   "tp": {
     "version": "1.0.0",
-    "build": 5,
-    "builtAt": "2026-10-29T16:58:43.903Z",
-    "url": "https://expo.dev/artifacts/eas/wYyfKdraO3ArWnUFScKNMUNplQEwY_YlJfCyxHibaXY.apk",
-    "notes": "與打卡、耗材 App 共用金鑰（同一台平板裝置編號相同）；新增「登入」用平板瀏覽器登入個人帳號。舊版需先移除再安裝"
+    "build": 6,
+    "builtAt": "2026-12-16T09:55:34.866Z",
+    "url": "apk/xinhai-tp.apk?v=6",
+    "notes": "重新建置：舊的下載連結已失效，改由本網站提供下載，功能與上一版相同"
   }
 }
