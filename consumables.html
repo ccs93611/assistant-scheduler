@@ -127,10 +127,9 @@ tr.editing td{background:var(--accent-soft)}
 .pr-img.has{color:var(--accent);border-color:var(--accent)}
 .pr-name{flex:1;min-width:0}.pr-in{width:110px;text-align:right}.pr-acts{display:inline-flex;gap:4px}.pr-gap{display:inline-block;width:30px}.pr-spec summary{cursor:pointer;color:var(--accent);font-size:13px;padding:4px 0}
 .sg-g{grid-column:1/-1;font-size:12px;font-weight:600;color:var(--muted);margin-top:6px;border-bottom:1px dashed var(--line);display:flex;align-items:center;gap:8px}
-.sg-gi{width:52px;height:52px;object-fit:contain;background:#fff;border-radius:6px;flex:none} /* 鈦網各組的原廠產品圖 */
 .sg-gd{height:110px;width:auto;background:#fff;border:1px solid var(--line);border-radius:6px;flex:none;cursor:zoom-in} /* 尺寸標示圖（點一下放大） */
 .sg-row{display:flex;gap:12px;align-items:flex-start;padding:8px 0;border-bottom:1px dashed var(--line)}.sg-row:last-child{border-bottom:0}
-.sg-pics{display:flex;align-items:center;gap:6px;flex:none;width:335px} /* 固定寬度，各組按鈕左邊對齊 */
+.sg-pics{display:flex;align-items:center;gap:6px;flex:none;width:280px} /* 固定寬度，各組按鈕左邊對齊 */
 .sg-main{flex:1;min-width:0}.sg-row .sg-g{border-bottom:0;margin-top:0}
 .sg-btns{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:6px;margin-top:6px}
 @media (max-width:700px){.sg-row{flex-direction:column}.sg-pics{width:auto}} /* 手機：圖在上、按鈕在下 */
@@ -387,9 +386,9 @@ function drawGrid(s){
   // 一列按鈕（玻璃纖維釘顏色）：字體用對應顏色
   // 分組的型號按鈕（鈦網）：每組一行標題，按鈕顯示型號與尺寸
   if(s.groups){
-    // 每組一列：左邊產品照與尺寸標示圖，右邊標題、代號說明與型號按鈕
+    // 每組一列：左邊尺寸標示圖，右邊標題、代號說明與型號按鈕
     $('#fGrid').style.gridTemplateColumns='1fr';$('#fGrid').style.minWidth='0';
-    $('#fGrid').innerHTML=s.groups.map(g=>`<div class="sg-row">${g.img?`<div class="sg-pics"><img class="sg-gi" src="media/cs-item/${g.img}.jpg" alt=""><img class="sg-gd" src="media/cs-item/${dimImg(g)}" alt="尺寸標示" data-dim="${esc(g.t)}" title="點一下放大看尺寸標示"></div>`:''}<div class="sg-main"><div class="sg-g"><span>${esc(g.t)}<span style="font-weight:400">　（${esc(g.h)}，mm）</span><small class="sg-gl">${esc(dimLegend(g.h))}</small></span></div>
+    $('#fGrid').innerHTML=s.groups.map(g=>`<div class="sg-row">${g.img?`<div class="sg-pics"><img class="sg-gd" src="media/cs-item/${dimImg(g)}" alt="尺寸標示" data-dim="${esc(g.t)}" title="點一下放大看尺寸標示"></div>`:''}<div class="sg-main"><div class="sg-g"><span>${esc(g.t)}<span style="font-weight:400">　（${esc(g.h)}，mm）</span><small class="sg-gl">${esc(dimLegend(g.h))}</small></span></div>
       <div class="sg-btns">${g.rows.map(([c,d])=>btn(c,`<span class="mx2"><b>${esc(c)}</b><small>${esc(d)}</small></span>`,`${g.t} ${c}（${g.h}：${d}）`)).join('')}</div></div></div>`).join('');
     hint(esc);return;
   }
