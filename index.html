@@ -2991,10 +2991,10 @@ function renderSchedule(mi){
   const view=schedViewOf(),b=baselines[mi.ym];
   document.querySelectorAll('#schedViewSeg [data-view]').forEach(x=>x.setAttribute('aria-pressed',String(x.dataset.view===view)));
   $('baseInfo').textContent=b?`${mi.label}已於 ${fmtAt(b.at)} 定案`:`${mi.label}尚未定案`;
-  $('baselineBtn').textContent=b?'重新定案':'定案';
+  $('baselineBtn').textContent=b?'重新定案／取消定案':'定案'; // 原始班表已定案時兩個動作合併成一顆，按下再選
   $('baseInfo').style.display=view==='live'?'none':''; // 定案只在原始班表
   ['baselineBtn','baselineHint'].forEach(id=>$(id).style.display=canWrite&&view!=='live'?'':'none');
-  $('unbaseBtn').style.display=canWrite&&b?'':'none'; // 原始、異動班表都有
+  $('unbaseBtn').style.display=canWrite&&b&&view==='live'?'':'none'; // 異動班表單獨顯示；原始班表併在「重新定案／取消定案」裡
   {const o=extraOpen[mi.ym],xb=$('extraOpenBtn'),on=!!o,wait=on&&!openNow(o);xb.style.display=canWrite&&view==='live'?'':'none';xb.disabled=!b&&!on;xb.title=b||on?(wait?`已排定 ${fmtAt(o.from)} 開放加診，按一下可以取消排定`:''):'請先定案，才能開放助理自行加診';
    xb.textContent=wait?`⏰ ${fmtOpenAt(o.from)} 開放加診`:on?'停止開放加診':'開放加診';xb.classList.toggle('xopen-on',on&&!wait);xb.classList.toggle('open-wait',wait);}
   {const o=swapOpen[mi.ym],sb=$('swapOpenBtn'),on=!!o,wait=on&&!openNow(o);sb.style.display=canWrite&&view==='live'?'':'none';sb.disabled=!b&&!on;sb.title=b||on?(wait?`已排定 ${fmtAt(o.from)} 開放換班，按一下可以取消排定`:''):'請先定案，才能開放助理換班';
@@ -7474,6 +7474,15 @@ $('extraOpenBtn').onclick=()=>{
 };
 $('baselineBtn').onclick=()=>{
   if(!canWrite)return;
+  const mi=monthInfo(),b=baselines[mi.ym];
+  if(!b){doBaseline();return;}
+  dialog(`<h3>重新定案／取消定案・${mi.label}</h3><p>${mi.label}已於 ${fmtAt(b.at)} 定案。要做哪一個？</p>
+    <label style="display:block;margin:8px 0"><input type="radio" name="bAct" value="re" checked> <b>重新定案</b>：用目前的異動班表覆蓋原始班表</label>
+    <label style="display:block;margin:8px 0"><input type="radio" name="bAct" value="un"> <b>取消定案</b>：班表退回定案時的版本，回到未定案，可以修改原始班表</label>`,ov=>{
+    const v=ov.querySelector('[name=bAct]:checked').value;setTimeout(()=>v==='un'?$('unbaseBtn').onclick():doBaseline(),0);
+  },'下一步',false,'返回');
+};
+function doBaseline(){
   const mi=monthInfo(),exists=baselines[mi.ym];
   dialog(`<h3>${exists?'重新定案':'定案'}・${mi.label}</h3><p>${exists
       ?`本月已於 ${fmtAt(exists.at)} 定案。<br><b style="color:var(--warn)">重新定案會用目前的異動班表覆蓋原始班表，原本的原始班表將無法復原。</b>`
@@ -7484,7 +7493,7 @@ $('baselineBtn').onclick=()=>{
     prefs.schedView='live';savePrefs();selectedId=null;renderAll();
     toast(exists?`已重新定案 ${mi.label} 班表。`:`已定案 ${mi.label} 班表，接下來請在「異動班表」修改。`);
   },exists?'重新定案':'定案',!!exists);
-};
+}
 // 取消定案：班表退回定案時的原始班表（定案後在異動班表改的內容全部捨棄），月份回到「尚未定案」，可以再修改原始班表
 // 跨月的週只退回本月那幾天，其他月份的日子維持目前的班表；同時停止本月的開放加診、換班
 $('unbaseBtn').onclick=()=>{
