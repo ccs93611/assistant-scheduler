@@ -795,7 +795,7 @@ window.OWNER_EMAILS = ['ccs93611@gmail.com']; // 要和 index.html、firestore.r
     <div class="side-foot">
       <span class="old-months" id="oldWrap" title="載入 n 個月內有異動的舊單" hidden>載入 <input type="number" id="oldMonths" min="1" max="120" step="1" inputmode="numeric" value="3"> 個月內舊單 <button class="btn-sm" data-old="months">載入</button></span>
       <button class="btn-sm" id="statsBtn">📊 統計</button>
-      <button class="btn-sm" id="settingsBtn">⚙ 價目表／人員／備份</button>
+      <button class="btn-sm" id="settingsBtn">⚙ 設定</button>
       <div class="me" id="me" hidden><span id="meEmail"></span> <span class="chip" id="mePerm"></span> <button class="btn-sm" id="personalBtn" hidden title="改用自己的 Google 帳號登入（個人模式）；登出後回到設備模式">登入</button> <button class="btn-sm btn-ghost" id="signOutBtn">登出</button></div>
     </div>
   </aside>
@@ -3090,7 +3090,7 @@ function watchDevices(){
 }
 function devPaint(){
   const pane=document.querySelector('.modal [data-pane="device"]');if(pane)pane.innerHTML=devicePane();
-  const btn=$('#settingsBtn');const n=devWaitCount();btn.textContent=(PERM==='admin'?'⚙ 價目表／人員／備份':'⚙ 價目表／人員')+(n?`（設備待核准 ${n}）`:'');
+  const btn=$('#settingsBtn');const n=devWaitCount();btn.textContent='⚙ 設定'+(n?`（設備待核准 ${n}）`:'');
 }
 // 等待核准的台數，算法和設備認證頁一樣：同一個裝置編號的所有代碼算一台（重裝 App 留下的舊代碼不算），
 // 其中任何一筆曾核准過、或裝置編號（tpHw）已核准，就不算等待
@@ -3159,7 +3159,7 @@ function afterLogin(){
   $('#personalBtn').hidden=!fs||PERM!=='device';
   $('#newBtn').hidden=!canEdit();
   // 統計、資料備份、雲端讀取只有超級管理員看得到；設定按鈕的字樣只列出看得到的分頁
-  $('#statsBtn').hidden=PERM!=='admin';$('#settingsBtn').textContent=PERM==='admin'?'⚙ 價目表／人員／備份':'⚙ 價目表／人員';
+  $('#statsBtn').hidden=PERM!=='admin';
   renderList();renderEditor();applyLink();
 }
 /* ====== 與耗材登記聯動（植體）：js/cs-link.js ====== */
