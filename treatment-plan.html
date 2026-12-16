@@ -195,7 +195,7 @@ tr.drop-after td{box-shadow:inset 0 -3px 0 var(--accent)}
 .imp-pick select:focus{outline:none}
 .imp-pick select:disabled{background:transparent}
 .imp-x{color:var(--ink);font-size:16px;font-weight:700;padding:0 3px}
-.imp-row.blx{flex-wrap:wrap}
+.trt-tbl:has(.imp-row.blx) .t-note-h{min-width:430px} /* Straumann：植體與癒合帽左右並排，放不下（手機卡片版）才換行 */
 .blx-hc{display:flex;align-items:center;gap:6px;min-height:34px;padding:3px 8px;border:1px solid var(--line);border-radius:8px;background:#fff;cursor:pointer;text-align:left;font-size:12.5px;line-height:1.25;max-width:280px;color:var(--ink)}
 .blx-hc:hover:not(:disabled){border-color:var(--accent)}.blx-hc:disabled{opacity:.55;cursor:default}
 .blx-hc img{height:32px;width:auto;flex:none}.blx-hc small{display:block;color:var(--muted);font-size:11px}.blx-hc .ph{color:var(--muted)}
@@ -1397,7 +1397,7 @@ const implLens=(n,dia)=>n===HIOSSEN?hiossenLens(dia):(STRAUMANN[n]?.[dia]||[]);
 const implText=(n,im)=>{if(n===HIOSSEN)return hiossenText(im);if(!(im&&STRAUMANN[n]?.[im.dia]))return '';const code=stmCode(n,im.dia,im.len,im.sf);
   return `${n.replace(/^瑞士|植體$/g,'')} Ø${im.dia}${im.len?' × '+im.len+' mm':''}${im.sf&&im.len?' '+STM_SF[im.sf]:''}${code?'（'+code+'）':''}${hasTorcHeal(n)?blxHealText(im):''}`};
 function blxHealCell(im,d){const x=blxPart(im.hc),old=!x?blxOldText(im):'';
-  return `<div class="imp-grp"><div class="imp-lbl">癒合帽</div><button type="button" class="blx-hc" data-blxhc ${d||(im.dia?'':'disabled title="請先選植體直徑"')}>${x?`<img src="${blxImg(x)}" alt=""><span>${esc(x.label)}<small>${x.c}</small></span>`:old?`<span>${esc(old)}<small>舊資料・點選改用型錄貨號</small></span>`:'<span class="ph">點選 Closure Cap／Healing Abutment</span>'}</button></div>`}
+  return `<div class="imp-grp"><div class="imp-lbl">癒合帽</div><button type="button" class="blx-hc" data-blxhc ${d||(im.dia?'':'disabled title="請先選植體直徑"')}>${x?`<img src="${blxImg(x)}" alt=""><span>${esc(x.label)}<small>${x.c}</small></span>`:old?`<span>${esc(old)}<small>舊資料・點選改用型錄貨號</small></span>`:'<span class="ph">點選癒合帽</span>'}</button></div>`}
 function trtNoteCell(p,x,d){
   const item=p.items.find(i=>i.id===x.itemId);
   if(!(item&&!item.custom&&isImplant(implBase(item.name))))return `<textarea class="note-ta" data-k="note" rows="1" ${d}>${esc(x.note)}</textarea>`;
