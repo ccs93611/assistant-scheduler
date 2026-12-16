@@ -1339,11 +1339,12 @@ function stmPick(n,im){const c=STM_CAT[n],D=c.d,L=STM_LENS();
   (box,close)=>{box.classList.add('bhc-modal','stm-modal');box.addEventListener('click',e=>{const b=e.target.closest('[data-dia]');if(b)return close({dia:b.dataset.dia,len:b.dataset.len,sf:b.dataset.sf});
     const x=e.target.dataset.x;if(x==='clear')close('');if(x==='cancel')close(undefined)})});
 }
-// 植體換了：長度、癒合帽不適用就清掉（BLC 沒有癒合帽）
+// 植體換了：長度、癒合帽不適用就清掉（BLC 與 BLX 同為 TorcFit 接頭，Closure Cap／Healing Abutment 共用）
 function implNorm(n,im){
   if(!implLens(n,im.dia).includes(im.len))im.len='';
   if(n===HIOSSEN){if(!healDias(im.dia).includes(im.hd))im.hd='';if(!im.dia)im.hh='';im.ha=''}
-  else if(n===BLX){const x=blxPart(im.hc);if(!im.dia||(x&&!blxPartOk(x,im.dia)))im.hc='';if(!blxHealVals(im.dia).includes(im.hd))im.hd='';const ty=blxType(im.hd);if(!ty||!ty.gh.includes(im.hh))im.hh='';if(!ty)im.ha=''}
+  else if(n===BLC){const x=blxPart(im.hc);if(!im.dia||(x&&!blxPartOk(x,im.dia,n)))im.hc='';im.hd='';im.hh='';im.ha=''}
+  else if(n===BLX){const x=blxPart(im.hc);if(!im.dia||(x&&!blxPartOk(x,im.dia,n)))im.hc='';if(!blxHealVals(im.dia).includes(im.hd))im.hd='';const ty=blxType(im.hd);if(!ty||!ty.gh.includes(im.hh))im.hh='';if(!ty)im.ha=''}
   else{im.hd='';im.hh='';im.ha='';im.hc=''}
   if(!STM_CAT[n]||!im.len)im.sf='';
 }
@@ -1368,18 +1369,21 @@ const BLX_PARTS=(()=>{const L=[];
   tb('bridge','2',['5.0'],[['1.5','064.4232S']]);tb('bridge','4',['5.0'],[['1.5','064.4233S']]);
   return L})();
 const blxPart=c=>c?BLX_PARTS.find(x=>x.c===c):null;
-const blxPartOk=(x,dia)=>x.pl!=='WB'||stmRow(BLX,dia)?.[1]==='WB'; // WB Closure Cap 只能用在 WB 平台的植體（BLX Ø5.0 以上，依型錄）
+const BLC='瑞士Straumann BLC植體';
+const hasTorcHeal=n=>n===BLX||n===BLC; // 有 Closure Cap／Healing Abutment 點選的植體
+const wbNote=n=>`WB Closure Cap 僅限 WB 平台植體（${n===BLC?'BLC Ø4.5':'BLX Ø5.0'} 以上）`;
+const blxPartOk=(x,dia,n=BLX)=>x.pl!=='WB'||stmRow(n,dia)?.[1]==='WB'; // WB Closure Cap 只能用在 WB 平台的植體（依型錄：BLX Ø5.0 以上、BLC Ø4.5 以上）
 const blxImg=x=>`media/blx-heal/${x.img}.png`;
 const blxHealText=im=>{const x=blxPart(im.hc);if(x)return `／${x.label}（${x.c}）`;const o=blxOldText(im);return o?'／'+o:''};
 // 點選視窗：照型錄排（Closure Cap 一列、Healing Abutment 各表 GH × 直徑）；回傳貨號（'' 清除；undefined 取消）
-function blxPickHeal(im){
-  const btn=x=>{const ok=blxPartOk(x,im.dia);return `<button type="button" class="bhc-b${im.hc===x.c?' on':''}" data-c="${x.c}" ${ok?'':'disabled title="WB Closure Cap 僅限 WB 平台植體（BLX Ø5.0 以上）"'}>`};
+function blxPickHeal(im,n=BLX){
+  const btn=x=>{const ok=blxPartOk(x,im.dia,n);return `<button type="button" class="bhc-b${im.hc===x.c?' on':''}" data-c="${x.c}" ${ok?'':`disabled title="${wbNote(n)}"`}>`};
   const cc=BLX_PARTS.filter(x=>x.kind==='cc').map(x=>`${btn(x)}<img src="${blxImg(x)}" alt=""><b>${x.pl} H${x.h} mm</b><span>${x.c}</span></button>`).join('');
   const tbl=(kind,ah,title)=>{const xs=BLX_PARTS.filter(x=>x.kind===kind&&x.ah===ah),dias=[...new Set(xs.map(x=>x.dia))],ghs=[...new Set(xs.map(x=>x.gh))];
     return `<div class="bhc-t"><h4>${title}</h4><table><thead><tr><th class="gh">GH</th>${dias.map(d=>`<th class="dia">Ø${d} mm</th>`).join('')}</tr></thead><tbody>
       <tr><td></td>${dias.map(d=>`<td class="im"><img src="${blxImg(xs.find(x=>x.dia===d))}" alt=""></td>`).join('')}</tr>
       ${ghs.map(g=>`<tr><th>${g} mm</th>${dias.map(d=>{const x=xs.find(x=>x.dia===d&&x.gh===g);return `<td>${x?btn(x)+x.c+'</button>':''}</td>`}).join('')}</tr>`).join('')}</tbody></table></div>`};
-  return modal(`<h3>Straumann BLX Closure Cap／Healing Abutment</h3><div class="hint">植體 Ø${esc(im.dia||'')}；直接點選貨號</div>
+  return modal(`<h3>Straumann ${n===BLC?'BLC':'BLX'} Closure Cap／Healing Abutment</h3><div class="hint">植體 ${n===BLC?'BLC':'BLX'} Ø${esc(im.dia||'')}；直接點選貨號</div>
     <div class="bhc"><div class="bhc-t"><h4>Closure Cap</h4><div class="bhc-cc">${cc}</div></div>
     <div class="bhc-g">${tbl('crown','2','Healing Abutment for Crown, AH 2 mm')}${tbl('crown','4','Healing Abutment for Crown, AH 4 mm')}${tbl('crown','6','Healing Abutment for Crown, AH 6 mm')}
     ${tbl('bridge','2','for Bridge, AH 2 mm')}${tbl('bridge','4','for Bridge, AH 4 mm')}</div></div>
@@ -1391,7 +1395,7 @@ const implBase=n=>(n||'').replace(/-(前牙|後牙)$/,''); // 「美國Hiossen�
 const isImplant=n=>n===HIOSSEN||n in STRAUMANN;
 const implLens=(n,dia)=>n===HIOSSEN?hiossenLens(dia):(STRAUMANN[n]?.[dia]||[]);
 const implText=(n,im)=>{if(n===HIOSSEN)return hiossenText(im);if(!(im&&STRAUMANN[n]?.[im.dia]))return '';const code=stmCode(n,im.dia,im.len,im.sf);
-  return `${n.replace(/^瑞士|植體$/g,'')} Ø${im.dia}${im.len?' × '+im.len+' mm':''}${im.sf&&im.len?' '+STM_SF[im.sf]:''}${code?'（'+code+'）':''}${n===BLX?blxHealText(im):''}`};
+  return `${n.replace(/^瑞士|植體$/g,'')} Ø${im.dia}${im.len?' × '+im.len+' mm':''}${im.sf&&im.len?' '+STM_SF[im.sf]:''}${code?'（'+code+'）':''}${hasTorcHeal(n)?blxHealText(im):''}`};
 function blxHealCell(im,d){const x=blxPart(im.hc),old=!x?blxOldText(im):'';
   return `<div class="imp-grp"><div class="imp-lbl">癒合帽</div><button type="button" class="blx-hc" data-blxhc ${d||(im.dia?'':'disabled title="請先選植體直徑"')}>${x?`<img src="${blxImg(x)}" alt=""><span>${esc(x.label)}<small>${x.c}</small></span>`:old?`<span>${esc(old)}<small>舊資料・點選改用型錄貨號</small></span>`:'<span class="ph">點選 Closure Cap／Healing Abutment</span>'}</button></div>`}
 function trtNoteCell(p,x,d){
@@ -1399,8 +1403,8 @@ function trtNoteCell(p,x,d){
   if(!(item&&!item.custom&&isImplant(implBase(item.name))))return `<textarea class="note-ta" data-k="note" rows="1" ${d}>${esc(x.note)}</textarea>`;
   const n=implBase(item.name),im=x.implant||{},lens=implLens(n,im.dia);
   if(n!==HIOSSEN){const r=stmRow(n,im.dia),code=stmCode(n,im.dia,im.len,im.sf);
-    return `<div class="imp-row${n===BLX?' blx':''}"><div class="imp-grp"><div class="imp-lbl">植體</div><button type="button" class="blx-hc stm-btn" data-stmpick ${d}>${r?`<img src="${stmImg(n,im.dia)}" alt=""><span>Ø${im.dia}${im.len?' × '+im.len+' mm':''}<small>${r[1]}${im.sf&&im.len?'・'+im.sf:''}${code?'・'+code:''}</small></span>`:'<span class="ph">點選植體</span>'}</button></div>${n===BLX?blxHealCell(im,d):''}</div>
-    ${n===BLX&&im.dia&&stmRow(BLX,im.dia)?.[1]!=='WB'?'<div class="hint imp-plat">WB Closure Cap 僅限 WB 平台植體（BLX Ø5.0 以上）</div>':''}`}
+    return `<div class="imp-row${hasTorcHeal(n)?' blx':''}"><div class="imp-grp"><div class="imp-lbl">植體</div><button type="button" class="blx-hc stm-btn" data-stmpick ${d}>${r?`<img src="${stmImg(n,im.dia)}" alt=""><span>Ø${im.dia}${im.len?' × '+im.len+' mm':''}<small>${r[1]}${im.sf&&im.len?'・'+im.sf:''}${code?'・'+code:''}</small></span>`:'<span class="ph">點選植體</span>'}</button></div>${hasTorcHeal(n)?blxHealCell(im,d):''}</div>
+    ${hasTorcHeal(n)&&im.dia&&stmRow(n,im.dia)?.[1]!=='WB'?`<div class="hint imp-plat">${wbNote(n)}</div>`:''}`}
   return `<div class="imp-row"><div class="imp-grp"><div class="imp-lbl">植體</div><button type="button" class="blx-hc stm-btn" data-hiopick ${d}>${hiossenPlat(im.dia)?`<img src="${hioImg(im.dia)}" alt=""><span>Ø${im.dia}${im.len?' × '+im.len+' mm'+(im.len==='15'?'*':''):''}<small>${esc(hiossenPlat(im.dia).name)}</small></span>`:'<span class="ph">點選植體</span>'}</button></div>
     <div class="imp-grp"><div class="imp-lbl">癒合帽</div><button type="button" class="blx-hc" data-hiohealpick ${d||(im.dia?'':'disabled title="請先選植體"')}>${im.hd?`<img src="${hioHealImg(im.dia)}" alt=""><span>Ø${im.hd}${im.hd==='8.0'?' UW':''}${im.hh?' × H'+im.hh:''} mm<small>${healConn(im.dia)}</small></span>`:'<span class="ph">點選癒合帽</span>'}</button></div></div>
     ${im.dia?`<div class="hint imp-plat">${esc(hiossenPlat(im.dia).name)}（${esc(hiossenPlat(im.dia).note)}）・癒合帽用 ${healConn(im.dia)}${im.len==='15'?'・15 mm* 為特殊訂製':''}</div>`:''}`;
@@ -1605,8 +1609,8 @@ $('#main').addEventListener('click',async e=>{
     Object.assign(im,v||{dia:'',len:'',sf:''});implNorm(n,im);it.note=implText(n,im);
     r.tr.querySelector('.t-note').innerHTML=trtNoteCell(p,it,'');touch();return}
   if(e.target.closest('[data-blxhc]')){if(!canEdit())return;const r=rowOf(p,e.target);if(!r||!r.row)return; // BLX Closure Cap／Healing Abutment 點選
-    const it=r.row,im=it.implant=it.implant||{},v=await blxPickHeal(im);if(v===undefined)return;
-    im.hc=v;im.hd='';im.hh='';im.ha='';it.note=implText(implBase(p.items.find(i=>i.id===it.itemId)?.name),im);
+    const it=r.row,im=it.implant=it.implant||{},n=implBase(p.items.find(i=>i.id===it.itemId)?.name),v=await blxPickHeal(im,n);if(v===undefined)return;
+    im.hc=v;im.hd='';im.hh='';im.ha='';it.note=implText(n,im);
     r.tr.querySelector('.t-note').innerHTML=trtNoteCell(p,it,'');touch();return}
   if(!canEdit()){ // 僅檢視：只允許列印、切換計劃單、看照片與簽名
     const a=e.target.closest('[data-act]'),k=e.target.closest('[data-k]')?.dataset.k;
