@@ -7482,25 +7482,62 @@ $('baselineBtn').onclick=()=>{
     schedHist=[]; // 定案後從異動班表重新開始記錄
     prefs.schedView='live';savePrefs();selectedId=null;renderAll();
     toast(`已定案 ${mi.label} 班表，接下來請在「異動班表」修改。`);
+    // 取消定案後再定案：和取消前的異動班表比對，列出不同的地方，再問要用新班表還是保留原本的班表
+    const prev=baselines[mi.ym+PREV_SUF],prevB=baselines[mi.ym+PREVB_SUF];
+    if(prev||prevB){store.baseline(mi.ym+PREV_SUF,null);store.baseline(mi.ym+PREVB_SUF,null);if(prev&&prevB)setTimeout(()=>showRebaseDiff(mi,w,prev,prevB),0);}
   },'定案');
 };
+// 取消定案時另存兩份對照用的資料：baselines/{YYYY-MM}_prev＝當時的異動班表、{YYYY-MM}_prevb＝當時的原始班表
+// 重新定案時用來比對差異；選「保留原本的班表」就用這兩份恢復成取消定案前的樣子
+const PREV_SUF='_prev',PREVB_SUF='_prevb';
+// 把 src 裡本月日子的格子寫回 weeks；跨月的週，其他月份的日子維持目前的班表
+function restoreMonthWeeks(mi,src){
+  mi.mondays.map(m=>ymd(m)).forEach(wk=>{
+    const mon=parseYmd(wk),inM=[...Array(7)].map((_,i)=>{const d=new Date(mon);d.setDate(mon.getDate()+i);return ymd(d).slice(0,7)===mi.ym;});
+    const cur=weeks[wk]||{},old=src?.[wk]||{},whole=inM.every(Boolean),out={};
+    new Set([...Object.keys(cur),...Object.keys(old)]).forEach(k=>{
+      const m=/^[LTX]?(\d)_/.exec(k),useOld=m?inM[+m[1]]:whole;
+      const v=useOld?old[k]:cur[k];if(v!==undefined)out[k]=clone(v);
+    });
+    store.week(wk,out);
+  });
+}
+function rebaseDiff(mi,nw,ow){
+  const rows=[],ids=a=>a.filter(Boolean),names=a=>a.map(codeOf).join('、');
+  mi.mondays.forEach(m=>{const wk=ymd(m);
+    for(let dow=0;dow<7;dow++){const d=new Date(m);d.setDate(m.getDate()+dow);if(ymd(d).slice(0,7)!==mi.ym)continue;
+      SHIFTS.forEach(sh=>{const ck=dow+'_'+sh.id,nc=nw[wk]?.[ck]||[],oc=ow[wk]?.[ck]||[];
+        POS.forEach((p,pi)=>{const a=ids(Array.isArray(oc[pi])?oc[pi]:[]),b=ids(Array.isArray(nc[pi])?nc[pi]:[]);
+          if(a.some(x=>!b.includes(x))||b.some(x=>!a.includes(x)))rows.push({d,sh,pos:p.label,a,b});});});}});
+  return rows.map(r=>`<tr><td style="white-space:nowrap">${md(r.d)}（${DAYS[(r.d.getDay()+6)%7]}）${r.sh.short}</td><td>${r.pos}</td><td>${esc(names(r.a))||'—'}</td><td>${esc(names(r.b))||'—'}</td></tr>`);
+}
+function showRebaseDiff(mi,nw,prev,prevB){
+  const rows=rebaseDiff(mi,nw,prev.weeks||{});
+  if(!rows.length){dialog(`<h3>重新定案・${mi.label}</h3><p>新定案的班表和 ${fmtAt(prev.at)} 取消定案前的異動班表<b>完全相同</b>。</p>`,()=>{},'知道了',false,null);return;}
+  dialog(`<h3>重新定案・和原本異動班表的差異</h3><p>和 ${fmtAt(prev.at)} 取消定案前的異動班表比對，共 <b>${rows.length}</b> 處不同：</p><div style="max-height:45vh;overflow:auto"><table class="list" style="width:100%"><thead><tr><th>日期・時段</th><th>崗位</th><th>原本異動班表</th><th>新定案班表</th></tr></thead><tbody>${rows.join('')}</tbody></table></div>
+    <p style="margin-top:10px">要使用新定案的班表，還是保留原本的班表？</p><p class="hint">保留原本的班表：原始班表、異動班表都恢復成取消定案前的樣子（剛剛的修改捨棄）；開放加診、開放換班需要的話請再重新開放。</p>`,()=>{
+    toast(`已使用新定案的 ${mi.label} 班表。`);},'使用新的班表',false,'保留原本的班表');
+  const ov=[...document.querySelectorAll('.overlay')].at(-1),keep=ov.querySelector('[data-x]');
+  keep.removeAttribute('data-x');
+  keep.addEventListener('click',()=>{
+    restoreMonthWeeks(mi,prev.weeks);
+    store.baseline(mi.ym,{ym:mi.ym,at:prevB.at,by:prevB.by||'',weeks:clone(prevB.weeks||{})});
+    schedHist=[];lastUndo=null;prefs.schedView='live';savePrefs();selectedId=null;renderAll();
+    ov.remove();toast(`已保留原本的 ${mi.label} 班表（恢復取消定案前的原始與異動班表）。`);
+  });
+}
 // 取消定案：班表退回定案時的原始班表（定案後在異動班表改的內容全部捨棄），月份回到「尚未定案」，可以再修改原始班表
 // 跨月的週只退回本月那幾天，其他月份的日子維持目前的班表；同時停止本月的開放加診、換班
 $('unbaseBtn').onclick=()=>{
   if(!canWrite)return;
   const mi=monthInfo(),b=baselines[mi.ym];if(!b)return;
   dialog(`<h3>取消定案・${mi.label}</h3><p>班表會退回 <b>${fmtAt(b.at)}</b> 定案時的原始班表，${mi.label}回到「尚未定案」，可以重新修改原始班表，改好後再按「定案」。</p>
-    <p><b style="color:var(--warn)">定案後在「異動班表」做的修改（含助理加診、換班）會全部捨棄，無法復原。</b>本月的開放加診、開放換班也會一併停止；加診換班日誌保留。</p>`,()=>{
+    <p><b style="color:var(--warn)">定案後在「異動班表」做的修改（含助理加診、換班）會先捨棄。</b>本月的開放加診、開放換班也會一併停止；加診換班日誌保留。</p>
+    <p class="hint">目前的班表會留一份對照用；之後再按「定案」時，會列出新班表和這份異動班表不同的地方，並讓你選擇使用新的班表或保留原本的班表。</p>`,()=>{
     const wks=mi.mondays.map(m=>ymd(m));
-    wks.forEach(wk=>{
-      const mon=parseYmd(wk),inM=[...Array(7)].map((_,i)=>{const d=new Date(mon);d.setDate(mon.getDate()+i);return ymd(d).slice(0,7)===mi.ym;});
-      const cur=weeks[wk]||{},old=b.weeks?.[wk]||{},whole=inM.every(Boolean),out={};
-      new Set([...Object.keys(cur),...Object.keys(old)]).forEach(k=>{
-        const m=/^[LTX]?(\d)_/.exec(k),useOld=m?inM[+m[1]]:whole;
-        const v=useOld?old[k]:cur[k];if(v!==undefined)out[k]=clone(v);
-      });
-      store.week(wk,out);
-    });
+    {const pw={};wks.forEach(wk=>{pw[wk]=clone(weeks[wk]||{});});store.baseline(mi.ym+PREV_SUF,{ym:mi.ym,at:Date.now(),by:myId||'',weeks:pw});} // 對照用的異動班表
+    store.baseline(mi.ym+PREVB_SUF,{ym:mi.ym,at:b.at,by:b.by||'',weeks:clone(b.weeks||{})}); // 對照用的原始班表
+    restoreMonthWeeks(mi,b.weeks);
     if(extraOpen[mi.ym])store.extraOpen(mi.ym,null,wks);
     if(swapOpen[mi.ym])store.swapOpen(mi.ym,null,wks);
     store.baseline(mi.ym,null);
