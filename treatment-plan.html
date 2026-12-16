@@ -3025,7 +3025,7 @@ $('#importInput').addEventListener('change',async e=>{
 });
 
 /* ====== 認證設備：不用 Google 登入的平板等（匿名登入 → 申請 → 超級管理員核准）====== */
-let tpDevices=[];
+let tpDevices=[],tpHws={};
 const devCode=uid=>uid.slice(-6).toUpperCase();
 async function deviceApply(){
   try{await AUTH.signInAnonymously()} // 之後由 onAuthStateChanged 接手（顯示申請表）
@@ -3084,12 +3084,23 @@ function watchDevices(){
   if(!SCHED_SUPER)return;
   fs.collection('tpDevices').onSnapshot(snap=>{
     tpDevices=snap.docs.map(d=>({uid:d.id,...d.data()}));
-    const pane=document.querySelector('.modal [data-pane="device"]');if(pane)pane.innerHTML=devicePane();
-    const btn=$('#settingsBtn');const n=tpDevices.filter(x=>!x.approved).length;btn.textContent=(PERM==='admin'?'⚙ 價目表／人員／備份':'⚙ 價目表／人員')+(n?`（設備待核准 ${n}）`:'');
+    devPaint();
   },e=>console.warn(e));
+  fs.collection('tpHw').onSnapshot(snap=>{tpHws={};snap.docs.forEach(d=>{tpHws[d.id]=d.data();});devPaint();},e=>console.warn(e));
+}
+function devPaint(){
+  const pane=document.querySelector('.modal [data-pane="device"]');if(pane)pane.innerHTML=devicePane();
+  const btn=$('#settingsBtn');const n=devWaitCount();btn.textContent=(PERM==='admin'?'⚙ 價目表／人員／備份':'⚙ 價目表／人員')+(n?`（設備待核准 ${n}）`:'');
+}
+// 等待核准的台數，算法和設備認證頁一樣：同一個裝置編號的所有代碼算一台（重裝 App 留下的舊代碼不算），
+// 其中任何一筆曾核准過、或裝置編號（tpHw）已核准，就不算等待
+function devWaitCount(){
+  const g=new Map();tpDevices.forEach(d=>{const k=d.hwId?'hw:'+d.hwId:'t:'+d.uid;if(!g.has(k))g.set(k,[]);g.get(k).push(d);});
+  let n=0;g.forEach((ds,k)=>{const h=k.startsWith('hw:')?tpHws[k.slice(3)]:null;if(!(h&&(h.approved||h.approvedAt))&&!ds.some(x=>x.approved||x.approvedAt))n++;});
+  return n;
 }
 function devicePane(){
-  const n=tpDevices.filter(x=>!x.approved).length;
+  const n=devWaitCount();
   return `<p class="hint">打卡裝置、治療計劃單與耗材的設備認證，統一在「設備認證」頁核准（只有超級管理員）。同一台平板可以分別開通治療計劃單與耗材。</p>
   <p>${n?`目前有 <b>${n}</b> 台設備等待核准。`:'目前沒有等待核准的設備。'}</p>
   <p><a class="btn-primary" style="display:inline-block;padding:8px 14px;border-radius:6px;text-decoration:none" href="devices.html" onclick="openDevicesModal();return false">開啟設備認證</a></p>
