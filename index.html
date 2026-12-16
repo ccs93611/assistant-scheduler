@@ -493,7 +493,7 @@ body.view-only #tab-leave form,body.view-only #tab-docleave form,body.view-only 
 .grid thead th.hol{background:var(--doc-soft);}
 td.closed.holiday small{font-size:.6rem; color:var(--doc);}
 .day-leave{font-size:.6rem; color:var(--warn); font-weight:400; margin-top:2px;}
-.shift-label{background:var(--slot); padding:4px 7px !important; white-space:nowrap; text-align:left; vertical-align:middle !important; font-weight:500; font-size:.72rem; width:74px;}
+.shift-label{background:var(--slot); padding:4px 7px !important; white-space:nowrap; text-align:center; vertical-align:middle !important; font-weight:500; font-size:.72rem; width:74px;}
 .shift-label small{display:block; color:var(--sub); font-weight:400; font-size:.6rem;}
 td.slot.out{opacity:.55;}
 td.closed{background:repeating-linear-gradient(135deg,var(--slot) 0 6px,transparent 6px 12px); text-align:center; vertical-align:middle !important; color:var(--faint); font-size:.75rem;}
@@ -556,6 +556,8 @@ td.closed{background:repeating-linear-gradient(135deg,var(--slot) 0 6px,transpar
 .pos.doc .item.sub{font-weight:400;}
 .item.orphan{border-color:var(--warn); color:var(--warn); border-style:dashed;}
 .gap{height:14px; border:1px dashed color-mix(in srgb,var(--warn) 55%,transparent); border-radius:4px;}
+/* 班表裡的缺口和助理代號格子一樣大：高度跟著助理代號的行高（不寫死 px，字體大小不同的裝置也一致） */
+#weeks .q-items .gap,#weeks .q-items .dstack .gap{height:calc(.696rem + 3px); min-height:0; padding:0;} /* .696rem＝助理代號行高，3px＝上下 padding 與邊框 */
 
 .card{background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:16px 18px;}
 .card h2{font-size:1rem; margin:0 0 4px;}
