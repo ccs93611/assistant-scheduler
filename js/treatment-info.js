@@ -203,7 +203,7 @@ const TREATMENT_INFO=[
   cols:[{head:'未進行齒槽骨保存術',result:'齒槽骨流失',tone:'bad'},{head:'有進行齒槽骨保存術',result:'維持齒槽骨量',tone:'good'}],
   rows:[
    {label:'口內外觀',cells:[{img:{src:'media/apr-compare.webp',w:1651,h:953},x:559,y:325,w:475,h:228,cap:'牙床塌陷、變窄'},{img:{src:'media/apr-compare.webp',w:1651,h:953},x:559,y:596,w:475,h:218,cap:'牙床維持飽滿'}]},
-   {label:'骨頭剖面',cells:[{img:{src:'media/apr-compare.webp',w:1651,h:953},x:1109,y:325,w:490,h:229,cap:'齒槽骨萎縮下陷'},{img:{src:'media/apr-compare.webp',w:1651,h:953},x:1109,y:596,w:490,h:218,cap:'齒槽骨高度、寬度保留'}]},
+   {label:'骨頭剖面',cells:[{img:{src:'media/apr-bone-loss.webp',w:1000,h:438},x:0,y:0,w:1000,h:438,cap:'齒槽骨萎縮下陷'},{img:{src:'media/apr-bone-keep.webp',w:1000,h:438},x:0,y:0,w:1000,h:438,cap:'齒槽骨高度、寬度保留'}]},
    {label:'實際案例',cells:[{img:{src:'media/apr-case.jpg',w:511,h:615},x:0,y:0,w:511,h:298,cap:'牙床凹陷'},{img:{src:'media/apr-case.jpg',w:511,h:615},x:0,y:320,w:511,h:295,cap:'牙床飽滿'}]}]},
  pics:{src:'media/apr-source.webp',w:1780,h:883,rows:[
   [{src:'media/apr-step1.webp',iw:1000,ih:620,x:0,y:0,w:1000,h:620,cap:'拔牙後清創，保留齒槽窩'},{src:'media/apr-step2.webp',iw:1000,ih:622,x:0,y:1,w:1000,h:620,cap:'填入骨粉並覆蓋再生膜'},{src:'media/apr-step3.webp',iw:1000,ih:622,x:0,y:1,w:1000,h:620,cap:'癒合後維持齒槽骨輪廓'}],
