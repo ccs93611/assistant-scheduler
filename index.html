@@ -3015,7 +3015,7 @@ function renderSchedule(mi){
   if(view==='live'&&!b){$('weeks').innerHTML='';return;}
   if(!(view==='orig'&&b)){if(mgr)renderWeeks(mi);else withWeeks(pubWeeks(weeks,mi),()=>renderWeeks(mi));return;}
   // 已定案的原始班表：暫時以存下的資料畫出唯讀的班表
-  const sw=weeks,sc=canWrite,ss=selectedId;weeks=mgr?b.weeks:pubWeeks(b.weeks,mi);canWrite=false;selectedId=null;
+  const sw=weeks,sc=canWrite,ss=selectedId;weeks=mgr?b.weeks:pubWeeks(b.weeks,mi);canWrite=false; // 保留 selectedId：點左側人員一樣標出他在原始班表的所有位置
   try{renderWeeks(mi);}finally{weeks=sw;canWrite=sc;selectedId=ss;}
 }
 // 班表格子裡的代號：醫師代號開頭的「Dr.」縮小、變淺，讓後面的名字較醒目
@@ -7672,7 +7672,7 @@ weeksEl.addEventListener('click',e=>{
 document.querySelector('.pool').addEventListener('click',e=>{
   const c=e.target.closest('[data-chip]');if(!c)return;
   selectedId=selectedId===c.dataset.chip?null:c.dataset.chip;renderAll();
-  if(selectedId)toast(`已選取 ${codeOf(selectedId)}，點班表格子即可排入。按 Esc 取消。`);
+  if(selectedId)toast(viewingLocked()?`已標出 ${codeOf(selectedId)} 在班表中的所有位置。按 Esc 取消。`:`已選取 ${codeOf(selectedId)}，點班表格子即可排入。按 Esc 取消。`);
 });
 document.querySelector('.pool').addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){const c=e.target.closest('[data-chip]');if(c){e.preventDefault();c.click();}}});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&selectedId){selectedId=null;renderAll();}});
