@@ -126,7 +126,11 @@ tr.editing td{background:var(--accent-soft)}
 .pr-img{margin-left:8px;border:1px solid var(--line);background:var(--panel);border-radius:999px;padding:0 8px;font-size:12px;color:var(--muted);vertical-align:middle}
 .pr-img.has{color:var(--accent);border-color:var(--accent)}
 .pr-name{flex:1;min-width:0}.pr-in{width:110px;text-align:right}.pr-acts{display:inline-flex;gap:4px}.pr-gap{display:inline-block;width:30px}.pr-spec summary{cursor:pointer;color:var(--accent);font-size:13px;padding:4px 0}
-.sg-g{grid-column:1/-1;font-size:12px;font-weight:600;color:var(--muted);margin-top:6px;border-bottom:1px dashed var(--line)}
+.sg-g{grid-column:1/-1;font-size:12px;font-weight:600;color:var(--muted);margin-top:6px;border-bottom:1px dashed var(--line);display:flex;align-items:center;gap:8px}
+.sg-gi{width:52px;height:52px;object-fit:contain;background:#fff;border-radius:6px;flex:none} /* 鈦網各組的原廠產品圖 */
+.sg-gd{height:110px;width:auto;background:#fff;border:1px solid var(--line);border-radius:6px;flex:none;cursor:zoom-in} /* 尺寸標示圖（點一下放大） */
+.sg-gl{display:block;font-weight:400;font-size:11px;color:var(--muted);margin-top:2px}
+.dim-lg{margin:8px 0 0;padding-left:18px;font-size:14px;line-height:1.7}
 .sg-x{border-radius:6px;background:repeating-linear-gradient(135deg,transparent 0 6px,var(--soft) 6px 8px)}
 .sg-corner{font-weight:400;font-size:11px;align-self:end;padding-right:6px;border-bottom:0}
 .sg-b .mx{font-size:14px;font-weight:600}
@@ -317,13 +321,22 @@ const ITEM_SPECS={
     lens:Object.fromEntries([['3.5',8,18],['3.75',6,18],['4.0',6,18],['4.5',6,18],['5.0',6,18],['5.5',6,16],['6.5',6,16]].map(([d,a,b])=>[d,['6','8','10','12','14','16','18'].filter(l=>+l>=a&&+l<=b)]))}},
   // 鈦網（Osstem OssBuilder）：依型錄分組的型號按鈕，存成型號（例如 SM2W10129SB）；尺寸單位 mm
   '鈦網(Titanlum Membrane)':{label:'型號',unit:'片',groups:[
-    {t:'OB2 Lateral Builder・1 Wall',h:'P・BW・BL・BD',rows:[['SM1W487SB','4・8・7・5.5'],['SM1W4107SB','4・10・7・5.5'],['SM1W4109SB','4・10・9・5.5']]},
-    {t:'OB2 Lateral Builder・2 Wall（Buccal-Proximal）',h:'P・BW・BL・BD',rows:[['SM2W797SB','7・9・7・5.5'],['SM2W799SB','7・9・9・5.5'],['SM2W10127SB','10・12・7・5.5'],['SM2W10129SB','10・12・9・5.5'],['SM2W12127SB','12・12・7・5.5'],['SM2W12129SB','12・12・9・5.5']]},
-    {t:'OB2 Lateral Builder・3 Wall',h:'P・BW・BL・BD',rows:[['SM3W797SB','7・9・7・5.5'],['SM3W799SB','7・9・9・5.5'],['SM3W10127SB','10・12・7・5.5'],['SM3W10129SB','10・12・9・5.5'],['SM3W12127SB','12・12・7・5.5'],['SM3W12129SB','12・12・9・5.5']]},
-    {t:'OB3 Jaw Builder・Horizontal',h:'BW・BL・LL・BD・LD',rows:[['SB3H107F','10・7・3.5・5.5・3.7'],['SB3H109F','10・9・4.5・5.5・3.7'],['SB3H1011F','10・11・6・5.5・3.7'],['SB3H207F','20・7・3.5・5.5・3.7'],['SB3H209F','20・9・4.5・5.5・3.7'],['SB3H2011F','20・11・6・5.5・3.7']]},
-    {t:'OB3 Jaw Builder・Vertical',h:'BW・BL・LL・BD・LD',rows:[['SB3V107F','10・7・7・5.5・5.5'],['SB3V109F','10・9・9・5.5・5.5'],['SB3V1011F','10・11・11・5.5・5.5'],['SB3V207F','20・7・7・5.5・5.5'],['SB3V209F','20・9・9・5.5・5.5'],['SB3V2011F','20・11・11・5.5・5.5']]},
+    {img:'ti-1wall',t:'OB2 Lateral Builder・1 Wall',h:'P・BW・BL・BD',rows:[['SM1W487SB','4・8・7・5.5'],['SM1W4107SB','4・10・7・5.5'],['SM1W4109SB','4・10・9・5.5']]},
+    {img:'ti-2wall',t:'OB2 Lateral Builder・2 Wall（Buccal-Proximal）',h:'P・BW・BL・BD',rows:[['SM2W797SB','7・9・7・5.5'],['SM2W799SB','7・9・9・5.5'],['SM2W10127SB','10・12・7・5.5'],['SM2W10129SB','10・12・9・5.5'],['SM2W12127SB','12・12・7・5.5'],['SM2W12129SB','12・12・9・5.5']]},
+    {img:'ti-3wall',t:'OB2 Lateral Builder・3 Wall',h:'P・BW・BL・BD',rows:[['SM3W797SB','7・9・7・5.5'],['SM3W799SB','7・9・9・5.5'],['SM3W10127SB','10・12・7・5.5'],['SM3W10129SB','10・12・9・5.5'],['SM3W12127SB','12・12・7・5.5'],['SM3W12129SB','12・12・9・5.5']]},
+    {img:'ti-horizontal',t:'OB3 Jaw Builder・Horizontal',h:'BW・BL・LL・BD・LD',rows:[['SB3H107F','10・7・3.5・5.5・3.7'],['SB3H109F','10・9・4.5・5.5・3.7'],['SB3H1011F','10・11・6・5.5・3.7'],['SB3H207F','20・7・3.5・5.5・3.7'],['SB3H209F','20・9・4.5・5.5・3.7'],['SB3H2011F','20・11・6・5.5・3.7']]},
+    {img:'ti-vertical',t:'OB3 Jaw Builder・Vertical',h:'BW・BL・LL・BD・LD',rows:[['SB3V107F','10・7・7・5.5・5.5'],['SB3V109F','10・9・9・5.5・5.5'],['SB3V1011F','10・11・11・5.5・5.5'],['SB3V207F','20・7・7・5.5・5.5'],['SB3V209F','20・9・9・5.5・5.5'],['SB3V2011F','20・11・11・5.5・5.5']]},
   ]},
 };
+// 鈦網尺寸代號（依 Osstem 原廠型錄）：各組的尺寸標示圖在 media/cs-item/dim-*.jpg（取自型錄）
+const DIM_NAME={P:'Proximal 近遠心寬度',BW:'Buccal Width 頰側寬度',BL:'Buccal Length 頰側長度（高度）',LL:'Lingual Length 舌側長度（高度）',BD:'Buccal Distance 植體中心到頰側的距離',LD:'Lingual Distance 植體中心到舌側的距離'};
+const dimImg=g=>g.img.replace(/^ti-/,'dim-')+'.jpg';
+const dimLegend=h=>h.split('・').map(k=>`${k} ${(DIM_NAME[k]||'').replace(/^[A-Za-z ]+/,'')}`).join('・');
+function showDim(g){const bg=document.createElement('div');bg.className='modal-bg';
+  bg.innerHTML=`<div class="modal img-modal"><h3>${esc(g.t)} 尺寸標示</h3><div class="img-box"><img src="media/cs-item/${dimImg(g)}" alt=""></div>
+    <ul class="dim-lg">${g.h.split('・').map(k=>`<li><b>${k}</b>＝${esc(DIM_NAME[k]||k)}</li>`).join('')}</ul><p class="hint">單位 mm；尺寸標示圖取自 Osstem 原廠型錄</p>
+    <div class="acts" style="justify-content:flex-end"><button type="button" data-close>關閉</button></div></div>`;
+  document.body.appendChild(bg);bg.addEventListener('click',e=>{if(e.target===bg||e.target.closest('[data-close]'))bg.remove()})}
 const matrixVal=(r,c)=>`∅${r} × ${c} mm`;
 const matrixOk=(M,r,c)=>M.lens?M.lens[r].includes(c):!M.valid||M.valid(r,c);
 // 表格格子的順序（左半大到小、右半小到大），也是排序用的規格順序
@@ -370,7 +383,7 @@ function drawGrid(s){
   // 分組的型號按鈕（鈦網）：每組一行標題，按鈕顯示型號與尺寸
   if(s.groups){
     $('#fGrid').style.gridTemplateColumns='repeat(auto-fill,minmax(150px,1fr))';$('#fGrid').style.minWidth='0';
-    $('#fGrid').innerHTML=s.groups.map(g=>`<div class="sg-g">${esc(g.t)}<span style="font-weight:400">　（${esc(g.h)}，mm）</span></div>`+g.rows.map(([c,d])=>btn(c,`<span class="mx2"><b>${esc(c)}</b><small>${esc(d)}</small></span>`,`${g.t} ${c}（${g.h}：${d}）`)).join('')).join('');
+    $('#fGrid').innerHTML=s.groups.map(g=>`<div class="sg-g">${g.img?`<img class="sg-gi" src="media/cs-item/${g.img}.jpg" alt=""><img class="sg-gd" src="media/cs-item/${dimImg(g)}" alt="尺寸標示" data-dim="${esc(g.t)}" title="點一下放大看尺寸標示">`:''}<span>${esc(g.t)}<span style="font-weight:400">　（${esc(g.h)}，mm）</span><small class="sg-gl">${esc(dimLegend(g.h))}</small></span></div>`+g.rows.map(([c,d])=>btn(c,`<span class="mx2"><b>${esc(c)}</b><small>${esc(d)}</small></span>`,`${g.t} ${c}（${g.h}：${d}）`)).join('')).join('');
     hint(esc);return;
   }
   if(s.pick){const lab=v=>s.colors?.[v]?`<b style="color:${s.colors[v]}">${esc(v)}</b>`:esc(v);
@@ -456,7 +469,14 @@ const DB={
 };
 const IMG_KEY='xinhai_cs_img_local_v1',imgCache=new Map();
 const imgId=n=>encodeURIComponent(n).replace(/\./g,'%2E');
-const hasImg=n=>!!(n&&cfg.imgs&&cfg.imgs[n]);
+// 內建的原廠產品圖（media/cs-item 等）：管理者沒有自己上傳圖片時顯示這張；上傳後以上傳的為準
+const DEF_IMG={'鈦網(Titanlum Membrane)':'media/cs-item/ti-2wall.jpg','OB Anchor':'media/cs-item/ob-anchor.jpg','不可吸收再生膜(cytoplast)':'media/cs-item/cytoplast.jpg',
+  '可吸收再生膜(海昌/20*30mm/盒)':'media/cs-item/horien-membrane.jpg','可吸收再生膜(Dentsply/15*25mm/盒)':'media/cs-item/ossix-plus.jpg',
+  '植體(Straumann BLC)':'media/stm-impl/blc-2.png','植體(Straumann BLX)':'media/stm-impl/blx-2.png','植體(Hiossen)':'media/hio-impl/regular.png'};
+const upImg=n=>!!(n&&cfg.imgs&&cfg.imgs[n]); // 有上傳的圖片
+const hasImg=n=>upImg(n)||!!DEF_IMG[n];
+// 讀圖片：先找上傳的，沒有就用內建圖
+async function itemImg(n){let d=imgCache.get(n);if(!d&&upImg(n)){d=await DB.getImg(n);if(d)imgCache.set(n,d)}return d||DEF_IMG[n]||null}
 // 上傳前縮小（長邊最多 1200px、JPEG），控制在約 700KB 以內（Firestore 單筆上限 1MB）
 function shrinkImage(file){return new Promise((res,rej)=>{const u=URL.createObjectURL(file),im=new Image();
   im.onload=()=>{URL.revokeObjectURL(u);let w=im.naturalWidth,h=im.naturalHeight;const k=Math.min(1,1200/Math.max(w,h));w=Math.round(w*k);h=Math.round(h*k);
@@ -467,7 +487,7 @@ async function showItemImg(n){
   const bg=document.createElement('div');bg.className='modal-bg';
   bg.innerHTML=`<div class="modal img-modal"><h3>${esc(n)}</h3><div class="img-box">讀取中…</div><div class="acts" style="justify-content:flex-end"><button type="button" data-close>關閉</button></div></div>`;
   document.body.appendChild(bg);bg.addEventListener('click',e=>{if(e.target===bg||e.target.closest('[data-close]'))bg.remove()});
-  try{let d=imgCache.get(n);if(!d){d=await DB.getImg(n);if(d)imgCache.set(n,d)}
+  try{const d=await itemImg(n);
     bg.querySelector('.img-box').innerHTML=d?`<img src="${d}" alt="${esc(n)}">`:'<p class="hint">這個耗材還沒有圖片。</p>'}
   catch(e){bg.querySelector('.img-box').innerHTML=`<p class="reason">讀取失敗：${esc(e.message)}</p>`}
 }
@@ -707,7 +727,8 @@ $('#fItemMenu').addEventListener('click',e=>{
 document.addEventListener('click',e=>{if(!e.target.isConnected||e.target.closest('#fItemDD,.modal-bg'))return;closeItemMenu()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#fItemMenu').hidden&&!document.querySelector('.modal-bg')){closeItemMenu();$('#fItemBtn').focus()}});
 $('#fSpec').addEventListener('change',colorSpec);
-$('#fGrid').addEventListener('click',e=>{const b=e.target.closest('[data-sg]');if(!b)return;const v=b.dataset.sg;
+$('#fGrid').addEventListener('click',e=>{const dm=e.target.closest('[data-dim]');if(dm){const g=ITEM_SPECS[$('#fItem').value]?.groups?.find(x=>x.t===dm.dataset.dim);if(g)showDim(g);return}
+  const b=e.target.closest('[data-sg]');if(!b)return;const v=b.dataset.sg;
   // 點格子：沒選過 → 1 支；已選 → 再加 1 支。修改既有紀錄時換成別格（保留支數）
   if(editing&&!gridSel[v]){const n=Object.values(gridSel)[0]||1;gridSel={[v]:n}}
   else gridSel={...gridSel,[v]:(gridSel[v]||0)+1};
@@ -777,9 +798,9 @@ $('#vQ').addEventListener('input',e=>{view.q=e.target.value;render()});
 // 設定裡的圖片管理：看目前的圖、上傳／更換（拍照或選檔案）、刪除；立即儲存（不用按設定視窗的「儲存」）
 async function imgDialog(n,after){
   const bg=document.createElement('div');bg.className='modal-bg';
-  const draw=async()=>{let d=null;if(hasImg(n)){d=imgCache.get(n)||await DB.getImg(n).catch(()=>null);if(d)imgCache.set(n,d)}
-    bg.innerHTML=`<div class="modal img-modal"><h3>${esc(n)} 的圖片</h3><div class="img-box">${d?`<img src="${d}" alt="">`:'<p class="hint">還沒有圖片。登記耗材時，選了這個耗材旁邊會出現「！」，點開就是這張圖。</p>'}</div>
-      <input type="file" accept="image/*" hidden id="imgFile"><div class="acts"><button type="button" class="btn-primary" data-up>${d?'更換圖片':'上傳圖片'}</button>${d?'<button type="button" class="btn-danger" data-delimg>刪除圖片</button>':''}<span style="flex:1"></span><button type="button" data-close>關閉</button></div></div>`;
+  const draw=async()=>{let d=null;if(upImg(n)){d=imgCache.get(n)||await DB.getImg(n).catch(()=>null);if(d)imgCache.set(n,d)}const def=!d&&DEF_IMG[n];
+    bg.innerHTML=`<div class="modal img-modal"><h3>${esc(n)} 的圖片</h3><div class="img-box">${d?`<img src="${d}" alt="">`:def?`<img src="${def}" alt=""><p class="hint">這是內建的原廠產品圖。上傳圖片會取代它；刪除上傳的圖片後會恢復顯示這張。</p>`:'<p class="hint">還沒有圖片。登記耗材時，選了這個耗材旁邊會出現「！」，點開就是這張圖。</p>'}</div>
+      <input type="file" accept="image/*" hidden id="imgFile"><div class="acts"><button type="button" class="btn-primary" data-up>${d||def?'更換圖片':'上傳圖片'}</button>${d?'<button type="button" class="btn-danger" data-delimg>刪除圖片</button>':''}<span style="flex:1"></span><button type="button" data-close>關閉</button></div></div>`;
     bg.querySelector('#imgFile').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;const b=bg.querySelector('[data-up]');b.disabled=true;b.textContent='上傳中…';
       try{const data=await shrinkImage(f);await DB.setImg(n,data);imgCache.set(n,data);toast('已儲存圖片');syncItemImg();await draw()}
       catch(err){alert('上傳失敗：'+(err.code==='permission-denied'?'沒有權限（或安全規則尚未更新）':err.message));b.disabled=false;b.textContent='上傳圖片'}});
