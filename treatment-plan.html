@@ -742,6 +742,7 @@ tfoot td{font-weight:700;background:var(--soft)}
   .sigbox:not(:has(img)){color:transparent}
   .ro-box{background:none;border:0;border-bottom:1px solid #9fb0b8;border-radius:0}
 }
+.h-ic{margin-right:6px;font-size:.95em} /* 編輯畫面各區塊標題前的小圖示 */
 </style>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
@@ -1153,7 +1154,7 @@ function renderEditorMain(viewing){
   ${p.status==='changed'?`<div class="banner changed">已結單－計畫變更（${esc(fmtDT(p.closedAt))}）${next?`，新計劃單：<button class="link" data-open-plan="${next.id}">${esc(next.no)}</button>`:''}<span class="sp"></span>${next?'':'<button class="btn-sm no-print" data-act="reopen">取消結單</button>'}</div>`:''}
 
   <section class="card">
-    <h2 ${p.name&&p.birthday?'class="pt-h" data-ptsearch="1" title="搜尋同姓名、同生日的計劃單"':''}>病患資料</h2>
+    <h2 ${p.name&&p.birthday?'class="pt-h" data-ptsearch="1" title="搜尋同姓名、同生日的計劃單"':''}><span class="h-ic">👤</span>病患資料</h2>
     <div class="pt-wrap"><div class="grid-f pt-grid">
       <label><span>姓名<b class="req" title="必填">*</b></span><input data-f="name" value="${esc(p.name)}" required ${idis}></label>
       <label><span>生日<b class="req" title="必填">*</b></span><input type="date" data-f="birthday" value="${esc(p.birthday)}" required ${idis}></label>
@@ -1166,7 +1167,7 @@ function renderEditorMain(viewing){
   </section>
 
   <section class="card">
-    <h2>治療項目${p.opts?(p.optChosen?`－${esc(optLabel(p,p.optCur))}${p.optChosen.id===p.optCur?'（患者選定）':''}`:`<span class="po-inline">－${esc(optLabel(p,p.optCur))}</span>`):''}<span class="sp"></span><button class="btn-sm no-print" data-act="preview" title="給患者看：只顯示病患資料與治療項目">👁 預覽</button></h2> <!-- 還沒選定方案：畫面上只寫「治療項目」（方案看分頁），列印時才加上方案名稱 -->
+    <h2><span class="h-ic">🦷</span>治療項目${p.opts?(p.optChosen?`－${esc(optLabel(p,p.optCur))}${p.optChosen.id===p.optCur?'（患者選定）':''}`:`<span class="po-inline">－${esc(optLabel(p,p.optCur))}</span>`):''}<span class="sp"></span><button class="btn-sm no-print" data-act="preview" title="給患者看：只顯示病患資料與治療項目">👁 預覽</button></h2> <!-- 還沒選定方案：畫面上只寫「治療項目」（方案看分頁），列印時才加上方案名稱 -->
     ${optBarHtml(p,IL)}
     <div class="opt-panel"><div class="tbl-wrap items-wrap"><table class="items-tbl">
       <thead><tr><th class="h-no">#</th><th class="h-item">治療種類／項目</th><th class="h-teeth">牙位</th><th class="num h-unit">單價</th><th class="num h-qty">數量</th><th class="num h-orig">金額</th><th class="num h-chg">確認金額</th>${IL?'':'<th class="no-print h-del"></th>'}</tr></thead>
@@ -1193,10 +1194,10 @@ function renderEditorMain(viewing){
     <div class="hint no-print" ${IL?'hidden':''}>選項目會依價目表帶入單價，金額 = 單價 × 數量；「確認金額」留空表示與金額相同；「調整」輸入負數為折扣、正數為漲價。</div>
     ${p.opts?optAiHtml(p):''}
   </section>
-  ${p.opts&&!p.optChosen?p.opts.filter(o=>o.id!==p.optCur).map(o=>`<section class="card print-only opt-print"><h2>治療項目－${esc(o.label)}</h2>${optRoHtml(p,o.id)}</section>`).join(''):''}
+  ${p.opts&&!p.optChosen?p.opts.filter(o=>o.id!==p.optCur).map(o=>`<section class="card print-only opt-print"><h2><span class="h-ic">🦷</span>治療項目－${esc(o.label)}</h2>${optRoHtml(p,o.id)}</section>`).join(''):''}
 
   <section class="card">
-    <h2>簽名</h2>
+    <h2><span class="h-ic">✍️</span>簽名</h2>
     <div class="consent-row">
       <div class="consent-sig"><div class="hint">患者（或法定代理人）簽名</div>
         <div class="sigbox" data-act="consentSig">${p.consent.sig?`<img src="${p.consent.sig}" alt="患者簽名">`:(L?'未簽名':'點此簽名')}</div></div>
@@ -1212,7 +1213,7 @@ function renderEditorMain(viewing){
   </section>
 
   <section class="card no-print"> <!-- 列印時不印：治療紀錄 -->
-    <h2>治療紀錄<span class="sp"></span>${L?'':'<button class="btn-sm no-print" data-act="addTrt">＋ 新增治療紀錄</button>'}</h2>
+    <h2><span class="h-ic">📋</span>治療紀錄<span class="sp"></span>${L?'':'<button class="btn-sm no-print" data-act="addTrt">＋ 新增治療紀錄</button>'}</h2>
     <div class="tbl-wrap trt-wrap"><table class="trt-tbl">
       <thead><tr><th style="width:126px">日期</th><th style="min-width:120px">項目</th><th class="t-teeth-h">牙位</th><th class="t-note-h">治療內容</th><th style="min-width:58px">備註</th>${L?'':'<th class="no-print" style="width:50px"></th>'}</tr></thead>
       <tbody>${trtRowsHtml(p,L)}</tbody>
@@ -1220,7 +1221,7 @@ function renderEditorMain(viewing){
   </section>
 
   <section class="card no-print"> <!-- 列印時不印：繳費紀錄 -->
-    <h2>繳費紀錄<span class="sp"></span>${L?'':'<button class="btn-sm no-print" data-act="addPay">＋ 新增繳費</button>'}</h2>
+    <h2><span class="h-ic">💰</span>繳費紀錄<span class="sp"></span>${L?'':'<button class="btn-sm no-print" data-act="addPay">＋ 新增繳費</button>'}</h2>
     <div class="tbl-wrap pay-wrap"><table class="pay-tbl">
       <thead><tr><th style="width:150px">日期</th><th style="min-width:180px">項目</th><th style="min-width:300px">牙位</th><th>備註</th><th class="num" style="width:120px">金額</th><th style="width:120px">經手助理</th><th style="width:130px">患者簽名</th>${L?'':'<th class="no-print" style="width:36px"></th>'}</tr></thead>
       <tbody>${payRowsHtml(p,L)}</tbody>
@@ -1237,7 +1238,7 @@ function renderEditorMain(viewing){
   </section>
 
   <section class="card no-print"> <!-- 列印時不印：收據開立紀錄 -->
-    <h2>收據開立紀錄<span class="sp"></span><button class="btn-sm no-print" data-act="addRcpt">＋ 新增收據紀錄</button></h2>
+    <h2><span class="h-ic">🧾</span>收據開立紀錄<span class="sp"></span><button class="btn-sm no-print" data-act="addRcpt">＋ 新增收據紀錄</button></h2>
     <div class="tbl-wrap rcpt-wrap"><table class="rcpt-tbl">
       <thead><tr><th style="width:150px">開立日期</th><th class="num" style="width:130px">本次開立收據金額</th><th style="width:100px">患者已領收據</th><th>備註</th><th style="min-width:170px">照相紀錄</th><th style="width:120px">經手助理</th><th style="width:130px">患者簽名</th><th class="no-print" style="width:36px"></th></tr></thead>
       <tbody>${p.receipts.map(r=>`<tr data-list="receipts" data-id="${r.id}">
