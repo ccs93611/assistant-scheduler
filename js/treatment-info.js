@@ -206,7 +206,7 @@ const TREATMENT_INFO=[
    {label:'骨頭剖面',cells:[{img:{src:'media/apr-compare.webp',w:1651,h:953},x:1109,y:325,w:490,h:229,cap:'齒槽骨萎縮下陷'},{img:{src:'media/apr-compare.webp',w:1651,h:953},x:1109,y:596,w:490,h:218,cap:'齒槽骨高度、寬度保留'}]},
    {label:'實際案例',cells:[{img:{src:'media/apr-case.jpg',w:511,h:615},x:0,y:0,w:511,h:298,cap:'牙床凹陷'},{img:{src:'media/apr-case.jpg',w:511,h:615},x:0,y:320,w:511,h:295,cap:'牙床飽滿'}]}]},
  pics:{src:'media/apr-source.webp',w:1780,h:883,rows:[
-  [{x:64,y:38,w:514,h:319,cap:'拔牙後清創，保留齒槽窩'},{x:633,y:38,w:515,h:319,cap:'填入骨粉並覆蓋再生膜'},{x:1202,y:38,w:514,h:319,cap:'癒合後維持齒槽骨輪廓'}],
+  [{src:'media/apr-step1.webp',iw:1000,ih:620,x:0,y:0,w:1000,h:620,cap:'拔牙後清創，保留齒槽窩'},{src:'media/apr-step2.webp',iw:1000,ih:622,x:0,y:1,w:1000,h:620,cap:'填入骨粉並覆蓋再生膜'},{src:'media/apr-step3.webp',iw:1000,ih:622,x:0,y:1,w:1000,h:620,cap:'癒合後維持齒槽骨輪廓'}],
   [{x:64,y:456,w:796,h:342,cap:'術前：拔牙後的齒槽窩'},{x:921,y:456,w:795,h:342,cap:'術中：骨粉填補並覆蓋再生膜'}]]},
  what:'拔牙後，齒槽骨會隨時間慢慢萎縮。在拔牙當下於牙窩中填入骨粉、蓋上再生膜或膠原蛋白栓，盡量保留骨頭的高度與寬度，讓日後植牙更順利，也比較不用大範圍補骨。',
  who:['拔牙後預計植牙的人','前牙拔牙、在意日後牙齦外觀的人'],
