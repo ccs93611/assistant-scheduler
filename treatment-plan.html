@@ -796,6 +796,7 @@ window.OWNER_EMAILS = ['ccs93611@gmail.com']; // 要和 index.html、firestore.r
       <span class="old-months" id="oldWrap" title="載入 n 個月內有異動的舊單" hidden>載入 <input type="number" id="oldMonths" min="1" max="120" step="1" inputmode="numeric" value="3"> 個月內舊單 <button class="btn-sm" data-old="months">載入</button></span>
       <button class="btn-sm" id="statsBtn">📊 統計</button>
       <button class="btn-sm" id="settingsBtn">⚙ 設定</button>
+      <button class="btn-sm" id="devBtn" hidden title="打卡裝置、治療計劃單與耗材的設備認證（只有超級管理員）">🔐 設備認證</button>
       <div class="me" id="me" hidden><span id="meEmail"></span> <span class="chip" id="mePerm"></span> <button class="btn-sm" id="personalBtn" hidden title="改用自己的 Google 帳號登入（個人模式）；登出後回到設備模式">登入</button> <button class="btn-sm btn-ghost" id="signOutBtn">登出</button></div>
     </div>
   </aside>
@@ -2869,6 +2870,7 @@ function openStats(){
 
 /* ====== 設定：價目表／人員／備份 ====== */
 $('#settingsBtn').addEventListener('click',()=>openSettings('price'));
+$('#devBtn').addEventListener('click',()=>openDevicesModal()); // 設備認證獨立按鈕，彈窗開啟（device-modal.js）
 // 舊版「種類抽成」改為逐項設定：把種類的設定帶到該種類每個還沒設定的項目，然後移除種類設定（只有超級管理員會執行並存檔）
 function migrateCatComm(){
   if(renameSettings()&&canPrice())saveSettings();
@@ -2906,7 +2908,7 @@ function addExtra(cat,name){
 function openSettings(tab){
   const P=settings.prices;
   modal(`<button class="modal-x" data-x="close" title="關閉">✕</button><h3>設定</h3>
-    <div class="tabs-m"><button data-tab="price">價目表</button><button data-tab="staff">醫師／助理名單</button>${canSeeIncome()?'<button data-tab="comm">抽成比例</button>':''}${fs&&PERM==='admin'?'<button data-tab="sync">雲端讀取</button>':''}${PERM==='admin'?'<button data-tab="backup">資料備份</button>':''}${fs&&SCHED_SUPER?'<button data-tab="device">設備認證</button>':''}</div>
+    <div class="tabs-m"><button data-tab="price">價目表</button><button data-tab="staff">醫師／助理名單</button>${canSeeIncome()?'<button data-tab="comm">抽成比例</button>':''}${fs&&PERM==='admin'?'<button data-tab="sync">雲端讀取</button>':''}${PERM==='admin'?'<button data-tab="backup">資料備份</button>':''}</div>
     <div data-pane="price">
       <div class="hint">輸入每個項目的單價（新台幣）。開單選項目時自動帶入「單價 × 數量」為金額；已開立的計劃單不受影響。</div>
       ${canPrice()?'':'<div class="ro-note">只有治療計劃單「管理」權限可以修改價目表，你目前只能查看。</div>'}
@@ -2923,7 +2925,6 @@ function openSettings(tab){
       </div>
       <div class="hint" style="margin-top:6px">本機模式：輸入欄位時會出現這些名字供選擇，也可以直接打字。</div>`}
     </div>
-    ${fs&&SCHED_SUPER?`<div data-pane="device">${devicePane()}</div>`:''}
     ${canSeeIncome()?`<div data-pane="comm">
       <div class="hint">用於「📊 統計 → 醫師支出助理獎金(月)」。</div>
       ${canPrice()?'':'<div class="ro-note">只有治療計劃單「管理」權限可以修改抽成比例。</div>'}
@@ -3089,8 +3090,7 @@ function watchDevices(){
   fs.collection('tpHw').onSnapshot(snap=>{tpHws={};snap.docs.forEach(d=>{tpHws[d.id]=d.data();});devPaint();},e=>console.warn(e));
 }
 function devPaint(){
-  const pane=document.querySelector('.modal [data-pane="device"]');if(pane)pane.innerHTML=devicePane();
-  const btn=$('#settingsBtn');const n=devWaitCount();btn.textContent='⚙ 設定'+(n?`（設備待核准 ${n}）`:'');
+  const btn=$('#devBtn');const n=devWaitCount();btn.hidden=!(fs&&SCHED_SUPER);btn.textContent='🔐 設備認證'+(n?`（待核准 ${n}）`:'');
 }
 // 等待核准的台數，算法和設備認證頁一樣：同一個裝置編號的所有代碼算一台（重裝 App 留下的舊代碼不算），
 // 其中任何一筆曾核准過、或裝置編號（tpHw）已核准，就不算等待
@@ -3098,13 +3098,6 @@ function devWaitCount(){
   const g=new Map();tpDevices.forEach(d=>{const k=d.hwId?'hw:'+d.hwId:'t:'+d.uid;if(!g.has(k))g.set(k,[]);g.get(k).push(d);});
   let n=0;g.forEach((ds,k)=>{const h=k.startsWith('hw:')?tpHws[k.slice(3)]:null;if(!(h&&(h.approved||h.approvedAt))&&!ds.some(x=>x.approved||x.approvedAt))n++;});
   return n;
-}
-function devicePane(){
-  const n=devWaitCount();
-  return `<p class="hint">打卡裝置、治療計劃單與耗材的設備認證，統一在「設備認證」頁核准（只有超級管理員）。同一台平板可以分別開通治療計劃單與耗材。</p>
-  <p>${n?`目前有 <b>${n}</b> 台設備等待核准。`:'目前沒有等待核准的設備。'}</p>
-  <p><a class="btn-primary" style="display:inline-block;padding:8px 14px;border-radius:6px;text-decoration:none" href="devices.html" onclick="openDevicesModal();return false">開啟設備認證</a></p>
-  <p class="hint">平板可以安裝「新海治療計劃單」App（會讀取裝置編號，核准一次之後清除資料、重裝 App 都不用重新認證）：<a href="app-tp.html" target="_blank" rel="noopener">下載 App（最新版）</a></p>`;
 }
 
 /* ====== 啟動：Google 登入 → 權限（沿用排班系統）→ 雲端即時同步 ====== */
@@ -3159,7 +3152,7 @@ function afterLogin(){
   $('#personalBtn').hidden=!fs||PERM!=='device';
   $('#newBtn').hidden=!canEdit();
   // 統計、資料備份、雲端讀取只有超級管理員看得到；設定按鈕的字樣只列出看得到的分頁
-  $('#statsBtn').hidden=PERM!=='admin';
+  $('#statsBtn').hidden=PERM!=='admin';$('#devBtn').hidden=!(fs&&SCHED_SUPER);
   renderList();renderEditor();applyLink();
 }
 /* ====== 與耗材登記聯動（植體）：js/cs-link.js ====== */
