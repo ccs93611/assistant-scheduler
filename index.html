@@ -213,7 +213,7 @@ body.self-extra-on #weeks .pos .gap.sx-ok:hover{background:color-mix(in srgb,var
 .week-head .gapcount{font-size:.75rem; color:var(--warn); margin-left:10px; font-weight:400;}
 .table-wrap{overflow-x:auto;}
 table.grid{border-collapse:collapse; width:100%; min-width:1000px;}
-#weeks .week{width:calc(100% * var(--pz,1) - var(--pza,0px) * (1 - var(--pz,1)));} /* 頁面縮小時每週的班表不撐滿變寬，整個週框等比例縮小（格子和人員一起縮） */
+#weeks .week{width:min(100%, max(calc(100% * var(--pz,1) - var(--pza,0px) * (1 - var(--pz,1))), var(--pzmin,1004px)));} /* 頁面縮小時每週的班表維持 100% 時的寬度（不撐滿變寬，格子和人員一起縮）；但不窄於班表實際需要的寬度（--pzmin，程式量），手機縮小時才放得下整張 */
 .grid th,.grid td{border:1px solid var(--line); padding:0; vertical-align:top;}
 .grid tr > :first-child{border-left:none;}
 .grid thead th,.grid td.slot,.grid td.closed{border-left:2px solid var(--day-line); border-right:2px solid var(--day-line);} /* 日與日之間的分隔線 */
@@ -6342,7 +6342,10 @@ function applyZoom(z,fine){ // fine：兩指縮放時用 1% 為單位（按鈕�
 }
 // 頁面縮小時班表等比例縮小：--pza＝班表外框以外、不隨縮放改變的寬度（側欄、留白），換算成縮放前的 CSS 寬度
 function gridZoomFit(){const w=$('weeks');if(!w||!w.offsetParent||pageZoom>=1)return;
-  document.documentElement.style.setProperty('--pza',Math.max(0,(window.innerWidth-w.getBoundingClientRect().width)/pageZoom)+'px');}
+  document.documentElement.style.setProperty('--pza',Math.max(0,(window.innerWidth-w.getBoundingClientRect().width)/pageZoom)+'px');
+  // 班表實際需要的最小寬度（表格內容最少需要的寬度＋週框邊框）
+  const minW=Math.max(1000,...[...w.querySelectorAll('table.grid')].map(t=>{const o=t.style.width;t.style.width='1px';const n=t.offsetWidth;t.style.width=o;return n;})); // 暫時把寬度設成 1px，量出內容最少需要的寬度
+  document.documentElement.style.setProperty('--pzmin',(minW+12)+'px');}
 window.addEventListener('resize',()=>gridZoomFit());
 $('zoomOut').addEventListener('click',()=>applyZoom(pageZoom-0.1));
 $('zoomIn').addEventListener('click',()=>applyZoom(pageZoom+0.1));
