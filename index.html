@@ -1992,7 +1992,7 @@ function renderFcReqs(box,basePend,fcP,fcR){
   if(e.target.closest('[data-rqclear]')){reqFilter[role]={};renderLeaveReqs(role);return;}
   if(e.target.closest('[data-lrmonth]')&&canWrite){openMonthReview(role);return;}
   const ok=e.target.closest('[data-lrok]');if(ok&&canWrite){const r=leaveReqs.find(x=>x.id===ok.dataset.lrok);if(r)reqApprove(r);return;}
-  if(e.target.closest('[data-lrall]')&&canWrite){const f=reqFilter[role],fl=Object.values(f).some(Boolean),ps=leaveReqs.filter(r=>r.status==='pending'&&byId(r.staffId)?.role===role&&reqWhenOk(r,role)&&reqPass(r,f));dialog(`<h3>${fl?'核准篩選的申請':'全部核准'}</h3><p>核准${fl?'目前篩選出來的':''} ${ps.length} 筆待審核的請假申請？</p>`,async()=>{for(const r of ps)await store.reviewLeave(r.id,true);toast(`已核准 ${ps.length} 筆請假申請。`);},'全部核准');return;}
+  if(e.target.closest('[data-lrall]')&&canWrite){const f=reqFilter[role],fl=Object.values(f).some(Boolean),ps=leaveReqs.filter(r=>r.status==='pending'&&byId(r.staffId)?.role===role&&reqWhenOk(r,role)&&reqPass(r,f));dialog(`<h3>${fl?'核准篩選的申請':'全部核准'}</h3><p>核准${fl?'目前篩選出來的':''} ${ps.length} 筆待審核的請假申請？</p>`,async()=>{for(const r of ps)await store.reviewLeave(r.id,true);toast(`已核准 ${ps.length} 筆請假申請。`);leaveGapAsk(ps);},'全部核准');return;}
   const no=e.target.closest('[data-lrno]');if(no&&canWrite){const r=leaveReqs.find(x=>x.id===no.dataset.lrno);if(r)reqReject(r);return;}
   const del=e.target.closest('[data-lrdel]');if(del&&!viewOnly()){const r=leaveReqs.find(x=>x.id===del.dataset.lrdel);if(r&&(canWrite||r.staffId===myStaffId())){
     if(r.status!=='pending'){store.delLeaveReq(r.id);toast('已刪除。');return;}
@@ -2000,8 +2000,25 @@ function renderFcReqs(box,basePend,fcP,fcR){
 }));
 // 核准一筆申請；同一件事（或同一次送出）還有其他待審的申請時，詢問要不要一起核准
 function reqApprove(r){
-  const one=()=>{store.reviewLeave(r.id,true);toast(`已核准 ${codeOf(r.staffId)} ${r.date.slice(5).replace('-','/')} 的請假申請。`);};
-  askBatch(r,'核准',one,async all=>{for(const x of all)await store.reviewLeave(x.id,true);toast(`已核准${r.kind==='cancel'?'取消':''} ${codeOf(r.staffId)} 的${r.type||'請假'} ${all.length} 筆。`);});
+  const one=()=>{store.reviewLeave(r.id,true);toast(`已核准 ${codeOf(r.staffId)} ${r.date.slice(5).replace('-','/')} 的請假申請。`);leaveGapAsk([r]);};
+  askBatch(r,'核准',one,async all=>{for(const x of all)await store.reviewLeave(x.id,true);toast(`已核准${r.kind==='cancel'?'取消':''} ${codeOf(r.staffId)} 的${r.type||'請假'} ${all.length} 筆。`);leaveGapAsk(all);});
+}
+// 事後請假核准後：請假的助理在那幾班已經排在（異動）班表上時，詢問要不要在同崗位新增待補缺口
+function leaveGapAsk(rs){
+  if(!canWrite)return;const today=ymd(new Date()),hits=[];
+  rs.filter(r=>r.kind!=='cancel'&&whenOf(r)==='after'&&r.date>=today&&byId(r.staffId)?.role==='assistant').forEach(r=>{
+    const d=parseYmd(r.date),wk=ymd(mondayOf(d)),dow=(d.getDay()+6)%7;
+    SHIFTS.filter(sh=>(r.shifts||[]).includes(sh.id)).forEach(sh=>{const ck=dow+'_'+sh.id,pi=getCell(wk,ck).findIndex(a=>a.includes(r.staffId));if(pi>=0)hits.push({id:r.staffId,wk,ck,pi,date:r.date,d,dow,sh});});});
+  if(!hits.length)return;
+  const li=hits.map(h=>`<li>${md(h.d)}（${DAYS[h.dow]}）${esc(h.sh.name)}・${esc(POS[h.pi].label)}：${esc(fullName(byId(h.id)))}</li>`).join('');
+  setTimeout(()=>dialog(`<h3>要在班表新增缺口嗎？</h3><p>這是事後請假，請假的人已經排在班表上：</p><ul>${li}</ul><p class="hint">新增缺口會在同一個崗位多一個待補的缺口（異動班表），方便找人補班；原本的助理保留，以斜線劃掉表示請假。</p>`,()=>{
+    const P={};
+    hits.forEach(h=>{const p=P[h.wk]=P[h.wk]||{},id=h.id;
+      const a=p[h.ck]||getCell(h.wk,h.ck),pi=a.findIndex(z=>z.includes(id));if(pi<0)return;
+      a[pi].push(GAP);p[h.ck]=a;}); // 原本的助理保留（異動班表上事後請假會以斜線劃掉），同崗位多一個缺口
+    Object.entries(P).forEach(([wk,patch])=>store.cells(wk,patch));
+    toast(`已新增 ${hits.length} 個缺口。`);
+  },'新增缺口',false,'不用'),0);
 }
 // 退回一筆申請；須連續的假同一段整段一起退回
 function reqReject(r){
@@ -2088,7 +2105,7 @@ function openMonthReview(role){
     const mw=e.target.closest('[data-mrwhen]');if(mw){reqWhen=mw.dataset.mrwhen;jump();paint();renderLeaveReqs(role);return;}
     const jm=e.target.closest('[data-mrym]');if(jm){off=offOf(jm.dataset.mrym);paint();return;}
     if(e.target.closest('[data-mrall]')){const ym=ymd(monthInfo(off).first).slice(0,7),ps=pendAll().filter(r=>r.date.startsWith(ym));if(!ps.length)return;
-      dialog(`<h3>核准本月全部</h3><p>核准 ${monthInfo(off).label} 的 ${ps.length} 筆待審核${word}申請？</p>${ps.some(r=>contLeave(r)&&reqSiblings(r).some(x=>!x.date.startsWith(ym)))?'<p class="hint">有連續假跨到其他月份，其他月份的部分不會一起核准。</p>':''}`,async()=>{for(const r of ps)await store.reviewLeave(r.id,true);toast(`已核准 ${ps.length} 筆${word}申請。`);},'全部核准');return;}
+      dialog(`<h3>核准本月全部</h3><p>核准 ${monthInfo(off).label} 的 ${ps.length} 筆待審核${word}申請？</p>${ps.some(r=>contLeave(r)&&reqSiblings(r).some(x=>!x.date.startsWith(ym)))?'<p class="hint">有連續假跨到其他月份，其他月份的部分不會一起核准。</p>':''}`,async()=>{for(const r of ps)await store.reviewLeave(r.id,true);toast(`已核准 ${ps.length} 筆${word}申請。`);leaveGapAsk(ps);},'全部核准');return;}
     const t=e.target.closest('[data-mrq]');if(t){const r=leaveReqs.find(x=>x.id===t.dataset.mrq);if(r)detail(r);}
   });
   q('#mrShowOk').addEventListener('change',e=>{showOk=e.target.checked;paint();});
