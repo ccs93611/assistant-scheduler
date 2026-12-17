@@ -2630,7 +2630,7 @@ function start(acc){
   if(sup){
     db.collection('tpDevices').onSnapshot(snap=>{tpDevs=docsTo(snap);renderAll();},e=>console.warn(e));
     db.collection('tpHw').onSnapshot(snap=>{tpHws=docsTo(snap);renderAll();},e=>console.warn(e));
-    db.collection('data/private/people').onSnapshot(snap=>{privateInfo=docsTo(snap);staff.forEach(s=>{if(privateInfo[s.id]?.birthday)syncBirthMonth(s.id,privateInfo[s.id].birthday);});renderAll();},e=>console.warn(e));
+    db.collection('data/private/people').onSnapshot(snap=>{privateInfo=docsTo(snap);staff.forEach(s=>{if(privateInfo[s.id]?.birthday)syncBirthMonth(s.id,privateInfo[s.id].birthday);syncHireDates(s.id,privateInfo[s.id]);});renderAll();},e=>console.warn(e));
     db.collection('access').onSnapshot(snap=>{const m={};snap.docs.forEach(d=>{const v=d.data();if(v.staffId)m[v.staffId]={account:d.id,perm:v.perm,prevPerm:v.prevPerm||null,tp:v.tp||null,cs:v.cs||null,imp:v.imp||null,inv:v.inv||null};if(d.id===email)recheck(v);});if(!isAdmin&&!snap.docs.some(d=>d.id===email))recheck(null);accessLinks=m;renderAll();},e=>console.warn(e));
   }else db.doc('access/'+email).onSnapshot(s=>recheck(s.exists?s.data():null),e=>console.warn(e));
   if(mng){
@@ -3191,8 +3191,9 @@ const addMo=(s,n)=>{const d=parseYmd(s);d.setMonth(d.getMonth()+n);return ymd(d)
 const addYr=(s,n)=>{const d=parseYmd(s);d.setFullYear(d.getFullYear()+n);return ymd(d);};
 const dayDiff=(a,b)=>Math.round((parseYmd(b)-parseYmd(a))/864e5);
 const fmtD=s=>s?s.replace(/-/g,'/'):'—';
-const hireOf=sid=>byId(sid)?.hireDate||privateInfo[sid]?.hireDate||'';
-const resignOf=sid=>byId(sid)?.resignDate||privateInfo[sid]?.resignDate||'';
+// 到職／離職日以「人員名單 → 個資」為準；個資只有超級管理員讀得到，其他人用同步到人員資料的那一份
+const hireOf=sid=>privateInfo[sid]?.hireDate||byId(sid)?.hireDate||'';
+const resignOf=sid=>privateInfo[sid]?.resignDate||byId(sid)?.resignDate||'';
 // 區間內某假別的已請天數：婚假／喪假／產檢假整天算 1 天；事後補登只請部分診時，兩診算一天（最多 1 天）
 // 事件假（婚假、喪假、產檢假）的已請天數：請假紀錄的 pevId 指向所屬事件；沒有 pevId 的舊資料依可請期間判斷
 const lvDay=l=>{const c=(l.shifts||[]).length;return c>=SHIFTS.length?1:Math.min(1,c/PER_DAY);};
@@ -3572,6 +3573,8 @@ function natHolSet(k,v){ // v：名稱；''＝不算；null＝恢復建議
 const festivalsIn=ym=>Object.entries(FESTIVALS[ym.slice(0,4)]||{}).filter(([,d])=>d.slice(0,2)===ym.slice(5,7)).map(([n])=>n);
 // 生日月份：個資只有超級管理員讀得到，所以另外把月份（不含日期與年份）存在人員資料 staff.birthMonth，薪資才算得出生日禮金
 // 個資的生日改變時，把月份同步到人員資料（只寫月份）
+// 個資的到職日、離職日同步到人員資料（助理看自己的個人假統計時用；個資有填才覆蓋）
+function syncHireDates(sid,info){const s=byId(sid);if(!s||!canWrite||!info)return;const n=clone(s);let ch=false;['hireDate','resignDate'].forEach(k=>{if(info[k]&&info[k]!==s[k]){n[k]=info[k];ch=true;}});if(ch)store.staff(n);}
 function syncBirthMonth(sid,birthday){const s=byId(sid);if(!s||!canWrite)return;const bm=birthday?Number(birthday.slice(5,7)):0;if((Number(s.birthMonth)||0)===bm)return;const n=clone(s);if(bm)n.birthMonth=bm;else delete n.birthMonth;store.staff(n);}
 const birthMonthOf=sid=>{const b=privateInfo[sid]?.birthday;return b?Number(b.slice(5,7)):Number(byId(sid)?.birthMonth)||0;};
 const PAY_TYPES=['排休','特休','生理假','病假','事假','公假','婚假','喪假','產檢假','產假','流產產假','陪產假（陪產檢假）','育嬰假','彈性育嬰假','補休','颱風假','原住民族歲時祭儀','不可上班','其他'];
@@ -5746,7 +5749,7 @@ function openPrivate(s){
       if(!canWrite)return;
       const o={};ov.querySelectorAll('[data-pv]').forEach(i=>{const v=i.value.trim();if(v)o[i.dataset.pv]=v;});
       if(o.email&&!/^[^@\s]+@[^@\s]+$/.test(o.email)){toast('E-mail 格式不正確。','warn');return false;}
-      store.priv(s.id,o);syncBirthMonth(s.id,o.birthday);toast('已儲存個資。');
+      store.priv(s.id,o);syncBirthMonth(s.id,o.birthday);syncHireDates(s.id,o);toast('已儲存個資。');
     },canWrite?'儲存':'關閉',false,canWrite?'取消':null);
   const ov=document.querySelector('.overlay:last-of-type');ov.querySelector('.dialog').classList.add('wide');
   ov.addEventListener('input',e=>{if(e.target.dataset.pv==='hireDate'||e.target.dataset.pv==='resignDate')ov.querySelector('#pvSen').textContent=seniority(ov.querySelector('[data-pv=hireDate]').value,ov.querySelector('[data-pv=resignDate]').value);});
@@ -8154,7 +8157,7 @@ function askLeaveInfo(sid,type,dates,retry,after){
     dialog(`<h3>特休需要到職日</h3><p>${who} 還沒有設定到職日，填入後才能計算特休天數。不知道的話可以留空，直接登記。</p>
       <div class="field"><label for="aqHire">到職日</label><input type="date" id="aqHire"></div>`,ov=>{
       const v=ov.querySelector('#aqHire').value;
-      if(v)store.staff(Object.assign(clone(byId(sid)),{hireDate:v}));
+      if(v){store.staff(Object.assign(clone(byId(sid)),{hireDate:v}));if(superOK())store.priv(sid,Object.assign({},privateInfo[sid]||{},{hireDate:v}));} // 個資也一起填
       else skipHire.add(sid); // 這次開啟頁面期間不再詢問
       setTimeout(retry,0);
     },'登記');
