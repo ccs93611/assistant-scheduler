@@ -806,6 +806,7 @@ body.gated .shell{display:none;}
 /* 個人假統計 */
 .pv-annual{border:1px solid var(--line); border-radius:8px; padding:10px 12px; background:var(--bg); font-size:.86rem;}
 .pv-annual table.pv-all{margin:0;}
+#tab-leave .pv-annual td.pv-taken{white-space:normal; min-width:180px; max-width:360px; font-size:.8rem; color:var(--sub);}
 #pvTable td.num,#pvTable td:nth-child(8){white-space:nowrap;}
 #pvTable td:nth-child(3){min-width:170px;}
 /* 整月排假彈窗 */
@@ -3297,13 +3298,16 @@ function renderPersonal(mi){
   $('pvCard').hidden=!all.length;if(!pvSid)return;
   $('pvPick').hidden=!canWrite;
   $('pvStaff').innerHTML=(canWrite?'<option value="*">全部</option>':'')+all.map(s=>`<option value="${s.id}">${esc(fullName(s))}</option>`).join('');$('pvStaff').value=pvSid;
-  // 「全部」和單一助理用同一種表格：特休每人一列（單一助理可切換上下期並列出特休紀錄）、事件假都有「助理」欄
+  // 「全部」和單一助理用同一種表格：特休每人一列，最後一欄是這一期的特休紀錄（單一助理可切換上下期）、事件假都有「助理」欄
   const dash='<td class="num" style="color:var(--faint)">—</td>';
+  const takenCell=(sid,a)=>{if(!a||a.none)return '<td style="color:var(--faint)">—</td>';
+    const t=leaves.filter(l=>l.staffId===sid&&l.type==='特休'&&l.date>=a.start&&l.date<=a.end).sort((x,y)=>x.date.localeCompare(y.date));
+    return t.length?`<td class="pv-taken">${t.map(l=>{const n=(l.shifts||[]).length;return `${md(parseYmd(l.date))}${n>=SHIFTS.length?'':`（${SHIFTS.filter(x=>l.shifts.includes(x.id)).map(x=>x.short).join('、')}）`}`;}).join('、')}</td>`:'<td style="color:var(--faint)">這一期還沒有</td>';};
   const annualRow=(s,a,per='')=>{const h=hireOf(s.id);
-    const tail=!h?`<td style="color:var(--faint)">尚未設定到職日</td>${dash.repeat(3)}`:a.none?`<td>到職未滿 6 個月</td><td class="num">${fmtD(a.next)} 起 3 天</td>${dash.repeat(2)}`
-      :(()=>{const left=a.quotaH-a.usedH;return `<td style="white-space:nowrap">${per?per+' ':''}${fmtD(a.start)} ～ ${fmtD(a.end)}</td><td class="num">${a.quota} 天（${a.quotaH} 小時）</td><td class="num">${a.days} 天（${a.usedH} 小時）</td><td class="num"><b style="color:${left<0?'var(--warn)':'var(--ok)'}">${left<0?`超過 ${-left}`:left} 小時</b>${left>0?`<br><small style="color:var(--sub)">可再請 ${Math.floor(left/ANNUAL_TAKE_H)} 天</small>`:''}</td>`;})();
+    const tail=!h?`<td style="color:var(--faint)">尚未設定到職日</td>${dash.repeat(3)}<td></td>`:a.none?`<td>到職未滿 6 個月</td><td class="num">${fmtD(a.next)} 起 3 天</td>${dash.repeat(2)}<td></td>`
+      :(()=>{const left=a.quotaH-a.usedH;return `<td style="white-space:nowrap">${per?per+' ':''}${fmtD(a.start)} ～ ${fmtD(a.end)}</td><td class="num">${a.quota} 天（${a.quotaH} 小時）</td><td class="num">${a.days} 天（${a.usedH} 小時）</td><td class="num"><b style="color:${left<0?'var(--warn)':'var(--ok)'}">${left<0?`超過 ${-left}`:left} 小時</b>${left>0?`<br><small style="color:var(--sub)">可再請 ${Math.floor(left/ANNUAL_TAKE_H)} 天</small>`:''}</td>${takenCell(s.id,a)}`;})();
     return `<tr><td>${esc(fullName(s))}</td><td style="white-space:nowrap">${h?fmtD(h):'—'}</td><td>${h?seniority(h,null):'—'}</td>${tail}</tr>`;};
-  const annualTable=rows=>`<div class="scroll-x"><table class="list pv-all"><thead><tr><th>助理</th><th>到職日</th><th>年資</th><th>期間</th><th class="num">應有</th><th class="num">已休</th><th class="num">剩餘</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+  const annualTable=rows=>`<div class="scroll-x"><table class="list pv-all"><thead><tr><th>助理</th><th>到職日</th><th>年資</th><th>期間</th><th class="num">應有</th><th class="num">已休</th><th class="num">剩餘</th><th>特休紀錄</th></tr></thead><tbody>${rows}</tbody></table></div>`;
   const note='<div style="margin-top:6px;font-size:.78rem;color:var(--faint)">額度每天 8 小時；請整天扣 7 小時，事後補登單診扣 3.5 小時。</div>';
   if(pvAll){
     const ids=new Set(all.map(s=>s.id));
@@ -3321,10 +3325,8 @@ function renderPersonal(mi){
   }
   const canPrev=!!(a&&!a.none&&annualLeave(pvSid,addD(a.start,-1))&&!annualLeave(pvSid,addD(a.start,-1)).none);
   const nav=a&&!a.none?`<div class="lv-range" style="margin-bottom:6px"><button type="button" class="small" data-pvoff="-1"${canPrev?'':' disabled'} aria-label="上一期">◀</button><button type="button" class="small" data-pvoff="1" aria-label="下一期">▶</button>${pvOff?'<button type="button" class="small" data-pvoff="0">回到本期</button>':''}</div>`:'';
-  const taken=a&&!a.none?leaves.filter(l=>l.staffId===pvSid&&l.type==='特休'&&l.date>=a.start&&l.date<=a.end).sort((x,y)=>x.date.localeCompare(y.date)):[];
-  const takenTxt=!a||a.none?'':taken.length?`<div style="margin-top:8px;font-size:.8rem;color:var(--sub)">特休紀錄：${taken.map(l=>{const n=(l.shifts||[]).length;return `${fmtD(l.date)}${n>=SHIFTS.length?'':`（${SHIFTS.filter(s=>l.shifts.includes(s.id)).map(s=>s.short).join('、')}）`}`;}).join('、')}</div>`:'<div style="margin-top:8px;font-size:.8rem;color:var(--faint)">這一期還沒有特休紀錄。</div>';
   const per=pvOff===0?'':pvOff<0?`前 ${-pvOff} 期`:`下 ${pvOff} 期`;
-  $('pvAnnual').innerHTML=nav+annualTable(annualRow(byId(pvSid),a,per))+takenTxt+note;
+  $('pvAnnual').innerHTML=nav+annualTable(annualRow(byId(pvSid),a,per))+note;
   renderPvTable(e=>e.staffId===pvSid);
 }
 // 事件假表格；who＝要列出哪些人的事件（全部或單一助理都有「助理」欄）
