@@ -248,6 +248,7 @@ window.OWNER_EMAILS = ['ccs93611@gmail.com']; // 要和 index.html、firestore.r
     <div class="scroll-x"><table id="stTable"></table></div>
     <div id="stDetail" hidden style="margin-top:16px">
       <h2 style="font-size:16px"><span id="stDetailTitle"></span><span class="sp"></span><select id="stDetailSt" class="btn-sm"><option value="">全部狀態</option><option value="confirmed">已確認</option><option value="pending">待醫師確認</option><option value="rejected">醫師退回</option></select><button type="button" class="btn-sm" id="stDetailClose">收起明細</button></h2>
+      <div class="scroll-x" id="stSumWrap" style="margin-bottom:14px"><table id="stSumTable"></table></div>
       <div class="scroll-x"><table id="stDetailTable"></table></div>
     </div>
   </section>
@@ -912,6 +913,14 @@ function renderStats(){
   $('#stDetail').hidden=!det;if(!det)return;
   const st=$('#stDetailSt').value,list=det.filter(x=>!st||x.status===st).sort((a,b)=>b.date.localeCompare(a.date)||(b.createdAt||0)-(a.createdAt||0));
   $('#stDetailTitle').textContent=`明細：${stKey.replace('\u0001','・')}（${list.length} 筆）`;
+  // 依耗材種類＋尺寸統計數量（只有一種尺寸時就是主表那一列，不重複顯示）
+  const sg=new Map();det.forEach(x=>{const k=itemLabel(x);if(!sg.has(k))sg.set(k,{x,o:io(x.item)*1000+specIdx(x),n:0,q:{pending:0,rejected:0,confirmed:0}});const r=sg.get(k);r.n++;r.q[x.status]=(r.q[x.status]||0)+(Number(x.qty)||0)});
+  const sr=[...sg.entries()].sort((a,b)=>(a[1].o-b[1].o)||a[0].localeCompare(b[0],'zh-Hant')).map(e=>e[1]);
+  $('#stSumWrap').hidden=sr.length<2;
+  if(sr.length>1){const t={n:0,pending:0,rejected:0,confirmed:0};sr.forEach(r=>{t.n+=r.n;['pending','rejected','confirmed'].forEach(k=>t[k]+=r.q[k])});
+    $('#stSumTable').innerHTML='<thead><tr><th>耗材種類／尺寸</th><th class="num">已確認數量</th><th class="num">待醫師確認</th><th class="num">醫師退回</th><th class="num">合計數量</th><th class="num">筆數</th></tr></thead><tbody>'+
+      sr.map(r=>`<tr><td>${itemHtml({item:r.x.item,spec:r.x.spec})}</td><td class="num"><b>${r.q.confirmed}</b></td><td class="num">${r.q.pending||''}</td><td class="num">${r.q.rejected?`<span class="reason">${r.q.rejected}</span>`:''}</td><td class="num">${r.q.confirmed+r.q.pending+r.q.rejected}</td><td class="num">${r.n}</td></tr>`).join('')+
+      `<tr><th>合計</th><th class="num">${t.confirmed}</th><th class="num">${t.pending}</th><th class="num">${t.rejected}</th><th class="num">${t.confirmed+t.pending+t.rejected}</th><th class="num">${t.n}</th></tr></tbody>`}
   $('#stDetailTable').innerHTML='<thead><tr><th>日期</th><th>病患</th><th>病歷號</th><th>牙位</th><th>耗材種類</th><th class="num">數量</th><th>醫師</th><th>助理</th><th>狀態</th></tr></thead><tbody>'+
     (list.length?list.map(x=>`<tr><td class="nw">${esc(x.date)}</td><td>${esc(x.pName)}${x.pBirth?`<div class="sub">生日 ${esc(x.pBirth)}</div>`:''}</td><td class="nw">${esc(x.chartNo)}</td><td>${esc(x.tooth||'')}</td><td>${itemHtml(x)}</td><td class="num">${esc(x.qty)}</td><td class="nw">${esc(docName(x))}</td><td class="nw">${esc(byId(x.assistantId)?.name||x.assistantName||'')}</td><td>${statusHtml(x)}</td></tr>`).join('')
       :'<tr><td colspan="9" class="empty">沒有符合的紀錄</td></tr>')+'</tbody>';
