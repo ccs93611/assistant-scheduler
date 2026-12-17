@@ -601,6 +601,9 @@ table.list{border-collapse:collapse; width:100%; font-size:.85rem;}
 :is(#tab-leave,#tab-docleave,#tab-holidays) table.list:has(tbody td:last-child button,thead th:last-child:empty){width:100%;}
 :is(#tab-leave,#tab-docleave,#tab-holidays) table.list:has(tbody td:last-child button,thead th:last-child:empty) :is(th,td):not(:last-child){width:1%;}
 :is(#tab-leave,#tab-docleave,#tab-holidays) table.list:has(tbody td:last-child button,thead th:last-child:empty) :is(th,td):last-child{text-align:right; padding-right:10px;}
+/* 斑馬紋＋滑過整列標色，避免看錯行 */
+:is(#tab-leave,#tab-docleave,#tab-holidays) table.list tbody tr:nth-child(even) td{background:color-mix(in srgb,var(--line) 38%,transparent);}
+:is(#tab-leave,#tab-docleave,#tab-holidays) table.list tbody tr:hover td{background:var(--accent-soft);}
 :is(#tab-leave,#tab-docleave,#tab-holidays) table.list td.empty{white-space:normal; text-align:center!important;}
 
 .tiles{display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:12px;}
