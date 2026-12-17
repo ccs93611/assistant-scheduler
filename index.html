@@ -872,6 +872,13 @@ body.gated .shell{display:none;}
 .export-sheet .pos.doc .item{border-color:rgba(184,137,90,.45);}
 .export-sheet .gap{border-color:rgba(180,67,46,.55);}
 .export-sheet .pos.target{background:transparent;}
+/* 工作安排匯出：html2canvas 不支援 color-mix()，改用固定色碼；不標示自己 */
+.export-sheet table.duty-table{font-size:.85rem;}
+.export-sheet table.duty-table .duty-off{background:#D6D6D4;}
+.export-sheet table.duty-table tr.duty-c-blue td:not(.duty-off),.export-sheet table.duty-table tr.duty-c-blue th.duty-name{background:#E3ECF8;}
+.export-sheet table.duty-table tr.duty-c-orange td:not(.duty-off),.export-sheet table.duty-table tr.duty-c-orange th.duty-name{background:#FCEBDA;}
+.export-sheet table.duty-table tr.duty-c-yellow td:not(.duty-off),.export-sheet table.duty-table tr.duty-c-yellow th.duty-name{background:#FCF2C2;}
+.export-sheet table.duty-table th.duty-grp span{writing-mode:horizontal-tb; letter-spacing:0;} /* html2canvas 不支援直書 */
 .gate h1{margin-bottom:6px;}
 .gate-logo{display:block; width:72px; height:72px; border-radius:16px; margin:0 auto 12px;} /* 登入畫面的系統圖示 */
 .gate p{color:var(--sub); font-size:.88rem; margin:0 0 18px;}
@@ -1205,7 +1212,7 @@ body.gated .shell{display:none;}
       <div class="stack">
         <div class="card">
           <div class="lv-title-row"><button type="button" class="small" id="dutyPrev" aria-label="上個月">◀</button><h2 id="dutyTitle" style="margin:0">工作安排</h2><button type="button" class="small" id="dutyNext" aria-label="下個月">▶</button>
-            <button class="primary" id="dutyAutoBtn" style="margin-left:12px">自動分配</button><button id="dutyEditBtn">編輯項目</button><button id="dutyPubBtn">發布</button><span class="lv-range" id="dutyInfo"></span></div>
+            <button class="primary" id="dutyAutoBtn" style="margin-left:12px">自動分配</button><button id="dutyEditBtn">編輯項目</button><button id="dutyPubBtn">發布</button><button id="dutyExportBtn">匯出</button><span class="lv-range" id="dutyInfo"></span></div>
           <p class="hint" id="dutyPubNote" hidden style="margin:6px 0 0"></p>
           <p class="desc">每天的清潔與開關機工作由誰負責。「自動分配」依班表分配<span class="mgr-only">，規則請看「排班表 ▾ <a href="#" data-gotab="dutyrules">工作安排規則</a>」</span>；點格子可以手動修改。灰色是休診日；<span class="duty-me">粗體底色</span>是你自己。</p>
           <div class="scroll-x"><table class="duty-table" id="dutyTable"></table></div>
@@ -6105,6 +6112,7 @@ function renderDuty(mi){
   const pn=ed?(pub?`已發布${meta.pubAt?`（${esc(meta.pubBy||'')} ${fmtAt(meta.pubAt)}）`:''}，所有人都看得到；之後的修改會直接更新。`:'尚未發布：目前只有排班管理以上看得到，排好後按「發布」讓所有人看到。'):'';
   $('dutyPubNote').hidden=!pn;$('dutyPubNote').innerHTML=pn;$('dutyPubNote').classList.toggle('att-bad',ed&&!pub);
   // 還沒發布的月份：其他人只看到提示
+  $('dutyExportBtn').hidden=!ed&&!pub; // 看得到工作安排的人都能匯出
   if(!ed&&!pub){$('dutyInfo').textContent='';$('dutyTable').innerHTML=`<tbody><tr><td class="att-mute" style="padding:12px">${mi.label}工作安排尚未發布，管理者發布後就能看到。</td></tr></tbody>`;return;}
   const head=`<thead><tr><th colspan="2" class="duty-item">項目</th>${mi.dates.map(x=>`<th class="duty-d${dutyOff(x)?' duty-off':''}${x.dow===5?' duty-sat':''}">${x.d.getDate()}<small>${DAYS[x.dow]}</small></th>`).join('')}</tr></thead>`;
   const cell=(t,x,ids,span,note)=>`<td class="duty-cell${ed?' duty-ed':''}" data-duty="${esc(t.id)}|${x.d.getDate()}" data-date="${x.key}"${span>1?` colspan="${span}"`:''}${note?` title="${note}"`:''}>${ids.map(id=>`<span class="${id===me?'duty-me':''}">${esc(byId(id)?.code||'?')}</span>`).join('.')}</td>`;
@@ -8725,6 +8733,39 @@ async function exportImage(kind){
       const u=URL.createObjectURL(pdf.output('blob'));saveBlobUrl(u,name);setTimeout(()=>URL.revokeObjectURL(u),10000);toast('已匯出 PDF 檔（A4 橫式）。');
     }
   }catch(e){console.error(e);toast('匯出失敗，請檢查網路後再試一次。','warn');}
+}
+// 工作安排匯出：把目前的工作安排表複製到畫面外的白底區塊截圖，排進一張 A4 橫式
+$('dutyExportBtn').onclick=()=>{
+  const mi=monthInfo();
+  dialog(`<h3>匯出工作安排・${mi.label}</h3>
+    <div class="opts"><label><input type="radio" name="dex" value="jpg" checked><span>JPG 圖檔<small>A4 橫式，方便傳到 LINE</small></span></label>
+    <label><input type="radio" name="dex" value="pdf"><span>PDF 檔<small>A4 橫式，適合列印</small></span></label></div>`,
+    ov=>{exportDuty(ov.querySelector('input[name=dex]:checked').value);},'匯出');
+};
+async function exportDuty(kind){
+  const mi=monthInfo(),name=`工作安排_${mi.ym}.${kind}`;
+  toast(kind==='pdf'?'正在產生 PDF…':'正在產生圖片…');
+  let box=null;
+  try{
+    await loadLib(H2C);
+    box=document.createElement('div');box.className='export-sheet';box.style.width='auto';box.style.display='inline-block';
+    box.innerHTML=`<h2>新海美學牙醫診所・${mi.label} 工作安排</h2>`+$('dutyTable').outerHTML;
+    box.querySelector('table').removeAttribute('id');
+    box.querySelectorAll('.duty-me').forEach(x=>x.classList.remove('duty-me'));
+    box.querySelectorAll('.duty-ed').forEach(x=>x.classList.remove('duty-ed'));
+    document.body.appendChild(box);
+    if(document.fonts&&document.fonts.ready)await document.fonts.ready;
+    const page=a4Page([await html2canvas(box,{scale:2,backgroundColor:'#ffffff',logging:false})]);
+    if(kind==='jpg'){
+      page.toBlob(b=>{const u=URL.createObjectURL(b);saveBlobUrl(u,name);setTimeout(()=>URL.revokeObjectURL(u),10000);toast('已匯出 JPG 圖檔（A4 橫式）。');},'image/jpeg',0.92);
+    }else{
+      await loadLib(JSPDF);
+      const pdf=new window.jspdf.jsPDF({orientation:'landscape',unit:'mm',format:'a4'});
+      pdf.addImage(page.toDataURL('image/jpeg',0.92),'JPEG',0,0,297,210);
+      const u=URL.createObjectURL(pdf.output('blob'));saveBlobUrl(u,name);setTimeout(()=>URL.revokeObjectURL(u),10000);toast('已匯出 PDF 檔（A4 橫式）。');
+    }
+  }catch(e){console.error(e);toast('匯出失敗，請檢查網路後再試一次。','warn');}
+  finally{box?.remove();}
 }
 async function exportExcel(){
   if(!window.XLSX){toast('Excel 元件還沒載入，請稍後再試。','warn');return;}
