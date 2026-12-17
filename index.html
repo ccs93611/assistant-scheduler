@@ -1700,7 +1700,8 @@ function getExtra(wk,ck){const v=weeks[wk]?.['X'+ck];return Array.isArray(v)?v.f
 let selfSwapMode=false,swapPick=null; // 「我要換班」模式；swapPick＝已選的自己那一診
 // 開放加診／換班可以定時：obj.from＝開放時間（毫秒），時間到才算開放
 const openNow=o=>!!o&&!(o.from>Date.now());
-const canSelfSwap=()=>effPerm()==='self'&&byId(myStaffId())?.role==='assistant'&&platformWrite&&openNow(swapOpen[monthInfo().ym]);
+// 換班：登記本人請假、僅檢視的助理都可以換自己的班（加診仍限登記本人請假）
+const canSelfSwap=()=>['self','view'].includes(effPerm())&&byId(myStaffId())?.role==='assistant'&&platformWrite&&openNow(swapOpen[monthInfo().ym]);
 let selfExtraMode=false; // 「我要加診」模式（登記本人請假的助理）
 const canSelfExtra=()=>effPerm()==='self'&&byId(myStaffId())?.role==='assistant'&&platformWrite&&openNow(extraOpen[monthInfo().ym]);
 let poolMode='basic'; // 左方「基本／加診」切換，只影響之後新排入的助理
@@ -2851,7 +2852,7 @@ function renderAll(){
   const b=$('banner');
   if(mode==='live'&&!platformWrite) b.innerHTML='<div class="banner warn">你目前只有檢視權限，可以查看班表，但無法修改。</div>';
   else if(mode==='live'&&effPerm()==='self') b.innerHTML=`<div class="banner">你的權限：${PERMS.self}。可以查看班表，並在「${byId(myStaffId())?.role==='doctor'?'醫師請假':'助理請假'}」登記自己的${byId(myStaffId())?.role==='doctor'?'休假':'請假'}。</div>`;
-  else if(viewOnly()) b.innerHTML=`<div class="banner">你的權限：${PERMS.view}${myStaffId()?'':'（尚未綁定人員）'}。${byId(myStaffId())?.role==='doctor'?'可以查看班表、自己的請假，以及待你審核的加班。':byId(myStaffId())?.role==='assistant'?'可以查看班表、自己的請假與自己的薪資。':'可以查看班表。'}如需修改，請洽診所管理者。</div>`;
+  else if(viewOnly()) b.innerHTML=`<div class="banner">你的權限：${PERMS.view}${myStaffId()?'':'（尚未綁定人員）'}。${byId(myStaffId())?.role==='doctor'?'可以查看班表、自己的請假，以及待你審核的加班。':byId(myStaffId())?.role==='assistant'?'可以查看班表、自己的請假與自己的薪資；開放換班時可以換自己的班。':'可以查看班表。'}如需修改，請洽診所管理者。</div>`;
   else if(mode==='local') b.innerHTML='<div class="banner">目前無法連到共用資料庫，資料只會存在這台裝置的瀏覽器裡。</div>';
   else b.innerHTML='';
   faceNag(b);
@@ -7586,10 +7587,16 @@ function renderOpenCd(mi){
   const ymLab=ym=>`${+ym.slice(0,4)}年 ${+ym.slice(5,7)}月`;
   const items=[...Object.entries(extraOpen).map(([ym,o])=>[ym,'加診',o]),...Object.entries(swapOpen).map(([ym,o])=>[ym,'換班',o])]
     .filter(([,,o])=>o&&o.from&&!openNow(o)).sort((a,b)=>a[2].from-b[2].from);
-  if(!show||!items.length){el.hidden=true;el.innerHTML='';return;}
+  // 已經開放、但不是目前看的月份（例如開放 1 月加診，助理還停在 12 月班表）：提示並提供「前往」按鈕，否則看不到「我要加診／換班」
+  const canX=effPerm()==='self'&&platformWrite,canS=['self','view'].includes(effPerm())&&platformWrite,cur=ymd(new Date()).slice(0,7); // 加診限登記本人請假；換班含僅檢視
+  const xOn=ym=>canX&&openNow(extraOpen[ym]),sOn=ym=>canS&&openNow(swapOpen[ym]);
+  const opened=[...new Set([...Object.keys(extraOpen),...Object.keys(swapOpen)])].filter(ym=>(xOn(ym)||sOn(ym))&&ym!==mi.ym&&ym>=cur).sort();
+  if(!show||!items.length&&!opened.length){el.hidden=true;el.innerHTML='';return;}
   el.hidden=false;
-  el.innerHTML=items.map(([ym,k,o])=>`⏰ ${ymLab(ym)}${k}將於 <b>${fmtOpenAt(o.from)}</b> 開放，還有 <b data-opencd="${o.from}">${lotFmtLeft(Math.max(0,o.from-Date.now()))}</b>`).join('<br>');
+  el.innerHTML=[...opened.map(ym=>`✅ ${ymLab(ym)}已開放${[xOn(ym)&&'加診',sOn(ym)&&'換班'].filter(Boolean).join('、')}，「${[xOn(ym)&&'我要加診',sOn(ym)&&'我要換班'].filter(Boolean).join('／')}」按鈕在 ${+ym.slice(5,7)} 月班表上 <button type="button" class="small primary" data-opengo="${ym}">前往 ${+ym.slice(5,7)} 月班表</button>`),
+    ...items.map(([ym,k,o])=>`⏰ ${ymLab(ym)}${k}將於 <b>${fmtOpenAt(o.from)}</b> 開放，還有 <b data-opencd="${o.from}">${lotFmtLeft(Math.max(0,o.from-Date.now()))}</b>`)].join('<br>');
 }
+$('openCdNote').addEventListener('click',e=>{const b=e.target.closest('[data-opengo]');if(!b)return;const [y,m]=b.dataset.opengo.split('-').map(Number),t=new Date();prefs.monthOffset=(y-t.getFullYear())*12+(m-1-t.getMonth());prefs.tab='schedule';savePrefs();renderAll();});
 setInterval(()=>document.querySelectorAll('[data-opencd]').forEach(el=>{const t=Number(el.dataset.opencd)-Date.now();el.textContent=t>0?lotFmtLeft(t):'即將開放…';}),1000);
 // 開放對話框的「立即／定時」選項；回傳 null＝輸入有誤
 const openWhenHtml=()=>{const d=new Date(Date.now()+3600e3);d.setMinutes(0,0,0);const v=`${ymd(d)}T${pad(d.getHours())}:00`;

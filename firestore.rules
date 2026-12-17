@@ -79,9 +79,10 @@ service cloud.firestore {
       // 「我要加診」：排班管理開放加診的週（extraOpenWk/{週一}），登記本人請假的人可以改既有週班表的一個診次（格子、跟診配對、加診名單，最多 3 個欄位）
       // 「換班」：排班管理開放換班的週（swapOpenWk/{週一}），最多改同一週兩個診次（各含格子、跟診配對、加診名單、教育配對，共 8 個欄位）
       // 定時開放：週文件有 from（開放時間）時，要到那個時間才能改
-      allow update: if perm() == 'self'
+      // 加診限登記本人請假；換班登記本人請假與僅檢視都可以
+      allow update: if perm() in ['self', 'view']
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['c', 'by', 'name', 'at'])
-        && ((exists(/databases/$(database)/documents/extraOpenWk/$(wk))
+        && ((perm() == 'self' && exists(/databases/$(database)/documents/extraOpenWk/$(wk))
              && get(/databases/$(database)/documents/extraOpenWk/$(wk)).data.get('from', request.time) <= request.time
              && request.resource.data.c.diff(resource.data.c).affectedKeys().size() <= 3)
           || (exists(/databases/$(database)/documents/swapOpenWk/$(wk))
@@ -358,7 +359,7 @@ service cloud.firestore {
     match /swapOpenWk/{wk}  { allow read: if canView(); allow write: if canManage(); }
     match /swapReqs/{id} {
       allow read: if canManage() || (signedIn() && (resource.data.from == mySid() || resource.data.to == mySid()));
-      allow create: if canManage() || (isSelf(request.resource.data.from) && request.resource.data.status == 'pending');
+      allow create: if canManage() || ((isSelf(request.resource.data.from) || (perm() == 'view' && request.resource.data.from == mySid())) && request.resource.data.status == 'pending'); // 僅檢視的人也能提出換班
       allow update, delete: if canManage() || (signedIn() && (resource.data.from == mySid() || resource.data.to == mySid()));
     }
     match /extraOpen/{ym}   { allow read: if canView(); allow write: if canManage(); }
