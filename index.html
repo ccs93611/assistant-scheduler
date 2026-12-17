@@ -605,9 +605,14 @@ table.list{border-collapse:collapse; width:100%; font-size:.85rem;}
 :is(#tab-leave,#tab-docleave,#tab-holidays) table.list tbody tr:nth-child(even) td{background:color-mix(in srgb,var(--accent) 7%,var(--panel));}
 :is(#tab-leave,#tab-docleave,#tab-holidays) table.list tbody tr:hover td{background:var(--accent-soft);}
 :is(#tab-leave,#tab-docleave,#tab-holidays) table.list td.empty{white-space:normal; text-align:center!important;}
-/* 登記表單加框與「新增登記」標題，和下方的紀錄／統計表分開 */
-:is(#tab-leave,#tab-docleave,#tab-holidays) form.form-row{flex-wrap:wrap; background:color-mix(in srgb,var(--accent) 5%,var(--panel)); border:1px solid color-mix(in srgb,var(--accent) 28%,var(--line)); border-radius:10px; padding:8px 12px 12px;}
-:is(#tab-leave,#tab-docleave,#tab-holidays) form.form-row::before{content:'新增登記'; flex-basis:100%; font-size:.75rem; font-weight:600; color:var(--accent); margin-bottom:-2px;}
+/* 整月排假按鈕：月曆圖示在文字上方、高度撐滿整個表單列，比一般按鈕明顯 */
+.month-btn{display:inline-flex; flex-direction:column; justify-content:center; align-items:center; align-self:stretch; gap:4px; font-size:.95rem; font-weight:600; padding:6px 18px; border:1.5px solid var(--accent); color:var(--accent); background:var(--panel); border-radius:9px;}
+.month-btn:hover:not(:disabled){background:var(--accent-soft);}
+.month-btn svg{flex:none;}
+@media (max-width:640px){.month-btn{flex-basis:100%; flex-direction:row; padding:12px 16px;}} /* 手機表單會換行：改成整列寬的大按鈕 */
+/* 登記表單：綠色粗框＋頂端綠色標題列「＋ 新增登記」，和下方的紀錄／統計表明顯分開 */
+:is(#tab-leave,#tab-docleave,#tab-holidays) form.form-row{flex-wrap:wrap; background:color-mix(in srgb,var(--accent) 9%,var(--panel)); border:2px solid var(--accent); border-radius:12px; padding:0 14px 14px; overflow:hidden; box-shadow:0 2px 8px color-mix(in srgb,var(--accent) 18%,transparent);}
+:is(#tab-leave,#tab-docleave,#tab-holidays) form.form-row::before{content:'＋ 新增登記'; flex-basis:calc(100% + 28px); margin:0 -14px 2px; padding:7px 14px; background:var(--accent); color:var(--accent-ink); font-size:.9rem; font-weight:700; letter-spacing:.05em;}
 
 .tiles{display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:12px;}
 .tile{background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:14px 16px;}
@@ -810,6 +815,10 @@ table.imp-grid .imp-step input::-webkit-inner-spin-button,table.imp-grid .imp-st
 body.gated .shell{display:none;}
 /* 匯出圖檔／PDF 用：畫面外的白底版面，固定用淺色配色、不橫向捲動 */
 /* 個人假統計 */
+/* 特休統計、事件假統計兩區：標題加色條、事件假上方加分隔線，區隔清楚 */
+#pvCard .subhead.pv-sec{font-size:.95rem; font-weight:700; color:var(--ink,inherit); border-left:4px solid var(--accent); padding-left:8px; margin:6px 0 10px;}
+#pvCard .pv-sec-row{margin-top:26px; padding-top:16px; border-top:2px solid var(--line);}
+#pvCard .pv-sec-row .subhead.pv-sec{margin:0;}
 .pv-annual{font-size:.86rem;} /* 和其他統計表一樣：不加灰底外框，斑馬紋與滑過標色共用休假頁規則 */
 .pv-annual table.pv-all{margin:0;}
 #tab-leave .pv-annual td.pv-taken{white-space:normal; min-width:180px; max-width:360px; font-size:.8rem; color:var(--sub);}
@@ -1103,7 +1112,7 @@ body.gated .shell{display:none;}
             <div class="field"><label for="lvType-doctor">休假類別</label><select id="lvType-doctor" data-n="type"><option>休假</option><option>進修</option><option>公務</option><option>病假</option><option>其他</option></select></div>
             <div class="field" style="flex:1;min-width:140px"><label for="lvNote-doctor">備註</label><input id="lvNote-doctor" data-n="note" placeholder="例如：學會、出國…"></div>
             <button class="primary" type="submit" data-w>登記</button>
-            <button type="button" id="monthLeaveBtnDoc">整月排休</button>
+            <button type="button" class="month-btn" id="monthLeaveBtnDoc"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/><path d="M7.5 14h2M11 14h2M14.5 14h2M7.5 17.5h2M11 17.5h2"/></svg>整月排休</button>
           </form>
           <p class="lv-proof" hidden></p>
           <div class="lv-title-row"><h3 class="subhead" id="leaveTitle-doctor"></h3><span class="lv-range" data-lvrange="dc"></span></div>
@@ -1135,7 +1144,7 @@ body.gated .shell{display:none;}
             <div class="field"><label for="lvType-assistant">請假類別</label><select id="lvType-assistant" data-n="type"><option>排休</option><option>特休</option><option>生理假</option><option>病假</option><option>事假</option><option>公假</option><option>婚假</option><option>喪假</option><option>產檢假</option><option>產假</option><option>流產產假</option><option>陪產假（陪產檢假）</option><option>育嬰假</option><option>彈性育嬰假</option><option>補休</option><option>颱風假</option><option>原住民族歲時祭儀</option><option>不可上班</option><option>其他</option></select></div>
             <div class="field" style="flex:1;min-width:140px"><label for="lvNote-assistant">備註</label><input id="lvNote-assistant" data-n="note" placeholder="例如：家中有事…"></div>
             <button class="primary" type="submit" data-w>登記</button>
-            <button type="button" id="monthLeaveBtn">整月排假</button>
+            <button type="button" class="month-btn" id="monthLeaveBtn"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/><path d="M7.5 14h2M11 14h2M14.5 14h2M7.5 17.5h2M11 17.5h2"/></svg>整月排假</button>
           </form>
           <p class="lv-proof" hidden></p>
           <div class="lv-title-row"><h3 class="subhead" id="leaveTitle-assistant"></h3><span class="lv-range" data-lvrange></span></div>
@@ -1158,7 +1167,7 @@ body.gated .shell{display:none;}
             <div class="field"><label for="lvType-after">請假類別</label><select id="lvType-after" data-n="type"></select></div>
             <div class="field" style="flex:1;min-width:140px"><label for="lvNote-after">備註</label><input id="lvNote-after" data-n="note" placeholder="例如：臨時身體不適…"></div>
             <button class="primary" type="submit">登記</button>
-            <button type="button" id="monthLeaveBtnAfter">整月排假</button>
+            <button type="button" class="month-btn" id="monthLeaveBtnAfter"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/><path d="M7.5 14h2M11 14h2M14.5 14h2M7.5 17.5h2M11 17.5h2"/></svg>整月排假</button>
           </form>
           <p class="lv-proof" hidden></p>
           <div class="lv-title-row"><h3 class="subhead" id="leaveTitle-after"></h3><span class="lv-range" data-lvrange></span></div>
@@ -1198,9 +1207,9 @@ body.gated .shell{display:none;}
           <div class="form-row" style="margin-bottom:12px">
             <div class="field" id="pvPick"><label for="pvStaff">助理</label><select id="pvStaff"></select></div>
           </div>
-          <h3 class="subhead">特休統計</h3>
+          <h3 class="subhead pv-sec">特休統計</h3>
           <div class="pv-annual" id="pvAnnual"></div>
-          <div class="lv-title-row" style="margin-top:16px"><h3 class="subhead">事件假統計</h3><label class="lv-range" style="font-size:.8rem;color:var(--sub)">假別 <select id="pvKindFilter" style="width:auto;padding:2px 6px;font-size:.8rem"><option value="">全部</option><option>婚假</option><option>喪假</option><option>產檢假</option><option>產假</option><option>流產產假</option><option>育嬰假</option><option>彈性育嬰假</option><option>陪產假（陪產檢假）</option><option>病假</option><option>公假</option></select></label></div>
+          <div class="lv-title-row pv-sec-row"><h3 class="subhead pv-sec">事件假統計</h3><label class="lv-range" style="font-size:.8rem;color:var(--sub)">假別 <select id="pvKindFilter" style="width:auto;padding:2px 6px;font-size:.8rem"><option value="">全部</option><option>婚假</option><option>喪假</option><option>產檢假</option><option>產假</option><option>流產產假</option><option>育嬰假</option><option>彈性育嬰假</option><option>陪產假（陪產檢假）</option><option>病假</option><option>公假</option></select></label></div>
           <div class="scroll-x"><table class="list" id="pvTable"></table></div>
         </div>
         <div class="card">
