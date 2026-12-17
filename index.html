@@ -805,12 +805,9 @@ body.gated .shell{display:none;}
 /* 匯出圖檔／PDF 用：畫面外的白底版面，固定用淺色配色、不橫向捲動 */
 /* 個人假統計 */
 .pv-annual{border:1px solid var(--line); border-radius:8px; padding:10px 12px; background:var(--bg); font-size:.86rem;}
-.pv-annual b.big{font-size:1.1rem;}
 .pv-annual table.pv-all{margin:0;}
-.pv-bar{height:6px; border-radius:3px; background:var(--slot); overflow:hidden; margin:6px 0 2px; max-width:320px;}
-.pv-bar i{display:block; height:100%; border-radius:3px; background:#2E7D32;}
-#pvTable td.num,#pvTable td:nth-child(7){white-space:nowrap;}
-#pvTable td:nth-child(2){min-width:170px;}
+#pvTable td.num,#pvTable td:nth-child(8){white-space:nowrap;}
+#pvTable td:nth-child(3){min-width:170px;}
 /* 整月排假彈窗 */
 .dialog.ml-dialog{max-width:1180px;}
 .ml-head{display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px; flex-wrap:wrap;}
@@ -1193,8 +1190,6 @@ body.gated .shell{display:none;}
           <p class="desc">特休依到職日起算，每滿一年重新計算。婚假、喪假、產檢假、產假、流產產假、育嬰假在「請假登記」選這些假別時，系統會詢問事件日期（結婚登記日、死亡日、預產期等），才算出可請天數與期限；產假、流產產假、育嬰假會自動把整段期間（含假日）排入全天請假。特休以小時計：額度＝天數 × 8 小時，請整天扣 7 小時（事後補登單診扣 3.5 小時）；婚假、喪假、產檢假有請假的那天算 1 天。</p>
           <div class="form-row" style="margin-bottom:12px">
             <div class="field" id="pvPick"><label for="pvStaff">助理</label><select id="pvStaff"></select></div>
-            <div class="field"><span class="lb">到職日</span><div id="pvHire" style="padding-block:6px;font-weight:500"></div></div>
-            <div class="field"><span class="lb">年資</span><div id="pvSen" style="padding-block:6px;font-weight:500"></div></div>
           </div>
           <h3 class="subhead">特休統計</h3>
           <div class="pv-annual" id="pvAnnual"></div>
@@ -3302,19 +3297,19 @@ function renderPersonal(mi){
   $('pvCard').hidden=!all.length;if(!pvSid)return;
   $('pvPick').hidden=!canWrite;
   $('pvStaff').innerHTML=(canWrite?'<option value="*">全部</option>':'')+all.map(s=>`<option value="${s.id}">${esc(fullName(s))}</option>`).join('');$('pvStaff').value=pvSid;
-  $('pvHire').parentElement.hidden=$('pvSen').parentElement.hidden=pvAll;
+  // 「全部」和單一助理用同一種表格：特休每人一列（單一助理可切換上下期並列出特休紀錄）、事件假都有「助理」欄
+  const dash='<td class="num" style="color:var(--faint)">—</td>';
+  const annualRow=(s,a,per='')=>{const h=hireOf(s.id);
+    const tail=!h?`<td style="color:var(--faint)">尚未設定到職日</td>${dash.repeat(3)}`:a.none?`<td>到職未滿 6 個月</td><td class="num">${fmtD(a.next)} 起 3 天</td>${dash.repeat(2)}`
+      :(()=>{const left=a.quotaH-a.usedH;return `<td style="white-space:nowrap">${per?per+' ':''}${fmtD(a.start)} ～ ${fmtD(a.end)}</td><td class="num">${a.quota} 天（${a.quotaH} 小時）</td><td class="num">${a.days} 天（${a.usedH} 小時）</td><td class="num"><b style="color:${left<0?'var(--warn)':'var(--ok)'}">${left<0?`超過 ${-left}`:left} 小時</b>${left>0?`<br><small style="color:var(--sub)">可再請 ${Math.floor(left/ANNUAL_TAKE_H)} 天</small>`:''}</td>`;})();
+    return `<tr><td>${esc(fullName(s))}</td><td style="white-space:nowrap">${h?fmtD(h):'—'}</td><td>${h?seniority(h,null):'—'}</td>${tail}</tr>`;};
+  const annualTable=rows=>`<div class="scroll-x"><table class="list pv-all"><thead><tr><th>助理</th><th>到職日</th><th>年資</th><th>期間</th><th class="num">應有</th><th class="num">已休</th><th class="num">剩餘</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+  const note='<div style="margin-top:6px;font-size:.78rem;color:var(--faint)">額度每天 8 小時；請整天扣 7 小時，事後補登單診扣 3.5 小時。</div>';
   if(pvAll){
     const ids=new Set(all.map(s=>s.id));
-    $('pvAnnual').innerHTML=`<div class="scroll-x"><table class="list pv-all"><thead><tr><th>助理</th><th>到職日</th><th>年資</th><th>本期</th><th class="num">應有</th><th class="num">已休</th><th class="num">剩餘</th></tr></thead><tbody>`+
-      all.slice().sort(sortStaff).map(s=>{const h=hireOf(s.id),a=annualLeave(s.id);
-        const tail=!h?'<td colspan="4" style="color:var(--faint)">尚未設定到職日</td>':a.none?`<td colspan="4">到職未滿 6 個月，${fmtD(a.next)} 起可享 3 日</td>`
-          :(()=>{const left=a.quotaH-a.usedH;return `<td style="white-space:nowrap">${fmtD(a.start)} ～ ${fmtD(a.end)}</td><td class="num">${a.quota} 天（${a.quotaH} 小時）</td><td class="num">${a.days} 天（${a.usedH} 小時）</td><td class="num"><b style="color:${left<0?'var(--warn)':'var(--ok)'}">${left<0?`超過 ${-left}`:left} 小時</b></td>`;})();
-        return `<tr><td>${esc(fullName(s))}</td><td style="white-space:nowrap">${h?fmtD(h):'—'}</td><td>${h?seniority(h,null):'—'}</td>${tail}</tr>`;}).join('')+'</tbody></table></div>';
-    renderPvTable(e=>ids.has(e.staffId),true);return;
+    $('pvAnnual').innerHTML=annualTable(all.slice().sort(sortStaff).map(s=>annualRow(s,annualLeave(s.id))).join(''))+note;
+    renderPvTable(e=>ids.has(e.staffId));return;
   }
-  const h=hireOf(pvSid);
-  $('pvHire').textContent=h?fmtD(h):'未設定'; // 只顯示；到職日在人員名單的個資或登記特休時設定
-  $('pvSen').textContent=seniority(h,null);
   // 特休可切換查看其他年度（依到職日的週年期間；pvOff＝0 為本期，-1 上一期，+1 下一期）
   if(pvOffSid!==pvSid){pvOff=0;pvOffSid=pvSid;}
   const cur=annualLeave(pvSid);
@@ -3325,19 +3320,15 @@ function renderPersonal(mi){
     pvOff=off; // 最早只能到第一期
   }
   const canPrev=!!(a&&!a.none&&annualLeave(pvSid,addD(a.start,-1))&&!annualLeave(pvSid,addD(a.start,-1)).none);
-  const nav=a&&!a.none?`<span class="lv-range"><button type="button" class="small" data-pvoff="-1"${canPrev?'':' disabled'} aria-label="上一期">◀</button><button type="button" class="small" data-pvoff="1" aria-label="下一期">▶</button>${pvOff?'<button type="button" class="small" data-pvoff="0">回到本期</button>':''}</span>`:'';
+  const nav=a&&!a.none?`<div class="lv-range" style="margin-bottom:6px"><button type="button" class="small" data-pvoff="-1"${canPrev?'':' disabled'} aria-label="上一期">◀</button><button type="button" class="small" data-pvoff="1" aria-label="下一期">▶</button>${pvOff?'<button type="button" class="small" data-pvoff="0">回到本期</button>':''}</div>`:'';
   const taken=a&&!a.none?leaves.filter(l=>l.staffId===pvSid&&l.type==='特休'&&l.date>=a.start&&l.date<=a.end).sort((x,y)=>x.date.localeCompare(y.date)):[];
-  const takenTxt=taken.length?`<div style="margin-top:6px;font-size:.8rem;color:var(--sub)">特休紀錄：${taken.map(l=>{const n=(l.shifts||[]).length;return `${fmtD(l.date)}${n>=SHIFTS.length?'':`（${SHIFTS.filter(s=>l.shifts.includes(s.id)).map(s=>s.short).join('、')}）`}`;}).join('、')}</div>`:'<div style="margin-top:6px;font-size:.8rem;color:var(--faint)">這一期還沒有特休紀錄。</div>';
-  const per=pvOff===0?'本期':pvOff<0?`前 ${-pvOff} 期`:`下 ${pvOff} 期`;
-  $('pvAnnual').innerHTML=!h?'<span style="color:var(--faint)">尚未設定到職日，無法計算特休。請到「人員名單 → 個資」填入到職日期。</span>'
-    :a.none?`到職未滿 6 個月，<b>${fmtD(a.next)}</b> 起可享 3 日。`
-    :(()=>{const left=a.quotaH-a.usedH,over=left<0;return `${nav}${nav?'　':''}${per} ${fmtD(a.start)} ～ ${fmtD(a.end)}　應有 <b class="big">${a.quota}</b> 天（${a.quotaH} 小時）・已休 <b>${a.days}</b> 天（${a.usedH} 小時）・<b style="color:${over?'var(--warn)':'var(--ok)'}">${over?`超過 ${-left} 小時`:`剩 ${left} 小時，可再請 ${Math.floor(left/ANNUAL_TAKE_H)} 天`}</b>
-      <small style="color:var(--faint)">（額度每天 8 小時；請整天扣 7 小時，事後補登單診扣 3.5 小時）</small>
-      <div class="pv-bar"><i style="width:${Math.min(100,a.usedH/a.quotaH*100)}%${over?';background:var(--warn)':''}"></i></div>${takenTxt}`;})();
-  renderPvTable(e=>e.staffId===pvSid,false);
+  const takenTxt=!a||a.none?'':taken.length?`<div style="margin-top:8px;font-size:.8rem;color:var(--sub)">特休紀錄：${taken.map(l=>{const n=(l.shifts||[]).length;return `${fmtD(l.date)}${n>=SHIFTS.length?'':`（${SHIFTS.filter(s=>l.shifts.includes(s.id)).map(s=>s.short).join('、')}）`}`;}).join('、')}</div>`:'<div style="margin-top:8px;font-size:.8rem;color:var(--faint)">這一期還沒有特休紀錄。</div>';
+  const per=pvOff===0?'':pvOff<0?`前 ${-pvOff} 期`:`下 ${pvOff} 期`;
+  $('pvAnnual').innerHTML=nav+annualTable(annualRow(byId(pvSid),a,per))+takenTxt+note;
+  renderPvTable(e=>e.staffId===pvSid);
 }
-// 事件假表格；who＝要列出哪些人的事件，showWho＝加上「助理」欄（全部模式）
-function renderPvTable(who,showWho){
+// 事件假表格；who＝要列出哪些人的事件（全部或單一助理都有「助理」欄）
+function renderPvTable(who,showWho=true){
   // 表頭按鈕排序（預設依事件日期新到舊）；狀態依「進行中／未開始／期限內 → 已結束／已休完 → 已過期」
   const kf=$('pvKindFilter').value; // 依假別篩選（空白＝全部）
   // 只列出已有核准請假的事件；還在審核中（或全部被撤回）的不算進個人假統計
