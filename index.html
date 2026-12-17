@@ -572,7 +572,7 @@ td.closed{background:repeating-linear-gradient(135deg,var(--slot) 0 6px,transpar
 /* 班表裡的缺口和助理代號格子一樣大：高度跟著助理代號的行高（不寫死 px，字體大小不同的裝置也一致） */
 #weeks .q-items .gap,#weeks .q-items .dstack .gap{height:calc(.696rem + 3px); min-height:0; padding:0;} /* .696rem＝助理代號行高，3px＝上下 padding 與邊框 */
 
-.card{background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:16px 18px;}
+.card{background:var(--panel); border:1.5px solid color-mix(in srgb,var(--ink) 20%,var(--line)); border-radius:10px; padding:16px 18px; box-shadow:0 1px 3px rgb(0 0 0 / .07),0 4px 14px rgb(0 0 0 / .06);} /* 外框加深＋淡陰影，卡片之間更容易分辨 */
 .card h2{font-size:1rem; margin:0 0 4px;}
 .card .desc{color:var(--sub); font-size:.8rem; margin:0 0 14px;}
 .stack{display:flex; flex-direction:column; gap:16px;}
