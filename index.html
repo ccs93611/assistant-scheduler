@@ -605,6 +605,9 @@ table.list{border-collapse:collapse; width:100%; font-size:.85rem;}
 :is(#tab-leave,#tab-docleave,#tab-holidays) table.list tbody tr:nth-child(even) td{background:color-mix(in srgb,var(--accent) 7%,var(--panel));}
 :is(#tab-leave,#tab-docleave,#tab-holidays) table.list tbody tr:hover td{background:var(--accent-soft);}
 :is(#tab-leave,#tab-docleave,#tab-holidays) table.list td.empty{white-space:normal; text-align:center!important;}
+/* 登記表單加框與「新增登記」標題，和下方的紀錄／統計表分開 */
+:is(#tab-leave,#tab-docleave,#tab-holidays) form.form-row{flex-wrap:wrap; background:color-mix(in srgb,var(--accent) 5%,var(--panel)); border:1px solid color-mix(in srgb,var(--accent) 28%,var(--line)); border-radius:10px; padding:8px 12px 12px;}
+:is(#tab-leave,#tab-docleave,#tab-holidays) form.form-row::before{content:'新增登記'; flex-basis:100%; font-size:.75rem; font-weight:600; color:var(--accent); margin-bottom:-2px;}
 
 .tiles{display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:12px;}
 .tile{background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:14px 16px;}
@@ -2881,6 +2884,8 @@ function renderAll(){
     g.classList.toggle('single',vis.length===1);btn.setAttribute('aria-haspopup',vis.length===1?'false':'menu');
     btn.innerHTML=vis.length===1?esc(vis[0].textContent):`${esc(g.dataset.grp)}${curName&&curName!==g.dataset.grp?'・'+esc(curName):''}${badge?`（${badge}）`:''}<span class="dd-car">▾</span>`;});
   ['schedule','docleave','leave','lottery','holidays','stats','duty','att','attrules','otrev','cscheck','implant','invis','devices','pay','payrules','perf','nathol','settings','rules','dutyrules'].forEach(t=>$('tab-'+t).hidden=t!==prefs.tab);
+  if(prefs.tab==='leave'&&lastTabShown!=='leave'){pvSid=null;$('ylStaff').value='';} // 每次進入請假頁，個人假統計回到預設（看得到多人的管理者＝全部）
+  lastTabShown=prefs.tab;
   const counts=monthCounts(mi);
   renderPool(counts,mi);
   if(prefs.tab==='schedule') renderSchedule(mi);
@@ -3292,11 +3297,12 @@ function pevStatus(e){
   else st=t>i.to?(left?`<span style="color:var(--warn)">已過期，未休 ${left} 天失效</span>`:'已休完'):left?`期限 ${fmtD(i.to)}（剩 ${dayDiff(t,i.to)} 天）`:'已休完';
   return Object.assign(i,{used,left,st});
 }
-let pvSid=null,pvOff=0,pvOffSid=null;
+let pvSid=null,pvOff=0,pvOffSid=null,lastTabShown=null;
 $('pvAnnual').addEventListener('click',e=>{const b=e.target.closest('[data-pvoff]');if(!b)return;const d=Number(b.dataset.pvoff);pvOff=d?pvOff+d:0;renderAll();});
 function renderPersonal(mi){
   const all=activeStaff('assistant').filter(s=>canWrite||s.id===myStaffId());
   const pvAll=canWrite&&pvSid==='*'; // 「全部」：特休列出每位助理的本期、事件假列出所有人的
+  if(pvSid==null&&canWrite&&all.length>1){pvSid='*';return renderPersonal(mi);} // 看得到多位助理的管理者預設「全部」
   if(!pvAll&&!all.some(s=>s.id===pvSid))pvSid=all[0]?.id||null;
   $('pvCard').hidden=!all.length;if(!pvSid)return;
   $('pvPick').hidden=!canWrite;
