@@ -742,6 +742,7 @@ table.imp-grid td.imp-hit span{color:inherit!important;}
 table.imp-grid thead th:first-child,table.imp-grid tr:not(.g)>td:first-child{padding-right:18px;} /* 直徑欄只用需要的寬度（不要用百分比，表格才不會撐滿整個寬度） */
 table.imp-grid td:not(:first-child){font-size:1.3rem; font-weight:700; font-variant-numeric:tabular-nums;}
 table.imp-grid td .att-mute{font-weight:400;} /* 「—」不用粗 */
+table.imp-grid td.imp-foot{position:static; background:none!important; border:none; padding:6px 2px 0; font-size:.78rem!important; font-weight:400!important; color:var(--sub)!important; text-align:left; white-space:normal;}
 table.imp-grid td.x{background:repeating-linear-gradient(135deg,transparent 0 6px,var(--line) 6px 7px);}
 table.imp-grid tr.g td{background:var(--slot); font-weight:700; font-size:.85rem; text-align:left; position:static;}
 table.imp-grid input{text-align:center;}
@@ -6675,15 +6676,17 @@ const csFind=id=>(mode==='local'?csLocal().items:[...csPend,...csHist]).find(x=>
 // 剩餘＝n －（建立時間晚於 at 的耗材登記支數，待確認、退回、已確認都算；刪除登記就加回來）
 // 進貨直接加到 n（at 不變）；盤點把 n 設成實際數量、at 改成現在。只有耗材「管理」看得到、改得到
 const IMPLANTS=['植體(Hiossen)','植體(Straumann BLC)','植體(Straumann BLX)'];
-// 直徑 × 長度（要和 consumables.html 的 ITEM_SPECS 一致）
+// 直徑 × 長度（要和 consumables.html 的 ITEM_SPECS 一致：列、欄、可用的長度、註記都照耗材登記）
+const IMP_LEN=['6','8','10','12','14','16','18'],impLens=a=>Object.fromEntries(a.map(([d,lo,hi])=>[d,IMP_LEN.filter(l=>+l>=lo&&+l<=hi)]));
 const IMP_SPECS={
-  '植體(Hiossen)':{rows:['3.2','3.5','4.0','4.5','5.0','5.5','6.0','7.0'],cols:['6','7','8.5','10','11.5','13','15'],
+  // Hiossen：Mini 窄徑 Ø3.2／3.5：8.5～15 mm；Regular 標準 Ø4.0～5.5：6～15 mm（6 mm 僅限 Ø5.0 以上）；Ultra-Wide 寬徑 Ø6.0／7.0：6～13 mm；15 mm 多為特殊訂製
+  '植體(Hiossen)':{rows:['3.2','3.5','4.0','4.5','5.0','5.5','6.0','7.0'],cols:['6','7','8.5','10','11.5','13','15'],colNote:{'15':'*'},foot:'* 15 mm 多為特殊訂製；斜線格是沒有的規格',
     group:r=>['3.2','3.5'].includes(r)?'Mini 窄徑平台（內部六角 2.1mm）':['6.0','7.0'].includes(r)?'Ultra-Wide 寬徑平台（標準平台連接）':'Regular 標準平台（內部六角 2.5mm）',
-    valid:(r,c)=>{const d=parseFloat(r);return d<4?c!=='6':d<6?!(c==='6'&&d<5):c!=='15';}},
-  '植體(Straumann BLC)':{rows:['3.3','3.75','4.5','5.5','6.5'],cols:['6','8','10','12','14','16','18'],
-    lens:{'3.3':['8','10','12','14','16','18'],'3.75':['6','8','10','12','14','16','18'],'4.5':['6','8','10','12','14','16','18'],'5.5':['6','8','10','12','14','16'],'6.5':['6','8','10','12','14']}},
-  '植體(Straumann BLX)':{rows:['3.5','3.75','4.0','4.5','5.0','5.5','6.5'],cols:['6','8','10','12','14','16','18'],
-    lens:Object.fromEntries([['3.5',18],['3.75',18],['4.0',18],['4.5',18],['5.0',18],['5.5',16],['6.5',16]].map(([d,max])=>[d,['6','8','10','12','14','16','18'].filter(l=>Number(l)<=max)]))},
+    valid:(r,c)=>{const d=parseFloat(r);return d<4?!['6','7'].includes(c):d<6?!(c==='6'&&d<5):c!=='15';}},
+  '植體(Straumann BLC)':{rows:['3.3','3.75','4.0','4.5','5.0','5.5','6.5'],cols:IMP_LEN,foot:'斜線格是沒有的規格',
+    lens:impLens([['3.3',8,18],['3.75',6,18],['4.0',6,18],['4.5',6,18],['5.0',6,18],['5.5',6,16],['6.5',6,16]])},
+  '植體(Straumann BLX)':{rows:['3.5','3.75','4.0','4.5','5.0','5.5','6.5'],cols:IMP_LEN,foot:'斜線格是沒有的規格',
+    lens:impLens([['3.5',8,18],['3.75',6,18],['4.0',6,18],['4.5',6,18],['5.0',6,18],['5.5',6,16],['6.5',6,16]])},
 };
 const impVal=(r,c)=>`∅${r} × ${c} mm`;
 const impOk=(M,r,c)=>M.lens?M.lens[r].includes(c):!M.valid||M.valid(r,c);
@@ -6700,12 +6703,12 @@ function impLeft(){
 // 表格：cell(規格, key) 回傳格子內容；total(keys) 回傳該列合計
 function impGrid(it,cell,total){
   const M=IMP_SPECS[it];
-  let h=`<thead><tr><th>直徑 ↓　長度 →</th>${M.cols.map(c=>`<th>${esc(c)} mm</th>`).join('')}${total?'<th>合計</th>':''}</tr></thead><tbody>`;
+  let h=`<thead><tr><th>直徑 ↓　長度 →</th>${M.cols.map(c=>`<th>${esc(c)} mm${M.colNote?.[c]?` ${esc(M.colNote[c])}`:''}</th>`).join('')}${total?'<th>合計</th>':''}</tr></thead><tbody>`;
   M.rows.forEach((r,i)=>{const gr=M.group?.(r);
     if(gr&&gr!==M.group(M.rows[i-1]))h+=`<tr class="g"><td colspan="${M.cols.length+1+(total?1:0)}">${esc(gr)}</td></tr>`;
     const keys=M.cols.filter(c=>impOk(M,r,c)).map(c=>impKey(it,impVal(r,c)));
     h+=`<tr><td><b>∅ ${esc(r)}</b> mm</td>${M.cols.map(c=>impOk(M,r,c)?`<td>${cell(impVal(r,c),impKey(it,impVal(r,c)))}</td>`:'<td class="x"></td>').join('')}${total?`<td>${total(keys)}</td>`:''}</tr>`;});
-  return h+'</tbody>';
+  return h+'</tbody>'+(M.foot?`<tfoot><tr><td class="imp-foot" colspan="${M.cols.length+1+(total?1:0)}">${esc(M.foot)}</td></tr></tfoot>`:'');
 }
 const impNum=n=>n===undefined?'<span class="att-mute">—</span>':`<span class="${n<=0?'imp-out':n<=2?'imp-low':''}">${n}</span>`;
 function renderImplant(){
