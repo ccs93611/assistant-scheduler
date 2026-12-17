@@ -7702,10 +7702,16 @@ function teachAssign(a,b,from=null){
   toast(`已排入 ${codeOf(a)}，由 ${codeOf(b.id)} 教育。`);
 }
 const swapTip=document.createElement('div');swapTip.className='swap-tip';swapTip.hidden=true;document.body.appendChild(swapTip);
+// 白底缺口（系統依人數算出的缺人）不能和班表裡的人互換；只有紅底的待補缺口可以
+const whiteGapHit=e=>!!(drag?.from&&drag.id!==GAP&&e.target.closest?.('.gap:not(.manual)'));
+const WHITE_GAP_MSG='白底缺口不能互換，只有紅底的待補缺口可以。';
 const hideSwapTip=()=>{swapTip.hidden=true;document.querySelectorAll('.item.swap-on').forEach(x=>x.classList.remove('swap-on','swap-no'));};
 weeksEl.addEventListener('dragover',e=>{
   const p=e.target.closest('[data-pos]');if(!p||!drag){hideSwapTip();return;}
   e.preventDefault();
+  if(whiteGapHit(e)){hideSwapTip();swapTip.textContent=WHITE_GAP_MSG;swapTip.classList.add('no');swapTip.hidden=false;
+    swapTip.style.left=Math.min(e.clientX+14,innerWidth-swapTip.offsetWidth-8)+'px';swapTip.style.top=Math.max(8,e.clientY-38)+'px';
+    p.classList.remove('over');p.classList.add('bad');return;}
   const sw=swapTarget(e);
   if(sw){
     const bad=sw.gap?gapSwapProblem(sw.a,sw.b):swapProblem(sw.a,sw.b);
@@ -7737,6 +7743,7 @@ weeksEl.addEventListener('drop',e=>{
   p.classList.remove('over','bad');
   const t={wk:p.dataset.wk,ck:p.dataset.ck,pi:Number(p.dataset.pi),date:p.dataset.date,sh:p.dataset.sh,doc:e.target.closest('[data-doc]')?.dataset.doc};
   const f=drag.from;
+  if(whiteGapHit(e)){hideSwapTip();toast(WHITE_GAP_MSG,'warn');drag=null;return;}
   const sw=swapTarget(e),tt=teachTarget(e);hideSwapTip();
   if(sw){(sw.gap?gapSwap:swapItems)(sw.a,sw.b);drag=null;return;}
   if(tt){teachAssign(tt.a,tt.b,tt.from);drag=null;return;}
