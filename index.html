@@ -799,6 +799,7 @@ body.gated .shell{display:none;}
 /* 個人假統計 */
 .pv-annual{border:1px solid var(--line); border-radius:8px; padding:10px 12px; background:var(--bg); font-size:.86rem;}
 .pv-annual b.big{font-size:1.1rem;}
+.pv-annual table.pv-all{margin:0;}
 .pv-bar{height:6px; border-radius:3px; background:var(--slot); overflow:hidden; margin:6px 0 2px; max-width:320px;}
 .pv-bar i{display:block; height:100%; border-radius:3px; background:#2E7D32;}
 #pvTable td.num,#pvTable td:nth-child(7){white-space:nowrap;}
@@ -3289,10 +3290,21 @@ let pvSid=null,pvOff=0,pvOffSid=null;
 $('pvAnnual').addEventListener('click',e=>{const b=e.target.closest('[data-pvoff]');if(!b)return;const d=Number(b.dataset.pvoff);pvOff=d?pvOff+d:0;renderAll();});
 function renderPersonal(mi){
   const all=activeStaff('assistant').filter(s=>canWrite||s.id===myStaffId());
-  if(!all.some(s=>s.id===pvSid))pvSid=all[0]?.id||null;
+  const pvAll=canWrite&&pvSid==='*'; // 「全部」：特休列出每位助理的本期、事件假列出所有人的
+  if(!pvAll&&!all.some(s=>s.id===pvSid))pvSid=all[0]?.id||null;
   $('pvCard').hidden=!all.length;if(!pvSid)return;
   $('pvPick').hidden=!canWrite;
-  $('pvStaff').innerHTML=all.map(s=>`<option value="${s.id}">${esc(fullName(s))}</option>`).join('');$('pvStaff').value=pvSid;
+  $('pvStaff').innerHTML=(canWrite?'<option value="*">全部</option>':'')+all.map(s=>`<option value="${s.id}">${esc(fullName(s))}</option>`).join('');$('pvStaff').value=pvSid;
+  $('pvHire').parentElement.hidden=$('pvSen').parentElement.hidden=pvAll;
+  if(pvAll){
+    const ids=new Set(all.map(s=>s.id));
+    $('pvAnnual').innerHTML=`<div class="scroll-x"><table class="list pv-all"><thead><tr><th>助理</th><th>到職日</th><th>年資</th><th>本期</th><th class="num">應有</th><th class="num">已休</th><th class="num">剩餘</th></tr></thead><tbody>`+
+      all.slice().sort(sortStaff).map(s=>{const h=hireOf(s.id),a=annualLeave(s.id);
+        const tail=!h?'<td colspan="4" style="color:var(--faint)">尚未設定到職日</td>':a.none?`<td colspan="4">到職未滿 6 個月，${fmtD(a.next)} 起可享 3 日</td>`
+          :(()=>{const left=a.quotaH-a.usedH;return `<td style="white-space:nowrap">${fmtD(a.start)} ～ ${fmtD(a.end)}</td><td class="num">${a.quota} 天（${a.quotaH} 小時）</td><td class="num">${a.days} 天（${a.usedH} 小時）</td><td class="num"><b style="color:${left<0?'var(--warn)':'var(--ok)'}">${left<0?`超過 ${-left}`:left} 小時</b></td>`;})();
+        return `<tr><td>${esc(fullName(s))}</td><td style="white-space:nowrap">${h?fmtD(h):'—'}</td><td>${h?seniority(h,null):'—'}</td>${tail}</tr>`;}).join('')+'</tbody></table></div>';
+    renderPvTable(e=>ids.has(e.staffId),true);return;
+  }
   const h=hireOf(pvSid);
   $('pvHire').textContent=h?fmtD(h):'未設定'; // 只顯示；到職日在人員名單的個資或登記特休時設定
   $('pvSen').textContent=seniority(h,null);
@@ -3315,25 +3327,29 @@ function renderPersonal(mi){
     :(()=>{const left=a.quotaH-a.usedH,over=left<0;return `${nav}${nav?'　':''}${per} ${fmtD(a.start)} ～ ${fmtD(a.end)}　應有 <b class="big">${a.quota}</b> 天（${a.quotaH} 小時）・已休 <b>${a.days}</b> 天（${a.usedH} 小時）・<b style="color:${over?'var(--warn)':'var(--ok)'}">${over?`超過 ${-left} 小時`:`剩 ${left} 小時，可再請 ${Math.floor(left/ANNUAL_TAKE_H)} 天`}</b>
       <small style="color:var(--faint)">（額度每天 8 小時；請整天扣 7 小時，事後補登單診扣 3.5 小時）</small>
       <div class="pv-bar"><i style="width:${Math.min(100,a.usedH/a.quotaH*100)}%${over?';background:var(--warn)':''}"></i></div>${takenTxt}`;})();
+  renderPvTable(e=>e.staffId===pvSid,false);
+}
+// 事件假表格；who＝要列出哪些人的事件，showWho＝加上「助理」欄（全部模式）
+function renderPvTable(who,showWho){
   // 表頭按鈕排序（預設依事件日期新到舊）；狀態依「進行中／未開始／期限內 → 已結束／已休完 → 已過期」
   const kf=$('pvKindFilter').value; // 依假別篩選（空白＝全部）
   // 只列出已有核准請假的事件；還在審核中（或全部被撤回）的不算進個人假統計
   const approvedEv=e=>leaves.some(l=>l.eventId===e.id||evBelongs(e,l));
-  const list=pevents.filter(e=>e.staffId===pvSid&&PEV[e.kind]&&(!kf||e.kind===kf)&&approvedEv(e)).map(e=>({e,s:pevStatus(e)}));
+  const list=pevents.filter(e=>who(e)&&PEV[e.kind]&&(!kf||e.kind===kf)&&approvedEv(e)).map(e=>({e,s:pevStatus(e)}));
   const kinds=Object.keys(PEV);
   const stRank=({s})=>{const t=s.st.replace(/<[^>]+>/g,'');return t.includes('過期')?2:/已結束|已休完/.test(t)?1:0;};
-  const PS={kind:(x,y)=>kinds.indexOf(x.e.kind)-kinds.indexOf(y.e.kind),event:(x,y)=>x.e.date.localeCompare(y.e.date),quota:(x,y)=>x.s.quota-y.s.quota,
+  const PS={who:(x,y)=>codeOf(x.e.staffId).localeCompare(codeOf(y.e.staffId),'en',{numeric:true}),kind:(x,y)=>kinds.indexOf(x.e.kind)-kinds.indexOf(y.e.kind),event:(x,y)=>x.e.date.localeCompare(y.e.date),quota:(x,y)=>x.s.quota-y.s.quota,
     from:(x,y)=>x.s.from.localeCompare(y.s.from),to:(x,y)=>x.s.to.localeCompare(y.s.to),used:(x,y)=>x.s.used-y.s.used,left:(x,y)=>x.s.left-y.s.left,st:(x,y)=>stRank(x)-stRank(y)};
   const byNew=(x,y)=>y.e.date.localeCompare(x.e.date);
   const pk=PS[pvSort.key];
   list.sort((x,y)=>(pk?pk(x,y)*pvSort.dir:0)||byNew(x,y));
   const th=(key,label,cls='')=>`<th${cls}><button type="button" class="th-btn${pvSort.key===key?' on':''}" data-pvsort="${key}" aria-label="依${label}排序">${label}<span>${pvSort.key===key?(pvSort.dir>0?'▲':'▼'):'↕'}</span></button></th>`;
-  $('pvTable').innerHTML=`<thead><tr>${th('kind','假別')}${th('event','事件')}${th('quota','可請',' class="num"')}${th('from','起日')}${th('to','迄日')}${th('used','已請',' class="num"')}${th('left','剩餘',' class="num"')}${th('st','狀態')}<th></th></tr></thead><tbody>`+
+  $('pvTable').innerHTML=`<thead><tr>${showWho?th('who','助理'):''}${th('kind','假別')}${th('event','事件')}${th('quota','可請',' class="num"')}${th('from','起日')}${th('to','迄日')}${th('used','已請',' class="num"')}${th('left','剩餘',' class="num"')}${th('st','狀態')}<th></th></tr></thead><tbody>`+
     (list.length?list.map(({e,s})=>{if(!s)return '';const [bg,fg]=leaveColor(e.kind);
-      return `<tr><td><span class="pill" style="background:${bg};color:${fg}">${esc(e.kind)}</span></td><td>${esc(PEV[e.kind].desc(e))}${e.note?`<br><small style="color:var(--faint)">${esc(e.note)}</small>`:''}</td>
+      return `<tr>${showWho?`<td style="white-space:nowrap">${esc(fullName(byId(e.staffId)))}</td>`:''}<td><span class="pill" style="background:${bg};color:${fg}">${esc(e.kind)}</span></td><td>${esc(PEV[e.kind].desc(e))}${e.note?`<br><small style="color:var(--faint)">${esc(e.note)}</small>`:''}</td>
         <td class="num">${s.quota} 天</td><td style="white-space:nowrap">${fmtD(s.from)}</td><td style="white-space:nowrap">${fmtD(s.to)}</td><td class="num">${s.used} 天</td><td class="num"><b>${s.left} 天</b></td><td>${s.st}</td>
         <td></td></tr>`;}).join('')
-    :(kf?`<tr><td colspan="9" class="empty">還沒有${kf}紀錄。</td></tr>`:'<tr><td colspan="9" class="empty">還沒有已核准的事件假。登記婚假、喪假、產檢假、產假、流產產假、陪產假（陪產檢假）、病假、公假或育嬰假時會建立事件，請假核准後才會列在這裡。</td></tr>'))+'</tbody>';
+    :(kf?`<tr><td colspan="${showWho?10:9}" class="empty">還沒有${kf}紀錄。</td></tr>`:`<tr><td colspan="${showWho?10:9}" class="empty">還沒有已核准的事件假。登記婚假、喪假、產檢假、產假、流產產假、陪產假（陪產檢假）、病假、公假或育嬰假時會建立事件，請假核准後才會列在這裡。</td></tr>`))+'</tbody>';
 }
 // 事假補診：不需登記，以當月班表中的「加診」診數抵事假
 // 可切換月份或整年；出勤津貼按月判斷，整年時逐月列出
