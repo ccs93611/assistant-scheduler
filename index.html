@@ -760,6 +760,19 @@ table.inv-table tr.inv-sub td.inv-rn{font-size:.8rem; color:var(--sub); white-sp
 .pchip.l3{background:color-mix(in srgb,var(--accent) 65%,var(--panel)); color:var(--accent-ink); font-weight:600;}
 .pchip.l4{background:var(--accent); color:var(--accent-ink); font-weight:700;}
 .pchip.pre{opacity:.55; border-style:dashed; border-color:var(--sub);}
+/* 人員名單有權限欄（11 欄）時：各表格用相同的固定欄寬，管理人員／醫師／助理／診所帳號的欄位上下對齊 */
+.staff-table:has(thead th:nth-child(11)){table-layout:fixed; width:100%; min-width:1380px;}
+.staff-table:has(thead th:nth-child(11)) th:nth-child(1){width:90px;}
+.staff-table:has(thead th:nth-child(11)) th:nth-child(2){width:150px;}
+.staff-table:has(thead th:nth-child(11)) th:nth-child(3){width:190px;}
+.staff-table:has(thead th:nth-child(11)) th:nth-child(4){width:210px;}
+.staff-table:has(thead th:nth-child(11)) th:nth-child(5){width:120px;}
+.staff-table:has(thead th:nth-child(11)) th:nth-child(6){width:140px;}
+.staff-table:has(thead th:nth-child(11)) th:nth-child(7){width:110px;}
+.staff-table:has(thead th:nth-child(11)) th:nth-child(8){width:90px;}
+.staff-table:has(thead th:nth-child(11)) th:nth-child(9){width:100px;}
+.staff-table:has(thead th:nth-child(11)) th:nth-child(10){width:110px;}
+.staff-table:has(thead th:nth-child(11)) td{overflow:hidden; text-overflow:ellipsis;}
 .pacct{display:inline-block; max-width:190px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; vertical-align:bottom; font-size:.8rem; color:var(--sub);}
 /* 植體數量：直徑 × 長度表格 */
 /* 行與列明顯：每格都有框線、表頭（長度）與第一欄（直徑）加底色，滑過時整列與整欄一起標示 */
