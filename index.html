@@ -867,6 +867,7 @@ body.gated .shell{display:none;}
 .export-sheet .table-wrap{overflow:visible;}
 .export-sheet .item.ph,.export-sheet .gap:not(.manual){visibility:hidden;}
 .export-sheet .item{font-size:.74rem; padding:2px 1px;}
+.export-sheet .item:not(.asst){font-size:.58rem;} /* 醫師代號（Dr.＋代號）字較長，維持和畫面一樣的大小，才不會超出框 */
 /* html2canvas 不支援 color-mix()，匯出版面改用固定色碼 */
 .export-sheet .pos.doc .item{border-color:rgba(184,137,90,.45);}
 .export-sheet .gap{border-color:rgba(180,67,46,.55);}
