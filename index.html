@@ -131,6 +131,7 @@ nav.tabs .tab-menu a[hidden]{display:none;}
 
 .banner{margin-top:12px; padding:9px 12px; border-radius:8px; font-size:.82rem; background:var(--slot); color:var(--sub);}
 .banner.warn{background:var(--warn-soft); color:var(--warn);}
+.banner.open-cd{background:var(--accent-soft); color:var(--ink);} /* 定時開放加診／換班的倒數（助理看） */
 
 main{padding-block:18px 48px;}
 .sched{display:flex; gap:18px; align-items:flex-start;}
@@ -1041,6 +1042,7 @@ body.gated .shell{display:none;}
             <button type="button" class="small" id="exportBtn">匯出班表</button>
           </div>
           <div class="banner" id="origNote" hidden></div>
+          <div class="banner open-cd" id="openCdNote" hidden></div>
           <div class="card swap-card" id="swapCard" hidden></div>
           <div class="presence" id="presenceBar" hidden></div>
           <div class="weeks" id="weeks"></div>
@@ -3002,7 +3004,7 @@ function renderSchedule(mi){
    xb.textContent=wait?`⏰ ${fmtOpenAt(o.from)} 開放加診`:on?'停止開放加診':'開放加診';xb.classList.toggle('xopen-on',on&&!wait);xb.classList.toggle('open-wait',wait);}
   {const o=swapOpen[mi.ym],sb=$('swapOpenBtn'),on=!!o,wait=on&&!openNow(o);sb.style.display=canWrite&&view==='live'?'':'none';sb.disabled=!b&&!on;sb.title=b||on?(wait?`已排定 ${fmtAt(o.from)} 開放換班，按一下可以取消排定`:''):'請先定案，才能開放助理換班';
    sb.textContent=wait?`⏰ ${fmtOpenAt(o.from)} 開放換班`:on?'停止開放換班':'開放換班';sb.classList.toggle('sopen-on',on&&!wait);sb.classList.toggle('open-wait',wait);}
-  openTimerArm();
+  openTimerArm();renderOpenCd(mi);
   $('shiftLogBtn').style.display=canWrite&&view==='live'?'':'none';
   $('selfLogBtn').hidden=!(effPerm()==='self'&&byId(myStaffId())?.role==='assistant');
   renderSwapCard();
@@ -7456,6 +7458,15 @@ function openTimerArm(){
   clearTimeout(openTimer);openTimer=null;if(!ts.length)return;
   openTimer=setTimeout(()=>{openTimer=null;renderAll();},Math.min(Math.min(...ts)-now+1000,2147483000));
 }
+// 定時開放的倒數：給助理（登記本人請假的權限）看，班表上方顯示「加診／換班將於幾點開放，還有多久」
+function renderOpenCd(mi){
+  const el=$('openCdNote'),show=effPerm()==='self'&&byId(myStaffId())?.role==='assistant';
+  const items=[['加診',extraOpen[mi.ym]],['換班',swapOpen[mi.ym]]].filter(([,o])=>o&&!openNow(o));
+  if(!show||!items.length){el.hidden=true;el.innerHTML='';return;}
+  el.hidden=false;
+  el.innerHTML=items.map(([k,o])=>`⏰ ${mi.label}${k}將於 <b>${fmtOpenAt(o.from)}</b> 開放，還有 <b data-opencd="${o.from}">${lotFmtLeft(Math.max(0,o.from-Date.now()))}</b>`).join('<br>');
+}
+setInterval(()=>document.querySelectorAll('[data-opencd]').forEach(el=>{const t=Number(el.dataset.opencd)-Date.now();el.textContent=t>0?lotFmtLeft(t):'即將開放…';}),1000);
 // 開放對話框的「立即／定時」選項；回傳 null＝輸入有誤
 const openWhenHtml=()=>{const d=new Date(Date.now()+3600e3);d.setMinutes(0,0,0);const v=`${ymd(d)}T${pad(d.getHours())}:00`;
   return `<div class="open-when"><label><input type="radio" name="opWhen" value="now" checked> 立即開放</label><label><input type="radio" name="opWhen" value="at"> 定時開放</label><input type="datetime-local" id="opAt" value="${v}" aria-label="開放時間"></div><p class="hint" style="margin:4px 0 0">定時開放：時間到才會開放，在那之前助理看不到「我要加診／換班」，按鈕上會顯示開放時間。</p>`;};
