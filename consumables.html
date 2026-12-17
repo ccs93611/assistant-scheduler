@@ -161,6 +161,7 @@ tr.editing td{background:var(--accent-soft)}
 .pal.ll{border-left-width:2px;border-top-width:2px}.pal.lr{border-right-width:2px;border-top-width:2px}
 .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--panel);padding:10px 18px;border-radius:8px;z-index:90;max-width:90vw;box-shadow:0 4px 14px rgba(0,0,0,.25)}
 @media (max-width:640px){header{padding:10px 12px}main{padding:12px}}
+#stTable tr.st-sub td{background:#eef4f2;font-weight:600;color:#2c4a43;border-bottom:2px solid #d5e2de}
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
@@ -240,17 +241,11 @@ window.OWNER_EMAILS = ['ccs93611@gmail.com']; // 要和 index.html、firestore.r
       <div class="field"><label for="sFrom">從</label><input type="date" id="sFrom"></div>
       <div class="field"><label for="sTo">到</label><input type="date" id="sTo"></div>
       <div class="field"><label>&nbsp;</label><div style="display:flex;gap:4px;flex-wrap:wrap"><button type="button" class="btn-sm" data-rng="m0">本月</button><button type="button" class="btn-sm" data-rng="m1">上個月</button><button type="button" class="btn-sm" data-rng="y0">今年</button></div></div>
-      <div class="field"><label for="sBy">分列方式</label><select id="sBy"><option value="item">依耗材種類</option><option value="itemDoc">依耗材種類＋醫師</option><option value="doc">依醫師</option></select></div>
       <div class="field"><label for="sItem">耗材種類</label><select id="sItem"></select></div>
       <div class="field"><label for="sDoc">醫師</label><select id="sDoc"></select></div>
       <div class="field"><label>&nbsp;</label><button type="button" class="btn-primary" id="sGo">開始統計</button></div>
     </div>
     <div class="scroll-x"><table id="stTable"></table></div>
-    <div id="stDetail" hidden style="margin-top:16px">
-      <h2 style="font-size:16px"><span id="stDetailTitle"></span><span class="sp"></span><select id="stDetailSt" class="btn-sm"><option value="">全部狀態</option><option value="confirmed">已確認</option><option value="pending">待醫師確認</option><option value="rejected">醫師退回</option></select><button type="button" class="btn-sm" id="stDetailClose">收起明細</button></h2>
-      <div class="scroll-x" id="stSumWrap" style="margin-bottom:14px"><table id="stSumTable"></table></div>
-      <div class="scroll-x"><table id="stDetailTable"></table></div>
-    </div>
   </section>
 </main>
 <div id="gate" class="gate" hidden><div class="gate-box"><h2>新海美學牙醫・耗材登記</h2><p id="gateMsg">連線中…</p><div id="gateActs"></div></div></div>
@@ -872,8 +867,8 @@ $('#cfgBtn').addEventListener('click',()=>{
   });
 });
 
-/* ====== 耗材統計：選日期區間後按「開始統計」才讀雲端（依登記日期），可依耗材種類／醫師分列，點一列看明細與登錄狀態 ====== */
-let stData=null,stKey=null,stRange='';
+/* ====== 耗材統計：選日期區間後按「開始統計」才讀雲端（依登記日期），每個尺寸各一列，同耗材多個尺寸時加小計 ====== */
+let stData=null,stRange='';
 function setRange(k){
   const t=new Date(),y=t.getFullYear(),m=t.getMonth(),f=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
   const [a,b]=k==='m1'?[new Date(y,m-1,1),new Date(y,m,0)]:k==='y0'?[new Date(y,0,1),t]:[new Date(y,m,1),t];
@@ -886,59 +881,42 @@ async function runStats(){
   try{
     if(fs){const s=await fs.collection('csItems').where('date','>=',from).where('date','<=',to).get();stData=s.docs.map(d=>normItem({id:d.id,...d.data()}))}
     else stData=Local.load().items.filter(x=>x.date>=from&&x.date<=to).map(normItem);
-    stRange=`${from} ～ ${to}`;stKey=null;renderStats();
+    stRange=`${from} ～ ${to}`;renderStats();
   }catch(e){console.error(e);alert('統計失敗：'+(e.code==='permission-denied'?'沒有權限':e.message))}
   finally{btn.disabled=false;btn.textContent='開始統計'}
 }
 const docName=x=>byId(x.doctorId)?.name||x.doctorName||'（未填）';
 function renderStats(){
-  if(!stData){$('#stTable').innerHTML='<tbody><tr><td class="empty">選擇日期區間後按「開始統計」。</td></tr></tbody>';$('#stInfo').textContent='';$('#stDetail').hidden=true;return}
-  const by=$('#sBy').value,doc=$('#sDoc').value,it=$('#sItem').value,data=stData.filter(x=>(!doc||x.doctorId===doc)&&(!it||x.item===it));
-  // 有規格的耗材（例如 Bone screw 各長度）分開統計
-  const keyOf=x=>by==='doc'?docName(x):by==='itemDoc'?itemLabel(x)+'\u0001'+docName(x):itemLabel(x);
-  // 依耗材清單順序排（清單外的放後面），同耗材依規格順序，醫師依姓名
+  if(!stData){$('#stTable').innerHTML='<tbody><tr><td class="empty">選擇日期區間後按「開始統計」。</td></tr></tbody>';$('#stInfo').textContent='';return}
+  const doc=$('#sDoc').value,it=$('#sItem').value,data=stData.filter(x=>(!doc||x.doctorId===doc)&&(!it||x.item===it));
+  // 每種耗材的每個尺寸各一列（例如 Bone screw 各長度分開統計）
+  const keyOf=x=>itemLabel(x);
+  // 依耗材清單順序排（清單外的放後面），同耗材依規格順序
   const L=itemList(),io=n=>{const i=L.indexOf(n);return i<0?999:i};
   const g=new Map();
   data.forEach(x=>{const k=keyOf(x);if(!g.has(k))g.set(k,{k,x,o:io(x.item)*100+specIdx(x),n:0,q:{pending:0,rejected:0,confirmed:0}});const r=g.get(k);r.n++;r.q[x.status]=(r.q[x.status]||0)+(Number(x.qty)||0);
     if(x.status==='confirmed'){const a=amountOf(x);if(a===null)r.noPrice=true;else r.amt=(r.amt||0)+a}});
-  const rows=[...g.values()].sort((a,b)=>{const [ai,ad]=a.k.split('\u0001'),[bi,bd]=b.k.split('\u0001');return by==='doc'?ai.localeCompare(bi,'zh-Hant'):(a.o-b.o)||ai.localeCompare(bi,'zh-Hant')||String(ad).localeCompare(String(bd),'zh-Hant')});
+  // 同一種耗材一定排在一起（小計才不會被拆開）：耗材清單順序 → 耗材名稱 → 規格順序 → 規格文字
+  const rows=[...g.values()].sort((a,b)=>(io(a.x.item)-io(b.x.item))||a.x.item.localeCompare(b.x.item,'zh-Hant')||(specIdx(a.x)-specIdx(b.x))||a.k.localeCompare(b.k,'zh-Hant'));
   const tot={n:0,pending:0,rejected:0,confirmed:0,amt:0};rows.forEach(r=>{tot.n+=r.n;tot.amt+=r.amt||0;['pending','rejected','confirmed'].forEach(s=>tot[s]+=r.q[s])});
   const M=showMoney(),amtCell=r=>`<td class="num nw">${r.amt?money(r.amt):''}${r.noPrice?'<div class="sub">有未設價格的</div>':''}</td>`;
   $('#stInfo').textContent=`${stRange}　共 ${tot.n} 筆`;
-  const head=by==='doc'?'<th>醫師</th>':by==='itemDoc'?'<th>耗材種類</th><th>醫師</th>':'<th>耗材種類</th>';
-  const cells=r=>{const [a,b]=r.k.split('\u0001');return by==='itemDoc'?`<td>${itemHtml(r.x)}</td><td class="nw">${esc(b)}</td>`:by==='item'?`<td>${itemHtml(r.x)}</td>`:`<td>${esc(a)}</td>`};
-  $('#stTable').innerHTML=`<thead><tr>${head}<th class="num">已確認數量</th>${M?'<th class="num">已確認金額</th>':''}<th class="num">待醫師確認</th><th class="num">醫師退回</th><th class="num">合計數量</th><th class="num">筆數</th><th></th></tr></thead><tbody>`+
-    (rows.length?rows.map(r=>`<tr${stKey===r.k?' class="editing"':''}>${cells(r)}<td class="num"><b>${r.q.confirmed}</b></td>${M?amtCell(r):''}<td class="num">${r.q.pending||''}</td><td class="num">${r.q.rejected?`<span class="reason">${r.q.rejected}</span>`:''}</td><td class="num">${r.q.confirmed+r.q.pending+r.q.rejected}</td><td class="num">${r.n}</td><td><button type="button" class="btn-sm" data-stk="${esc(r.k)}">明細</button></td></tr>`).join('')
-      +`<tr><th${by==='itemDoc'?' colspan="2"':''}>合計</th><th class="num">${tot.confirmed}</th>${M?`<th class="num nw">${money(tot.amt)}</th>`:''}<th class="num">${tot.pending}</th><th class="num">${tot.rejected}</th><th class="num">${tot.confirmed+tot.pending+tot.rejected}</th><th class="num">${tot.n}</th><th></th></tr>`
-      :`<tr><td colspan="${M?9:8}" class="empty">這段期間沒有耗材登記</td></tr>`)+'</tbody>';
-  // 明細
-  // 依耗材種類分列時，點某個尺寸的「明細」會列出同一種耗材的所有尺寸（依耗材種類＋醫師時限同一位醫師），方便看各尺寸用量叫貨
-  const kx=stKey===null?null:data.find(x=>keyOf(x)===stKey),kDoc=by==='itemDoc'&&kx?docName(kx):null;
-  const det=!kx?null:by==='doc'?data.filter(x=>keyOf(x)===stKey):data.filter(x=>x.item===kx.item&&(!kDoc||docName(x)===kDoc));
-  $('#stDetail').hidden=!det;if(!det)return;
-  const st=$('#stDetailSt').value,list=det.filter(x=>!st||x.status===st).sort((a,b)=>b.date.localeCompare(a.date)||(b.createdAt||0)-(a.createdAt||0));
-  $('#stDetailTitle').textContent=by==='doc'?`明細：${stKey}（${list.length} 筆）`:`明細：${kx.item}${kDoc?'・'+kDoc:''}（${list.length} 筆）`;
-  // 依耗材種類＋尺寸統計數量（點的那個尺寸反白）；沒有尺寸且只有一列時就是主表那一列，不重複顯示
-  const sg=new Map();det.forEach(x=>{const k=itemLabel(x);if(!sg.has(k))sg.set(k,{x,o:io(x.item)*1000+specIdx(x),n:0,q:{pending:0,rejected:0,confirmed:0}});const r=sg.get(k);r.n++;r.q[x.status]=(r.q[x.status]||0)+(Number(x.qty)||0)});
-  const sr=[...sg.entries()].sort((a,b)=>(a[1].o-b[1].o)||a[0].localeCompare(b[0],'zh-Hant')).map(e=>e[1]);
-  const showSum=sr.length>1||!!sr[0]?.x.spec,hiLabel=by==='doc'||!kx?null:itemLabel(kx);
-  $('#stSumWrap').hidden=!showSum;
-  if(showSum){const t={n:0,pending:0,rejected:0,confirmed:0};sr.forEach(r=>{t.n+=r.n;['pending','rejected','confirmed'].forEach(k=>t[k]+=r.q[k])});
-    $('#stSumTable').innerHTML='<thead><tr><th>耗材種類／尺寸</th><th class="num">已確認數量</th><th class="num">待醫師確認</th><th class="num">醫師退回</th><th class="num">合計數量</th><th class="num">筆數</th></tr></thead><tbody>'+
-      sr.map(r=>`<tr${itemLabel(r.x)===hiLabel?' class="editing"':''}><td>${itemHtml({item:r.x.item,spec:r.x.spec})}</td><td class="num"><b>${r.q.confirmed}</b></td><td class="num">${r.q.pending||''}</td><td class="num">${r.q.rejected?`<span class="reason">${r.q.rejected}</span>`:''}</td><td class="num">${r.q.confirmed+r.q.pending+r.q.rejected}</td><td class="num">${r.n}</td></tr>`).join('')+
-      `<tr><th>合計</th><th class="num">${t.confirmed}</th><th class="num">${t.pending}</th><th class="num">${t.rejected}</th><th class="num">${t.confirmed+t.pending+t.rejected}</th><th class="num">${t.n}</th></tr></tbody>`}
-  $('#stDetailTable').innerHTML='<thead><tr><th>日期</th><th>病患</th><th>病歷號</th><th>牙位</th><th>耗材種類</th><th class="num">數量</th><th>醫師</th><th>助理</th><th>狀態</th></tr></thead><tbody>'+
-    (list.length?list.map(x=>`<tr><td class="nw">${esc(x.date)}</td><td>${esc(x.pName)}${x.pBirth?`<div class="sub">生日 ${esc(x.pBirth)}</div>`:''}</td><td class="nw">${esc(x.chartNo)}</td><td>${esc(x.tooth||'')}</td><td>${itemHtml(x)}</td><td class="num">${esc(x.qty)}</td><td class="nw">${esc(docName(x))}</td><td class="nw">${esc(byId(x.assistantId)?.name||x.assistantName||'')}</td><td>${statusHtml(x)}</td></tr>`).join('')
-      :'<tr><td colspan="9" class="empty">沒有符合的紀錄</td></tr>')+'</tbody>';
+  const rowHtml=r=>`<tr><td>${itemHtml(r.x)}</td><td class="num"><b>${r.q.confirmed}</b></td>${M?amtCell(r):''}<td class="num">${r.q.pending||''}</td><td class="num">${r.q.rejected?`<span class="reason">${r.q.rejected}</span>`:''}</td><td class="num">${r.q.confirmed+r.q.pending+r.q.rejected}</td><td class="num">${r.n}</td></tr>`;
+  // 同一種耗材有兩列以上（不同尺寸）就在後面加一列該耗材的小計
+  const subHtml=(item,gs)=>{const s={n:0,pending:0,rejected:0,confirmed:0,amt:0,noPrice:false};gs.forEach(r=>{s.n+=r.n;s.amt+=r.amt||0;s.noPrice=s.noPrice||!!r.noPrice;['pending','rejected','confirmed'].forEach(k=>s[k]+=r.q[k])});
+    return `<tr class="st-sub"><td>${esc(item)} 小計</td><td class="num">${s.confirmed}</td>${M?amtCell(s):''}<td class="num">${s.pending||''}</td><td class="num">${s.rejected?`<span class="reason">${s.rejected}</span>`:''}</td><td class="num">${s.confirmed+s.pending+s.rejected}</td><td class="num">${s.n}</td></tr>`};
+  const bodyRows=()=>{let h='';
+    for(let i=0;i<rows.length;){let j=i;while(j<rows.length&&rows[j].x.item===rows[i].x.item)j++;const gs=rows.slice(i,j);h+=gs.map(rowHtml).join('')+(gs.length>1?subHtml(rows[i].x.item,gs):'');i=j}
+    return h};
+  $('#stTable').innerHTML=`<thead><tr><th>耗材種類</th><th class="num">已確認數量</th>${M?'<th class="num">已確認金額</th>':''}<th class="num">待醫師確認</th><th class="num">醫師退回</th><th class="num">合計數量</th><th class="num">筆數</th></tr></thead><tbody>`+
+    (rows.length?bodyRows()
+      +`<tr><th>合計</th><th class="num">${tot.confirmed}</th>${M?`<th class="num nw">${money(tot.amt)}</th>`:''}<th class="num">${tot.pending}</th><th class="num">${tot.rejected}</th><th class="num">${tot.confirmed+tot.pending+tot.rejected}</th><th class="num">${tot.n}</th></tr>`
+      :`<tr><td colspan="${M?8:7}" class="empty">這段期間沒有耗材登記</td></tr>`)+'</tbody>';
 }
 document.querySelectorAll('[data-rng]').forEach(b=>b.addEventListener('click',()=>setRange(b.dataset.rng)));
 $('#sGo').addEventListener('click',runStats);
-$('#sBy').addEventListener('change',()=>{stKey=null;renderStats()});
-$('#sDoc').addEventListener('change',()=>{stKey=null;renderStats()});
-$('#sItem').addEventListener('change',()=>{stKey=null;renderStats()});
-$('#stDetailSt').addEventListener('change',renderStats);
-$('#stDetailClose').addEventListener('click',()=>{stKey=null;renderStats()});
-$('#stTable').addEventListener('click',e=>{const b=e.target.closest('[data-stk]');if(!b)return;stKey=stKey===b.dataset.stk?null:b.dataset.stk;$('#stDetailSt').value='';renderStats();if(stKey)$('#stDetail').scrollIntoView({behavior:'smooth',block:'nearest'})});
+$('#sDoc').addEventListener('change',renderStats);
+$('#sItem').addEventListener('change',renderStats);
 setRange('m0');renderStats();
 
 /* ====== 登入：Google 帳號（權限沿用排班系統）或認證設備（與治療計劃單共用 tpDevices） ====== */
