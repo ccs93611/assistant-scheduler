@@ -5629,7 +5629,8 @@ function swapBase(t){
   if(swapReqs.some(r=>r.status==='pending'&&(swSame(r.a,t)||swSame(r.b,t))))return '這一診已經有待確認的換班申請。';
   return '';
 }
-const swapTargetProblem=(a,b)=>b.id===a.id?'不能和自己換班。':a.wk===b.wk&&a.ck===b.ck?'同一診內不能互換。':(swapBase(b)||swapProblem(a,b));
+// 同一診也可以互換崗位（同一崗位互換沒有差別；跟診可以換跟不同醫師）
+const swapTargetProblem=(a,b)=>b.id===a.id?'不能和自己換班。':a.wk===b.wk&&a.ck===b.ck&&a.pi===b.pi&&a.pi!==FOLLOW?'你們在同一個崗位，不用互換。':(swapBase(b)||swapProblem(a,b));
 // 換班模式：先亮自己可換的診次；選好後只亮已選的那一診與可以交換的對象
 function markSelfSwap(){
   document.querySelectorAll('#weeks .item.sw-ok,#weeks .item.sw-picked').forEach(el=>el.classList.remove('sw-ok','sw-picked'));
