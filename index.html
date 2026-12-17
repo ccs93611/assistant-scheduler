@@ -7465,12 +7465,15 @@ function openTimerArm(){
   openTimer=setTimeout(()=>{openTimer=null;renderAll();},Math.min(Math.min(...ts)-now+1000,2147483000));
 }
 // 定時開放的倒數：給助理（登記本人請假的權限）看，班表上方顯示「加診／換班將於幾點開放，還有多久」
+// 所有助理都看得到；不限目前看的月份（例如在 12 月班表也看得到 1 月的開放倒數），依開放時間排序
 function renderOpenCd(mi){
-  const el=$('openCdNote'),show=effPerm()==='self'&&byId(myStaffId())?.role==='assistant';
-  const items=[['加診',extraOpen[mi.ym]],['換班',swapOpen[mi.ym]]].filter(([,o])=>o&&!openNow(o));
+  const el=$('openCdNote'),show=byId(myStaffId())?.role==='assistant'&&!canWrite;
+  const ymLab=ym=>`${+ym.slice(0,4)}年 ${+ym.slice(5,7)}月`;
+  const items=[...Object.entries(extraOpen).map(([ym,o])=>[ym,'加診',o]),...Object.entries(swapOpen).map(([ym,o])=>[ym,'換班',o])]
+    .filter(([,,o])=>o&&o.from&&!openNow(o)).sort((a,b)=>a[2].from-b[2].from);
   if(!show||!items.length){el.hidden=true;el.innerHTML='';return;}
   el.hidden=false;
-  el.innerHTML=items.map(([k,o])=>`⏰ ${mi.label}${k}將於 <b>${fmtOpenAt(o.from)}</b> 開放，還有 <b data-opencd="${o.from}">${lotFmtLeft(Math.max(0,o.from-Date.now()))}</b>`).join('<br>');
+  el.innerHTML=items.map(([ym,k,o])=>`⏰ ${ymLab(ym)}${k}將於 <b>${fmtOpenAt(o.from)}</b> 開放，還有 <b data-opencd="${o.from}">${lotFmtLeft(Math.max(0,o.from-Date.now()))}</b>`).join('<br>');
 }
 setInterval(()=>document.querySelectorAll('[data-opencd]').forEach(el=>{const t=Number(el.dataset.opencd)-Date.now();el.textContent=t>0?lotFmtLeft(t):'即將開放…';}),1000);
 // 開放對話框的「立即／定時」選項；回傳 null＝輸入有誤
