@@ -358,7 +358,7 @@ const MODEL_BASE='https://cdn.jsdelivr.net/npm/@vladmandic/human@3.3.6/models/';
 const SAMPLES=5;            // 登錄時擷取的特徵數
 const STABLE_FRAMES=3;      // 連續幾幀辨識成同一人才確認
 const CONFIRM_MS=2500;      // 確認畫面自動打卡倒數
-const DEFAULTS={thr:0.6,margin:0.06,photo:true,noScreen:true,scrBlock:false,scrThr:0.6,scrDebug:false,graceIn:0,graceOut:0,real:0.5,live:0.5,nightOut:'21:00',otAsk:3,dupMin:5,inBefore:60,inAfter:180,outBefore:180,outAfter:180};
+const DEFAULTS={thr:0.6,margin:0.06,photo:true,noScreen:true,scrBlock:false,scrThr:0.6,scrDebug:false,graceIn:0,graceOut:0,real:0.5,live:0.5,nightOut:'21:00',otAsk:3,dupMin:5,inBefore:60,inAfter:180,outBefore:180,outAfter:180,dutyMax:40};
 // 其他班種：sel.sh='extra'，隨時可打、不看班表，下班卡一律成為加班申請（必填原因）
 const EXTRA={id:'extra',name:'其他班種'};
 const shOf=id=>id==='extra'?EXTRA:SHIFTS.find(x=>x.id===id);
@@ -553,21 +553,27 @@ function askOvertime(sid,min,opt={mode:'ask'}){
     const noDoc=r=>OT_NO_DOC.includes(r); // 值班、開會：不用選審核醫師
     // 加班分鐘數：本人可以自行下調（1 ～ 打卡算出的分鐘數），不能往上加；找不到上班卡的其他班種沒有分鐘數
     const adj=(mode==='ask'||(mode==='out'&&!opt.noIn))&&min>0;
-    const curMin=()=>{const v=Math.floor(Number($('otMin').value));return v>=1&&v<=min?v:min;};
+    // 事由「值班」：加班最多 dutyMax 分鐘（出勤規則，預設 40；0＝不限制）
+    const dutyCap=Math.max(0,Math.floor(Number(settings.dutyMax)||0));
+    let cap=min;
+    const curMin=()=>{const v=Math.floor(Number($('otMin').value));return v>=1&&v<=cap?v:cap;};
+    const setCap=reason=>{if(!adj)return;const was=cap;cap=reason==='值班'&&dutyCap>0?Math.min(min,dutyCap):min;
+      $('otMin').max=cap;const v=Math.floor(Number($('otMin').value));if(!(v>=1)||v>cap||v===was)$('otMin').value=cap;
+      $('otMinHint').textContent=cap<min?`值班最多 ${cap} 分鐘（打卡算出 ${min} 分鐘）`:`最多 ${min} 分鐘，只能往下調`;};
     $('otMinWrap').hidden=!adj;
     if(adj){$('otMin').max=min;$('otMin').value=min;$('otMinHint').textContent=`最多 ${min} 分鐘，只能往下調`;
-      const setM=v=>{$('otMin').value=Math.max(1,Math.min(min,v));t0=Date.now();};
+      const setM=v=>{$('otMin').value=Math.max(1,Math.min(cap,v));t0=Date.now();};
       $('otMinDn').onclick=()=>setM(curMin()-1);$('otMinUp').onclick=()=>setM(curMin()+1);
       $('otMin').oninput=()=>{t0=Date.now();};
       $('otMin').onchange=()=>setM(curMin());}
     const result=reason=>needDoc?Object.assign({reason,reviewer:noDoc(reason)?'':doc},adj?{min:curMin()}:{}):reason;
     const close=v=>{clearInterval(tm);ov.hidden=true;resolve(v);};
-    const timeoutVal=()=>mode==='out'?Object.assign({reason:prev||'（未填寫原因）',reviewer:noDoc(prev)?'':doc},adj?{min:curMin()}:{}):null;
+    const timeoutVal=()=>{if(mode!=='out')return null;if(!picked)setCap(prev);return Object.assign({reason:prev||'（未填寫原因）',reviewer:noDoc(prev)?'':doc},adj?{min:curMin()}:{});};
     const showEdit=title=>{$('otAsk1').hidden=true;$('otAsk2').hidden=false;$('otTitle').textContent=title;};
     $('otReason').value='';$('otCd').textContent='';
     const reasons=mode==='ask'?OT_REASONS:OT_REASONS_EXTRA; // 一般加班／其他班種
     $('otChips').innerHTML=reasons.map(r=>`<button data-r="${esc(r)}">${esc(r)}</button>`).join('');
-    const setPick=r=>{picked=r;$('otChips').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x.dataset.r===picked));$('otReason').hidden=picked!=='其他';$('otDocWrap').hidden=!needDoc||noDoc(picked);};
+    const setPick=r=>{picked=r;$('otChips').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x.dataset.r===picked));$('otReason').hidden=picked!=='其他';$('otDocWrap').hidden=!needDoc||noDoc(picked);setCap(picked);};
     // 帶入上班時填的原因：是選項之一就直接選起來，其他文字視為「其他」的事由
     const prefill=v=>{v=String(v||'');if(reasons.includes(v)&&v!=='其他'){setPick(v);$('otReason').value='';}else if(v){setPick('其他');$('otReason').value=v.replace(/^其他[:：]/,'');}else{setPick('');$('otReason').value='';}};
     setPick('');
@@ -596,7 +602,7 @@ ${opt.msg}`:'');
     tm=setInterval(tick,500);tick();
     const touch=()=>{t0=Date.now();}; // 有操作就重新計時
     if(mode==='out'&&prev){
-      $('otYes').onclick=()=>{if(!doc&&docs.length&&!noDoc(prev)){touch();showEdit('其他班種：請選擇審核醫師');prefill(prev);return;}close(result(prev));};
+      $('otYes').onclick=()=>{if(!doc&&docs.length&&!noDoc(prev)){touch();showEdit('其他班種：請選擇審核醫師');prefill(prev);return;}setCap(prev);close(result(prev));};
       $('otNo').onclick=()=>{touch();showEdit('其他班種：修改原因');prefill(prev);};
     }else{
       $('otNo').onclick=()=>close(null);
@@ -1021,6 +1027,7 @@ function confirmPunch(sid,info){
     else if(chosen.sh==='extra'&&chosen.k==='in'){$('resOv').hidden=true;const r=await askOvertime(sid,0,{mode:'in'});$('resOv').hidden=false;if(r)p.extraReason=r;}
     else if(g.ot){$('resOv').hidden=true;otReason=await askOvertime(sid,g.ot,{mode:'ask',defDoc:pairedDoctor(sid,chosen.sh),msg:g.next?`加班最多算到${g.next.name}開始（${g.cap} 分鐘）。已同時幫你打${g.next.name}上班卡；加班核准後，${g.next.name}不算遲到。`:''});$('resOv').hidden=false;}
     let reviewer='',otMin=g.ot;if(otReason&&typeof otReason==='object'){reviewer=otReason.reviewer||'';if(otReason.min>=1&&otReason.min<g.ot)otMin=otReason.min;otReason=otReason.reason;}
+    {const dc=Math.max(0,Math.floor(Number(settings.dutyMax)||0));if(otReason==='值班'&&dc>0&&otMin>dc)otMin=dc;} // 值班加班上限
     // 同一天同一班已經申請過加班：審核中→問要不要取代；已審核→問要不要另外申請
     let replaces=null,prevApproved=null;
     if(otReason){
