@@ -4834,6 +4834,30 @@ function swapProblem(a,b){
   }
   return '';
 }
+// 助理和待補缺口交換：a＝助理原本的位置，b＝缺口的位置
+function gapSwapProblem(a,b){
+  const lbl=x=>`${x.date.slice(5).replace('-','/')} ${SHIFTS.find(s=>s.id===x.sh)?.name||''}`;
+  if(a.wk===b.wk&&a.ck===b.ck&&a.pi===b.pi)return '已經在這個崗位。';
+  if(schedViewOf()==='orig'&&onLeave(a.id,b.date,b.sh))return `${codeOf(a.id)} ${lbl(b)}已請假，原始班表不能排入有請假的診次。`;
+  if(!(a.wk===b.wk&&a.ck===b.ck)&&getCell(b.wk,b.ck).some(x=>x.includes(a.id)))return `${codeOf(a.id)} ${lbl(b)}已經有排班，無法補這個缺口。`;
+  if(getTeach(a.wk,a.ck).some(z=>z[1]===a.id))return `${codeOf(a.id)} 正在教育其他助理，請先移開學員。`;
+  return '';
+}
+function gapSwap(a,b){
+  if(!canWrite||origBlocked())return;
+  const bad=gapSwapProblem(a,b);if(bad){toast(bad,'warn');return;}
+  const id=a.id,same=a.wk===b.wk&&a.ck===b.ck,P={};
+  const cellOf=(wk,ck)=>{const p=P[wk]=P[wk]||{};return p[ck]||(p[ck]=getCell(wk,ck));};
+  const A=cellOf(a.wk,a.ck),B=cellOf(b.wk,b.ck);
+  A[a.pi]=A[a.pi].filter(z=>z!==id);A[a.pi].push(GAP);
+  const gi=B[b.pi].indexOf(GAP);if(gi>=0)B[b.pi].splice(gi,1);B[b.pi].push(id);
+  P[a.wk]['L'+a.ck]=getLink(a.wk,a.ck).filter(z=>z[0]!==id); // 原本跟診的配對解除
+  P[a.wk]['T'+a.ck]=getTeach(a.wk,a.ck).filter(z=>z[0]!==id&&z[1]!==id);
+  if(!same&&getExtra(a.wk,a.ck).includes(id)){P[a.wk]['X'+a.ck]=getExtra(a.wk,a.ck).filter(z=>z!==id);P[b.wk]['X'+b.ck]=[...getExtra(b.wk,b.ck).filter(z=>z!==id),id];} // 加診身分跟著走
+  Object.entries(P).forEach(([wk,patch])=>store.cells(wk,patch));
+  selectedId=null;
+  toast(`${codeOf(id)} 已補進缺口，原位置留下缺口。`);
+}
 function swapItems(a,b,bySwapReq){ // bySwapReq：助理同意換班申請時執行（不需排班權限）
   if(!bySwapReq&&(!canWrite||origBlocked()))return;
   const bad=swapProblem(a,b);if(bad){toast(bad,'warn');return;}
@@ -7652,6 +7676,9 @@ document.addEventListener('dragend',()=>{drag=null;hideSwapTip?.();document.quer
 // 拖到同職務的另一個人上時，游標旁顯示「放開即可交換」提示（不能交換時顯示原因）
 const swapTarget=e=>{
   const on=e.target.closest?.('[data-item]'),p=e.target.closest?.('[data-pos]');
+  // 班表裡的助理拖到待補缺口（紅色虛線）上：助理補進缺口，原位置留下缺口（跟診的缺口不適用）
+  if(drag?.from&&on&&p&&on.dataset.item===GAP&&drag.id!==GAP&&byId(drag.id)?.role==='assistant'&&!isTraining(drag.id)&&Number(on.dataset.pi)!==FOLLOW&&POS[Number(on.dataset.pi)].role==='assistant')
+    return {on,gap:true,a:Object.assign({id:drag.id},drag.from),b:{id:GAP,wk:on.dataset.wk,ck:on.dataset.ck,pi:Number(on.dataset.pi),date:p.dataset.date,sh:p.dataset.sh}};
   if(!drag?.from||!on||!p||drag.id===GAP||on.dataset.item===GAP||on.dataset.item===drag.id||byId(on.dataset.item)?.role!==byId(drag.id)?.role)return null;
   if(isTraining(drag.id)||isTraining(on.dataset.item))return null; // 教育中的人不互換位置
   return {on,a:Object.assign({id:drag.id},drag.from),b:{id:on.dataset.item,wk:on.dataset.wk,ck:on.dataset.ck,pi:Number(on.dataset.pi),date:p.dataset.date,sh:p.dataset.sh}};
@@ -7680,10 +7707,10 @@ weeksEl.addEventListener('dragover',e=>{
   e.preventDefault();
   const sw=swapTarget(e);
   if(sw){
-    const bad=swapProblem(sw.a,sw.b);
+    const bad=sw.gap?gapSwapProblem(sw.a,sw.b):swapProblem(sw.a,sw.b);
     document.querySelectorAll('.item.swap-on').forEach(x=>{if(x!==sw.on)x.classList.remove('swap-on','swap-no');});
     sw.on.classList.add('swap-on');sw.on.classList.toggle('swap-no',!!bad);
-    swapTip.textContent=bad||`放開即可交換 ${codeOf(sw.a.id)} ⇄ ${codeOf(sw.b.id)}`;
+    swapTip.textContent=bad||(sw.gap?`放開即可讓 ${codeOf(sw.a.id)} 補這個缺口，原位置留下缺口`:`放開即可交換 ${codeOf(sw.a.id)} ⇄ ${codeOf(sw.b.id)}`);
     swapTip.classList.toggle('no',!!bad);swapTip.hidden=false;
     swapTip.style.left=Math.min(e.clientX+14,innerWidth-swapTip.offsetWidth-8)+'px';swapTip.style.top=Math.max(8,e.clientY-38)+'px';
     p.classList.remove('over','bad');return;
@@ -7710,7 +7737,7 @@ weeksEl.addEventListener('drop',e=>{
   const t={wk:p.dataset.wk,ck:p.dataset.ck,pi:Number(p.dataset.pi),date:p.dataset.date,sh:p.dataset.sh,doc:e.target.closest('[data-doc]')?.dataset.doc};
   const f=drag.from;
   const sw=swapTarget(e),tt=teachTarget(e);hideSwapTip();
-  if(sw){swapItems(sw.a,sw.b);drag=null;return;}
+  if(sw){(sw.gap?gapSwap:swapItems)(sw.a,sw.b);drag=null;return;}
   if(tt){teachAssign(tt.a,tt.b,tt.from);drag=null;return;}
   if(f&&f.wk===t.wk&&f.ck===t.ck&&f.pi===t.pi&&!(t.pi===FOLLOW&&t.doc&&t.doc!==drag.id)){drag=null;return;}
   assign(drag.id,t,f);drag=null;
