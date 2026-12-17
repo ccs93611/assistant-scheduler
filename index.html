@@ -602,7 +602,7 @@ table.list{border-collapse:collapse; width:100%; font-size:.85rem;}
 :is(#tab-leave,#tab-docleave,#tab-holidays) table.list:has(tbody td:last-child button,thead th:last-child:empty) :is(th,td):not(:last-child){width:1%;}
 :is(#tab-leave,#tab-docleave,#tab-holidays) table.list:has(tbody td:last-child button,thead th:last-child:empty) :is(th,td):last-child{text-align:right; padding-right:10px;}
 /* 斑馬紋＋滑過整列標色，避免看錯行 */
-:is(#tab-leave,#tab-docleave,#tab-holidays) table.list tbody tr:nth-child(even) td{background:color-mix(in srgb,var(--line) 38%,transparent);}
+:is(#tab-leave,#tab-docleave,#tab-holidays) table.list tbody tr:nth-child(even) td{background:color-mix(in srgb,var(--accent) 7%,var(--panel));}
 :is(#tab-leave,#tab-docleave,#tab-holidays) table.list tbody tr:hover td{background:var(--accent-soft);}
 :is(#tab-leave,#tab-docleave,#tab-holidays) table.list td.empty{white-space:normal; text-align:center!important;}
 
@@ -807,11 +807,11 @@ table.imp-grid .imp-step input::-webkit-inner-spin-button,table.imp-grid .imp-st
 body.gated .shell{display:none;}
 /* 匯出圖檔／PDF 用：畫面外的白底版面，固定用淺色配色、不橫向捲動 */
 /* 個人假統計 */
-.pv-annual{border:1px solid var(--line); border-radius:8px; padding:10px 12px; background:var(--bg); font-size:.86rem;}
+.pv-annual{font-size:.86rem;} /* 和其他統計表一樣：不加灰底外框，斑馬紋與滑過標色共用休假頁規則 */
 .pv-annual table.pv-all{margin:0;}
 #tab-leave .pv-annual td.pv-taken{white-space:normal; min-width:180px; max-width:360px; font-size:.8rem; color:var(--sub);}
 #pvTable td.num,#pvTable td:nth-child(8){white-space:nowrap;}
-#pvTable td:nth-child(3){min-width:170px;}
+#tab-leave #pvTable td:nth-child(3){min-width:260px; white-space:normal;} /* 事件說明可能很長，允許換行 */
 /* 整月排假彈窗 */
 .dialog.ml-dialog{max-width:1180px;}
 .ml-head{display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px; flex-wrap:wrap;}
