@@ -141,7 +141,7 @@ main{padding-block:18px 48px;}
 }
 /* 沒有排班權限：左側只留醫師、助理代號作為對照（不能拖曳），隱藏基本／加診切換、顏色說明與拖曳提示（診數照常顯示） */
 .sched.sched-ref .pool .seg,.sched.sched-ref .pool .legend,.sched.sched-ref .pool > .hint{display:none;}
-.sched.sched-ref .pool .chip{cursor:default; pointer-events:none;}
+.sched.sched-ref .pool .chip{cursor:pointer;} /* 沒有排班權限：人名不能拖曳，但可以點選來標出他在班表中的位置 */
 /* 我要加診（登記本人請假的助理）：加診模式時，異動班表上的缺人、缺口可以點 */
 #swapOpenBtn.sopen-on{background:var(--accent); border-color:var(--accent); color:var(--accent-ink);}
 .pay-pub-foot{display:flex; justify-content:flex-end; align-items:center; gap:8px; margin-top:10px;}
