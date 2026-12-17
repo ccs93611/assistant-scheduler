@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>加換班指南｜新海美學牙醫診所</title>
+<link rel="icon" href="icons/icon-kiosk.svg">
+<style>
+:root{
+  --bg:#F3F1EC; --panel:#FFFFFF; --ink:#1F2A24; --sub:#5C6B63; --faint:#8B968E;
+  --line:#DAD8CE; --accent:#3B5D52; --accent-soft:#DDE7E1;
+  --extra:#B3C6E7; --extra-bd:#8FA9D6; --extra-ink:#1B2F52;
+  --warn:#B4553A; --ask:#C7901C; --ok:#2F7D5B;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;line-height:1.6;font-size:16px}
+.wrap{max-width:880px;margin:0 auto;padding:20px 16px 60px}
+header{display:flex;align-items:center;gap:14px;margin-bottom:6px}
+header svg{flex:none}
+h1{font-size:1.6rem;margin:0}
+.lead{color:var(--sub);margin:0 0 18px}
+h2{font-size:1.25rem;margin:34px 0 12px;display:flex;align-items:center;gap:8px}
+h2 .no{background:var(--accent);color:#fff;border-radius:8px;font-size:.9rem;padding:2px 9px}
+h2 .no.x{background:var(--extra-bd)}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px 16px 14px;margin:0 0 14px}
+.card h3{margin:0 0 4px;font-size:1.1rem;display:flex;align-items:center;gap:8px}
+.card .when{color:var(--sub);margin:0 0 10px;font-size:.95rem}
+.ico{font-size:1.35rem;line-height:1}
+/* 目錄 */
+.toc{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:8px;margin:0 0 8px}
+.toc a{display:flex;align-items:center;gap:8px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 12px;color:var(--ink);text-decoration:none;font-weight:600}
+.toc a:hover{border-color:var(--accent)}
+/* 圖例 */
+.legend{display:flex;flex-wrap:wrap;gap:8px 16px;font-size:.9rem;color:var(--sub);margin:6px 0 0}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.chip{display:inline-flex;align-items:center;justify-content:center;min-width:26px;height:22px;padding:0 6px;border-radius:6px;font-size:.85rem;font-weight:600;background:#E3E8E2;color:var(--ink);border:1.5px solid transparent}
+.chip.ex{background:var(--extra);color:var(--extra-ink)}
+.chip.gap{background:#F1D3CB;border-color:var(--warn);min-width:30px}
+.chip.pick{background:#E3E8E2;border:2.5px solid var(--accent)}
+.chip.can{background:#E3E8E2;border:2px dashed var(--accent)}
+/* 流程 */
+.flow{display:flex;align-items:stretch;gap:6px;flex-wrap:wrap}
+.flow .st{flex:1 1 130px;background:var(--accent-soft);border-radius:12px;padding:12px 10px;text-align:center}
+.flow.x .st{background:#E4EBF7}
+.flow .st .big{font-size:2rem;display:block}
+.flow .st b{display:block}
+.flow .st small{color:var(--sub)}
+.flow .ar{align-self:center;color:var(--faint);font-size:1.4rem}
+/* 步驟（文字＋截圖） */
+.step{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,330px);gap:14px 20px;align-items:start;padding:14px 0;border-top:1px dashed var(--line)}
+.step:first-of-type{border-top:0;padding-top:4px}
+.step .txt{display:flex;gap:10px}
+.step .n{flex:none;width:28px;height:28px;border-radius:50%;background:var(--accent);color:#fff;font-weight:700;display:flex;align-items:center;justify-content:center;margin-top:1px}
+.x .step .n{background:var(--extra-bd)}
+.step h4{margin:0 0 4px;font-size:1.05rem}
+.step p{margin:0 0 6px}
+.step ul{margin:4px 0 0;padding-left:18px}
+figure{margin:0}
+figure img{display:block;width:100%;height:auto;border-radius:12px;border:1px solid var(--line);box-shadow:0 2px 10px rgba(31,42,36,.08);background:#fff}
+figcaption{font-size:.82rem;color:var(--faint);text-align:center;margin-top:5px}
+.tip{background:#FBF6E8;border-left:4px solid var(--ask);border-radius:8px;padding:8px 12px;margin:10px 0 0;font-size:.93rem}
+.ok{background:#EAF4EE;border-left:4px solid var(--ok);border-radius:8px;padding:8px 12px;margin:10px 0 0;font-size:.93rem}
+.btnlike{display:inline-block;border-radius:7px;padding:0 8px;font-size:.9rem;font-weight:700;white-space:nowrap;color:#fff;background:var(--accent)}
+.btnlike.x{background:var(--extra-bd)}
+.btnlike.o{background:#fff;color:var(--ink);border:1px solid var(--line)}
+/* 表格 */
+table.rs{width:100%;border-collapse:collapse;font-size:.95rem}
+table.rs th,table.rs td{border-bottom:1px solid var(--line);padding:8px 6px;text-align:left;vertical-align:top}
+table.rs th{color:var(--sub);font-weight:600;font-size:.85rem}
+.grid2{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px}
+.mini{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px}
+.mini .ico{font-size:1.6rem}
+.mini b{display:block;margin:4px 0 2px}
+.mini p{margin:0;color:var(--sub);font-size:.92rem}
+footer{color:var(--faint);font-size:.85rem;margin-top:30px;text-align:center}
+@media (max-width:640px){
+  body{font-size:15px}
+  .step{grid-template-columns:1fr}
+  .step figure{max-width:340px;margin:0 auto;width:100%}
+  .flow .ar{display:none}
+}
+@media print{
+  body{background:#fff}
+  .card,.mini,.step{break-inside:avoid}
+  .toc{display:none}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <svg width="48" height="48" viewBox="0 0 48 48" aria-hidden="true"><rect width="48" height="48" rx="12" fill="#3B5D52"/><rect x="11" y="13" width="26" height="24" rx="4" fill="none" stroke="#fff" stroke-width="3"/><path d="M11 20h26M18 10v6M30 10v6" stroke="#fff" stroke-width="3" stroke-linecap="round"/><path d="M19 29l4 3 7-7" stroke="#B3C6E7" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+  <div><h1>加換班指南</h1></div>
+</header>
+<p class="lead">助理用手機自己加診、和同事換班的方法，照著圖一步一步做。<br>班別時間：早診 08:30–12:00・午診 13:50–17:20・晚診 18:00–21:30</p>
+
+<div class="toc">
+  <a href="#before"><span class="ico">🔓</span>開始前要知道</a>
+  <a href="#extra"><span class="ico">➕</span>我要加診</a>
+  <a href="#swap"><span class="ico">🔁</span>我要換班（提出）</a>
+  <a href="#agree"><span class="ico">🤝</span>同意換班（對方）</a>
+  <a href="#log"><span class="ico">📜</span>加診換班日誌</a>
+  <a href="#cant"><span class="ico">🚫</span>不能加／換的情況</a>
+  <a href="#tips"><span class="ico">💡</span>小提醒</a>
+</div>
+
+<div class="legend">
+  <span><span class="chip">A</span>基本班</span>
+  <span><span class="chip ex">A</span>加診</span>
+  <span><span class="chip gap"></span>可以加診的格子</span>
+  <span><span class="chip pick">A</span>你選好要換的那一診</span>
+  <span><span class="chip can">B</span>可以跟你換的人</span>
+</div>
+
+<h2 id="before"><span class="no">0</span>🔓 開始前要知道</h2>
+<div class="card">
+  <p class="when">加診、換班都在 <b>排班系統 →「排班表・班表」分頁</b> 操作，手機、電腦都可以。</p>
+  <div class="flow">
+    <div class="st"><span class="big">📋</span><b>班表定案</b><small>管理者把當月班表定案</small></div>
+    <div class="ar">➜</div>
+    <div class="st"><span class="big">🔓</span><b>開放</b><small>管理者按「開放加診」「開放換班」</small></div>
+    <div class="ar">➜</div>
+    <div class="st"><span class="big">🔵</span><b>按鈕出現</b><small>助理名單下方出現「我要加診」「我要換班」</small></div>
+  </div>
+  <p class="tip">🙈 <b>找不到按鈕？</b>代表那個月還沒開放（或排定的開放時間還沒到）。加診和換班是分開開放的，可能只看到其中一個。</p>
+  <p class="ok">✅ 加診、換班都只能在 <b>異動班表</b> 上做。按下按鈕時系統會自動幫你切過去。</p>
+</div>
+
+<h2 id="extra"><span class="no x">1</span>➕ 我要加診</h2>
+<div class="card x">
+  <p class="when">看到班表上有缺人、缺口，想自己補上去。加診<b>不用等人同意</b>，按了就排進去。</p>
+
+  <div class="step">
+    <div class="txt"><span class="n">1</span><div>
+      <h4>按「我要加診」</h4>
+      <p>打開「排班表・班表」，往下滑到 <b>助理名單</b> 下方，按藍色的 <span class="btnlike x">我要加診</span>。</p>
+      <p>按鈕會變成「結束加診模式」，表示已經進入加診模式。</p>
+    </div></div>
+    <figure><img src="media/guide-xs/x1-button.png" alt="助理名單下方的「我要加診」按鈕" loading="lazy" width="561" height="1050"><figcaption>藍色按鈕在助理名單正下方</figcaption></figure>
+  </div>
+
+  <div class="step">
+    <div class="txt"><span class="n">2</span><div>
+      <h4>找亮紅框的格子</h4>
+      <p>往下滑到要加診的那一週。<b>你可以加的格子會亮紅框</b> <span class="chip gap"></span>，不能加的會變淡。</p>
+      <ul>
+        <li>班表太寬時，可以左右滑動看其他天。</li>
+        <li>已經過去、或離開診不到 10 分鐘的格子不會亮。</li>
+      </ul>
+    </div></div>
+    <figure><img src="media/guide-xs/x2-pick.png" alt="加診模式下，可以加的格子亮紅框" loading="lazy" width="552" height="380"><figcaption>紅框＝可以加診的位置</figcaption></figure>
+  </div>
+
+  <div class="step">
+    <div class="txt"><span class="n">3</span><div>
+      <h4>點格子 → 同意加診</h4>
+      <p>點一下紅框格子，會跳出「要加診嗎？」，確認日期、班別、崗位沒錯，按 <span class="btnlike">同意加診</span>。</p>
+      <p class="tip" style="margin-top:6px">⚠️ 如果加上這一診會超過當天班數上限，或你這一診有請假，視窗裡會用紅字提醒，請看清楚再按。</p>
+    </div></div>
+    <figure><img src="media/guide-xs/x3-confirm.png" alt="「要加診嗎？」確認視窗" loading="lazy" width="598" height="336"><figcaption>確認視窗</figcaption></figure>
+  </div>
+
+  <div class="step">
+    <div class="txt"><span class="n">4</span><div>
+      <h4>完成！變成藍色</h4>
+      <p>你的代號會出現在那一格，顯示成 <b>藍色</b> <span class="chip ex">A</span>，代表這一診是加診。</p>
+      <p>加完了再按一次 <span class="btnlike x">結束加診模式</span> 離開。</p>
+    </div></div>
+    <figure><img src="media/guide-xs/x4-done.png" alt="加診完成，代號顯示為藍色" loading="lazy" width="552" height="380"><figcaption>午班副櫃出現藍色的 A</figcaption></figure>
+  </div>
+  <p class="ok">💰 加診會自動算進當月「加診數」，也會用來抵事假（加診數不少於事假診數，就照發出勤津貼）。</p>
+</div>
+
+<h2 id="swap"><span class="no">2</span>🔁 我要換班（提出的人）</h2>
+<div class="card">
+  <p class="when">想把自己的某一診和同事的某一診互換。換班要<b>對方同意</b>才會生效。</p>
+  <div class="flow">
+    <div class="st"><span class="big">👆</span><b>選自己的診</b><small>點要換掉的那一診</small></div>
+    <div class="ar">➜</div>
+    <div class="st"><span class="big">👉</span><b>選對方</b><small>點亮起來的同事</small></div>
+    <div class="ar">➜</div>
+    <div class="st"><span class="big">📨</span><b>送出申請</b><small>等對方同意</small></div>
+    <div class="ar">➜</div>
+    <div class="st"><span class="big">✅</span><b>換班完成</b><small>對方按同意後馬上生效</small></div>
+  </div>
+
+  <div class="step">
+    <div class="txt"><span class="n">1</span><div>
+      <h4>按「我要換班」</h4>
+      <p>在助理名單下方，按深綠色的 <span class="btnlike">我要換班</span>（在「我要加診」下面）。</p>
+    </div></div>
+    <figure><img src="media/guide-xs/s1-button.png" alt="「我要換班」按鈕" loading="lazy" width="561" height="675"><figcaption>深綠色按鈕</figcaption></figure>
+  </div>
+
+  <div class="step">
+    <div class="txt"><span class="n">2</span><div>
+      <h4>點自己要換掉的那一診</h4>
+      <p>你可以拿來換的診次會出現 <b>虛線框</b> <span class="chip can">A</span>。點你想換掉的那一診。</p>
+      <p>點錯了？再點一次同一格就會取消。</p>
+    </div></div>
+    <figure><img src="media/guide-xs/s2-mine.png" alt="自己可以換的診次出現虛線框" loading="lazy" width="552" height="380"><figcaption>自己可以換的診次會亮起來</figcaption></figure>
+  </div>
+
+  <div class="step">
+    <div class="txt"><span class="n">3</span><div>
+      <h4>點要交換的同事</h4>
+      <p>你選的那一診會變成 <b>深色粗框</b> <span class="chip pick">A</span>，<b>可以跟你換的人會亮虛線框</b> <span class="chip can">B</span>。點你想換的那個人。</p>
+      <ul>
+        <li>可以換不同天、不同班。</li>
+        <li>同一診的不同崗位也可以換（例如主櫃換跟診）。</li>
+      </ul>
+    </div></div>
+    <figure><img src="media/guide-xs/s3-target.png" alt="選好自己的診後，可以交換的同事亮虛線框" loading="lazy" width="552" height="380"><figcaption>A 選好早班主櫃，B、C 可以換</figcaption></figure>
+  </div>
+
+  <div class="step">
+    <div class="txt"><span class="n">4</span><div>
+      <h4>確認 → 送出換班申請</h4>
+      <p>看清楚「你的診」和「對方的診」，按 <span class="btnlike">送出換班申請</span>。</p>
+      <p>送出後班表<b>還不會變</b>，上方會出現「換班申請」卡片，顯示「等待對方同意」。對方同意前，你可以按「撤回」。</p>
+    </div></div>
+    <figure><img src="media/guide-xs/s4-send.png" alt="「提出換班」確認視窗" loading="lazy" width="598" height="388"><figcaption>提出換班</figcaption></figure>
+  </div>
+  <p class="tip">📣 系統<b>不會另外發通知</b>給對方，送出後請記得當面或傳訊息告訴對方去班表按「同意」。</p>
+</div>
+
+<h2 id="agree"><span class="no">3</span>🤝 同意換班（被找的人）</h2>
+<div class="card">
+  <p class="when">同事找你換班時，打開排班系統的「排班表・班表」分頁。</p>
+
+  <div class="step">
+    <div class="txt"><span class="n">1</span><div>
+      <h4>看「換班申請」卡片</h4>
+      <p>班表上方會出現 <b>換班申請</b>，寫著誰的哪一診 ⇄ 你的哪一診。</p>
+      <p>想換按 <span class="btnlike">同意</span>，不想換按 <span class="btnlike o" style="color:var(--warn)">拒絕</span>。</p>
+    </div></div>
+    <figure><img src="media/guide-xs/s5-card.png" alt="換班申請卡片，有同意和拒絕按鈕" loading="lazy" width="552" height="288"><figcaption>換班申請卡片</figcaption></figure>
+  </div>
+
+  <div class="step">
+    <div class="txt"><span class="n">2</span><div>
+      <h4>確認 → 同意換班</h4>
+      <p>再確認一次內容，按 <span class="btnlike">同意換班</span>。</p>
+    </div></div>
+    <figure><img src="media/guide-xs/s6-agree.png" alt="「同意換班？」確認視窗" loading="lazy" width="598" height="356"><figcaption>同意換班</figcaption></figure>
+  </div>
+
+  <div class="step">
+    <div class="txt"><span class="n">3</span><div>
+      <h4>馬上換好</h4>
+      <p>班表立刻更新，兩個人互相接手對方的崗位。卡片狀態變成「已換班」。</p>
+    </div></div>
+    <figure><img src="media/guide-xs/s7-done.png" alt="換班完成後的班表" loading="lazy" width="552" height="380"><figcaption>A、B 的早班崗位已經互換</figcaption></figure>
+  </div>
+  <p class="tip">⏳ 如果對方還沒同意前，管理者改過這兩診的班表，或已經停止開放換班、快到開診時間，這筆申請會<b>自動失效</b>，需要重新提出。</p>
+</div>
+
+<h2 id="log"><span class="no">4</span>📜 加診換班日誌</h2>
+<div class="card">
+  <div class="step">
+    <div class="txt"><span class="n">✓</span><div>
+      <h4>查自己的紀錄</h4>
+      <p>按助理名單下方的 <span class="btnlike o">加診換班日誌</span>，可以看到這個月和你有關的加診、換班紀錄（什麼時候、誰提出、誰同意）。</p>
+      <p>要看其他月份，先切換上方的班表月份。管理者可以看到所有人的紀錄。</p>
+    </div></div>
+    <figure><img src="media/guide-xs/s8-log.png" alt="加診換班日誌視窗" loading="lazy" width="598" height="548"><figcaption>加診換班日誌</figcaption></figure>
+  </div>
+</div>
+
+<h2 id="cant"><span class="no">🚫</span>不能加／換的情況</h2>
+<div class="card">
+  <p class="when">這些格子不會亮；硬點的話，畫面下方會跳出原因。</p>
+  <table class="rs">
+    <thead><tr><th>情況</th><th>加診</th><th>換班</th></tr></thead>
+    <tbody>
+      <tr><td>⏰ 離開診不到 <b>10 分鐘</b>（或已經過了）</td><td>✕</td><td>✕</td></tr>
+      <tr><td>📅 那個月還沒開放</td><td>✕</td><td>✕</td></tr>
+      <tr><td>🙋 你那一診已經有排班</td><td>✕</td><td>—</td></tr>
+      <tr><td>🦷 跟診格子，但那一診沒有醫師或醫師休假</td><td>✕</td><td>—</td></tr>
+      <tr><td>🎓 教育中的助理、有教育配對的診次</td><td>✕</td><td>✕</td></tr>
+      <tr><td>📨 那一診已經有一筆等待確認的換班申請</td><td>—</td><td>✕</td></tr>
+      <tr><td>🔂 兩人在同一診的同一個崗位（換了也一樣）</td><td>—</td><td>✕</td></tr>
+    </tbody>
+  </table>
+  <p class="tip">遇到不能自己處理的情況，請直接找排班管理者協助。</p>
+</div>
+
+<h2 id="tips"><span class="no">💡</span>小提醒</h2>
+<div class="grid2">
+  <div class="mini"><span class="ico">🔵</span><b>藍色＝加診</b><p>班表上藍底的代號是加診，綠灰底是基本班。</p></div>
+  <div class="mini"><span class="ico">↩️</span><b>加錯了？</b><p>自己加的診不能自己刪掉，請告訴排班管理者處理。</p></div>
+  <div class="mini"><span class="ico">📣</span><b>記得通知對方</b><p>換班申請不會自動通知，送出後請告訴對方去按同意。</p></div>
+  <div class="mini"><span class="ico">✋</span><b>撤回申請</b><p>對方還沒同意前，在「換班申請」卡片按「撤回」即可。</p></div>
+  <div class="mini"><span class="ico">🔁</span><b>換班後身分跟著人</b><p>你原本是加診，換過去之後還是算加診；基本班也一樣。</p></div>
+  <div class="mini"><span class="ico">🔚</span><b>用完要結束模式</b><p>再按一次「結束加診模式」或「結束換班模式」，就回到一般瀏覽。</p></div>
+</div>
+
+<footer>新海美學牙醫診所・加換班指南</footer>
+</div>
+</body>
+</html>
