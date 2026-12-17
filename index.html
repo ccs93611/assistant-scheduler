@@ -4806,7 +4806,7 @@ function assign(id,t,from,opt={}){
   }
   tl=detach(tgt,tl);
   for(let i=0;i<5;i++)tgt[i]=tgt[i].filter(x=>x!==id);
-  if(!asstFollow){const gi=tgt[t.pi].indexOf(GAP);if(gi>=0)tgt[t.pi].splice(gi,1);}
+  if(!asstFollow&&!from){const gi=tgt[t.pi].indexOf(GAP);if(gi>=0)tgt[t.pi].splice(gi,1);} // 從側欄排入會補掉缺口；班表裡的人拖到格子空白處則缺口保留（要補缺口請拖到缺口正上方）
   tgt[t.pi].push(id);
   if(docFor)tl.push([id,docFor]);
   put(t.wk,t.ck,tgt,tl);
