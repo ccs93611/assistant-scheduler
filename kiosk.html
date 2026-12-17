@@ -1264,9 +1264,7 @@ $('enStart').onclick=async()=>{
   }
   if(vecs.length<SAMPLES){enrolling=false;toast(Date.now()-t0>=90000?`登錄逾時（停在「${STEPS[vecs.length].lb}」），請再試一次`:'已取消登錄','warn');$('enrollOv').hidden=true;$('adminOv').hidden=false;return;}
   enrolling=false;
-  // 和其他人太像時提醒（可能是雙胞胎、或登錄到別人）
-  const clash=vecs.map(v=>bestMatch(v,sid)).filter(m=>m.sid&&m.sim>=settings.thr);
-  if(clash.length&&!await ask(`這張臉和「${nameOf(clash[0].sid)}」很像（相似度 ${clash[0].sim.toFixed(2)}），確定要登錄給「${nameOf(sid)}」嗎？`)){$('enrollOv').hidden=true;$('adminOv').hidden=false;return;}
+  // 登錄時不再檢查和其他人是否很像（直接儲存）
   try{await src.saveFace(sid,{vecs:vecs.map(v=>v.map(x=>Math.round(x*1e4)/1e4)),at:Date.now(),consentAt:Date.now()});toast(`已登錄 ${nameOf(sid)} 的臉部特徵`);}
   catch(e){console.error(e);toast('儲存失敗：'+(e.code||e.message),'warn');}
   $('enrollOv').hidden=true;$('adminOv').hidden=false;
