@@ -288,6 +288,7 @@ let AUTH=null; // 目前使用的 Firebase 登入（設備模式＝預設執行�
 const PERSONAL=(()=>{const q=/[?&]personal=1/.test(location.search);try{if(q)sessionStorage.setItem('cs_personal','1');return q||sessionStorage.getItem('cs_personal')==='1'}catch(e){return q}})(); // 排班超級管理員：顯示「設備認證」按鈕（devices.html）
 const canEdit=()=>['edit','admin','device'].includes(PERM); // 可以登記、修改、刪除未確認的耗材
 const canCfg=()=>PERM==='admin';                            // 耗材管理：設定耗材種類、刪除已確認的紀錄
+const canExport=()=>PERM==='admin'||SCHED_SUPER;            // 匯出 Excel（含病患個資）：只有耗材「管理」或超級管理員
 let staff=[];           // 排班系統的人員名單 {id,role,code,name,active}
 let cfg={};             // csConfig/settings：耗材種類 items（還沒設定過時用 DEFAULT_ITEMS）
 const DEFAULT_ITEMS=['玻璃纖維釘','兒童乳牙套(SSC)','MTA(管)','MTA(粉)','膠原蛋白(速吉安)','膠原蛋白(亞果)','FDBA骨粉(粗)','FDBA骨粉(細)',
@@ -601,6 +602,7 @@ function render(){
   $('#vMonth').value=view.month;
   const list=filtered(),open=[...items.values()].filter(x=>x.status!=='confirmed');
   const rej=open.filter(x=>x.status==='rejected').length;
+  $('#exportBtn').hidden=!canExport();
   $('#count').innerHTML=`共 ${list.length} 筆${rej?`，<span class="reason">退回待修改 ${rej} 筆（所有月份）</span>`:''}`;
   // 其他月份還有未完成（待確認／退回）的紀錄：一鍵跳過去
   const by={};open.forEach(x=>{if(x.month!==view.month){const b=by[x.month]||(by[x.month]={n:0,r:0});b.n++;if(x.status==='rejected')b.r++}});
@@ -756,9 +758,10 @@ $('#list').addEventListener('click',async e=>{
     catch(err){alert('刪除失敗：'+(err.code==='permission-denied'?'沒有權限':err.message))}
   }
 });
-// 匯出 Excel：目前畫面上的紀錄（所選月份＋篩選條件），先選排序方式
+// 匯出 Excel（只有耗材「管理」或超級管理員）：目前畫面上的紀錄（所選月份＋篩選條件），先選排序方式
 const EX_SORT={date:'依日期排序',item:'依耗材種類排序',doc:'依醫師排序'};
 $('#exportBtn').addEventListener('click',()=>{
+  if(!canExport())return;
   if(!window.XLSX){alert('無法載入 Excel 元件，請確認網路連線後重新整理。');return}
   const n=filtered().length;if(!n){alert('目前沒有可以匯出的紀錄');return}
   let last='date';try{last=localStorage.getItem('cs_export_sort')||'date'}catch(e){}
