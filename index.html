@@ -1205,7 +1205,7 @@ body.gated .shell{display:none;}
           <div class="lv-title-row"><button type="button" class="small" id="dutyPrev" aria-label="上個月">◀</button><h2 id="dutyTitle" style="margin:0">工作安排</h2><button type="button" class="small" id="dutyNext" aria-label="下個月">▶</button>
             <button class="primary" id="dutyAutoBtn" style="margin-left:12px">自動分配</button><button id="dutyEditBtn">編輯項目</button><button id="dutyPubBtn">發布</button><span class="lv-range" id="dutyInfo"></span></div>
           <p class="hint" id="dutyPubNote" hidden style="margin:6px 0 0"></p>
-          <p class="desc">每天的清潔與開關機工作由誰負責。「自動分配」依班表分配，規則請看「排班表 ▾ <a href="#" data-gotab="dutyrules">工作安排規則</a>」；點格子可以手動修改。灰色是休診日；<span class="duty-me">粗體底色</span>是你自己。</p>
+          <p class="desc">每天的清潔與開關機工作由誰負責。「自動分配」依班表分配<span class="mgr-only">，規則請看「排班表 ▾ <a href="#" data-gotab="dutyrules">工作安排規則</a>」</span>；點格子可以手動修改。灰色是休診日；<span class="duty-me">粗體底色</span>是你自己。</p>
           <div class="scroll-x"><table class="duty-table" id="dutyTable"></table></div>
         </div>
       </div>
@@ -2742,7 +2742,7 @@ const viewOnlyAssistant=()=>lowPerm()&&byId(myStaffId())?.role==='assistant'; //
 const lowPerm=()=>(mode==='live'||(mode==='local'&&SIM_AS))&&['view','self'].includes(effPerm());
 function viewTabs(){
   const r=byId(myStaffId())?.role;
-  return ['schedule','duty','dutyrules',...(r==='assistant'?['att','leave','pay','perf','lottery']:[]),...(r==='doctor'?['docleave','otrev','cscheck']:[]),...(r!=='doctor'&&csAdmin()?['cscheck']:[]),...(impLv()!=='none'?['implant']:[]),...(invLv()!=='none'?['invis']:[])];
+  return ['schedule','duty',...(r==='assistant'?['att','leave','pay','perf','lottery']:[]),...(r==='doctor'?['docleave','otrev','cscheck']:[]),...(r!=='doctor'&&csAdmin()?['cscheck']:[]),...(impLv()!=='none'?['implant']:[]),...(invLv()!=='none'?['invis']:[])];
 }
 // 「登記本人請假」以下的人在請假分頁只看到自己的資料：繪製時暫時只留自己的請假、家庭照顧假、事件與人員
 function withOwnData(fn){
