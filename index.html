@@ -2707,7 +2707,7 @@ function start(acc){
     },e=>console.warn(e));
   }else if(sid){
     // 本人：自己是否已登錄臉部（沒有的話提醒用手機登錄）
-    if(acc.perm==='self')db.doc('faces/'+sid).onSnapshot(s=>{myFace=s.exists;renderAll();},e=>console.warn(e));
+    if(['self','view'].includes(acc.perm))db.doc('faces/'+sid).onSnapshot(s=>{myFace=s.exists;renderAll();},e=>console.warn(e));
     // 僅檢視／本人：自己的打卡（所有月份，畫面上再依月份篩選）與出勤規則
     db.collection('punches').where('staffId','==',sid).onSnapshot(snap=>{punches=snap.docs.map(d=>Object.assign({id:d.id},d.data()));ownPunchLoaded=true;renderAll();},e=>console.warn(e));
     db.doc('kiosk/rules').onSnapshot(s=>{kioskCfg=s.exists?clone(s.data()):{};renderAll();},e=>console.warn(e));
@@ -2831,7 +2831,7 @@ function needMyFace(){
   const sid=myStaffId(),s=sid&&byId(sid);
   if(!s||s.role!=='assistant'||s.active===false)return false;
   if(!(mode==='live'||(mode==='local'&&SIM_AS)))return false;
-  if(!['self','manage','super'].includes(effPerm()))return false;
+  if(!['view','self','manage','super'].includes(effPerm()))return false; // 僅檢視的助理也要提醒（打卡需要臉部資料）
   const has=faceLoaded?!!faceMeta[sid]:myFace;
   return has===false;
 }
@@ -8634,7 +8634,7 @@ document.querySelectorAll('.staff-form').forEach(form=>form.addEventListener('su
   e.preventDefault();if(!canWrite)return;
   const role=form.dataset.role;const f=n=>form.querySelector(`[data-n="${n}"]`);
   const code=f('code').value.trim();if(!code){toast('請輸入代號。','warn');return;}
-  store.staff({id:uid('s'),code,name:f('name').value.trim(),role,active:true,createdAt:Date.now()});
+  store.staff(Object.assign({id:uid('s'),code,name:f('name').value.trim(),role,active:true,createdAt:Date.now()},role==='assistant'?{permPreset:{perm:'view',tp:'none',cs:'none',imp:'none',inv:'none'}}:{})); // 新助理：排班休假系統預設「僅檢視」，其他系統都是「無」（填入 Gmail 時套用）
   f('code').value='';f('name').value='';if(f('max'))f('max').value='';f('code').focus();
   toast(`已新增${ROLE[role]} ${code}。`);
 }));
