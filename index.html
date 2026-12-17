@@ -6036,6 +6036,9 @@ const dutyTasks=()=>{if(!Array.isArray(cfg.dutyTasks))return DUTY_DEFAULT;
   let L=cfg.dutyTasks.map(t=>{const d=DUTY_FILL[t.id];if(!d||('firstN' in t&&'link' in t))return t;const o=Object.assign({},t);if(!('firstN' in o))o.firstN=d.firstN;if(!('link' in o))o.link=d.link;return o;});
   const i=L.findIndex(t=>t.id==='dt14');
   if(old&&i>=0&&(L[i].g||'pre')==='post'){const t=L[i];L=L.filter(x=>x!==t);let j=-1;L.forEach((x,k)=>{if((x.g||'pre')==='post')j=k;});L.splice(j+1,0,t);}
+  // 「編輯項目」在這次調整前存下的順序：「二樓整理」移到「擦拭」下面（之後在編輯項目存過就以存下的順序為準）
+  if((cfg.dutyOrderV||0)<2){const a=L.findIndex(t=>t.id==='dt14'),b=L.findIndex(t=>t.id==='dt16');
+    if(a>=0&&b>=0&&a!==b+1&&(L[a].g||'pre')===(L[b].g||'pre')){const t=L[a];L=L.filter(x=>x!==t);L.splice(L.findIndex(x=>x.id==='dt16')+1,0,t);}}
   return L;};
 // 搭配規則：link {t:'same' 排同樣的人／'diff' 排不同人, id 另一個項目}；雙向生效，對方項目不存在時忽略
 function dutyRel(tasks){
@@ -6209,7 +6212,7 @@ function dutyEditTasks(){
     <div class="scroll-x"><table class="list"><thead><tr><th>項目</th><th>分組</th><th>每格人數</th><th>頻率</th><th>只排月初（天）</th><th>優先全天</th><th>搭配規則</th><th>底色</th><th></th></tr></thead><tbody id="dutyTaskBody"></tbody></table></div>
     <p style="margin:8px 0 0"><button type="button" class="small" data-addtask>＋ 新增項目</button> <button type="button" class="small" data-resettask>恢復成預設項目</button></p>`,ov=>{
     grab(ov);if(L.some(t=>!t.name)){toast('項目名稱不能空白。','warn');return false;}
-    store.cfg(Object.assign({},cfg,{dutyTasks:L}));toast('已更新工作項目。');
+    store.cfg(Object.assign({},cfg,{dutyTasks:L,dutyOrderV:2}));toast('已更新工作項目。');
   },'儲存');
   const ov=document.querySelector('.overlay:last-of-type');ov.querySelector('.dialog').classList.add('wide');draw(ov);
   ov.addEventListener('change',e=>{const el=e.target.closest('[data-f=link]');if(el)relink(ov,+el.closest('tr').dataset.i);});
