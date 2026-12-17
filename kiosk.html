@@ -122,6 +122,11 @@ footer{color:var(--faint);font-size:.75rem;text-align:center;padding-top:8px}
 .box h2{margin:0 0 6px;font-size:1.3rem}
 .box p{color:var(--sub);margin:6px 0 14px;line-height:1.6}
 .row{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+.ot-min{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 12px}
+.ot-min label{margin-right:4px}
+.ot-min input[type=number]{width:90px;text-align:center;font-size:1.2rem;margin:0;padding:8px}
+.ot-min button{width:44px;height:44px;padding:0;font-size:1.3rem;flex:none}
+.ot-min span{color:var(--faint);font-size:.85rem}
 .row>button{flex:1}
 .result{text-align:center;width:min(560px,100%)}
 .result .who{font-size:clamp(2rem,6vw,3rem);font-weight:700;margin:4px 0}
@@ -140,7 +145,7 @@ footer{color:var(--faint);font-size:.75rem;text-align:center;padding-top:8px}
 .menu{display:flex;flex-direction:column;gap:10px}
 .menu button{text-align:left;padding:16px 18px}
 .menu small{display:block;color:var(--sub);font-size:.8rem;margin-top:2px}
-select,input[type=text]{width:100%;background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:12px}
+select,input[type=text],input[type=number]{width:100%;background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:12px}
 label.chk{display:flex;gap:10px;align-items:flex-start;margin-top:12px;line-height:1.55;color:var(--sub);font-size:.9rem}
 label.chk input{width:22px;height:22px;flex:none;margin-top:2px}
 .prog{display:flex;gap:8px;justify-content:center;margin:16px 0 4px}
@@ -297,6 +302,7 @@ label.chk input{width:22px;height:22px;flex:none;margin-top:2px}
   <div class="box">
     <h2 id="otTitle">要申請加班嗎？</h2>
     <p id="otSub" style="white-space:pre-line"></p>
+    <div id="otMinWrap" class="ot-min" hidden><label for="otMin">加班分鐘數</label><button type="button" id="otMinDn" aria-label="減少">−</button><input type="number" id="otMin" min="1" step="1" inputmode="numeric"><button type="button" id="otMinUp" aria-label="增加">＋</button><span id="otMinHint"></span></div>
     <div id="otAsk1" class="row"><button id="otNo">不用，只打下班卡</button><button class="primary" id="otYes">申請加班</button></div>
     <div id="otAsk2" hidden>
       <p style="margin-bottom:8px">加班事由（必選）</p>
@@ -545,9 +551,18 @@ function askOvertime(sid,min,opt={mode:'ask'}){
     const docs=doctorList();
     if(doc&&!docs.some(x=>x.id===doc))doc='';
     const noDoc=r=>OT_NO_DOC.includes(r); // 值班、開會：不用選審核醫師
-    const result=reason=>needDoc?{reason,reviewer:noDoc(reason)?'':doc}:reason;
+    // 加班分鐘數：本人可以自行下調（1 ～ 打卡算出的分鐘數），不能往上加；找不到上班卡的其他班種沒有分鐘數
+    const adj=(mode==='ask'||(mode==='out'&&!opt.noIn))&&min>0;
+    const curMin=()=>{const v=Math.floor(Number($('otMin').value));return v>=1&&v<=min?v:min;};
+    $('otMinWrap').hidden=!adj;
+    if(adj){$('otMin').max=min;$('otMin').value=min;$('otMinHint').textContent=`最多 ${min} 分鐘，只能往下調`;
+      const setM=v=>{$('otMin').value=Math.max(1,Math.min(min,v));t0=Date.now();};
+      $('otMinDn').onclick=()=>setM(curMin()-1);$('otMinUp').onclick=()=>setM(curMin()+1);
+      $('otMin').oninput=()=>{t0=Date.now();};
+      $('otMin').onchange=()=>setM(curMin());}
+    const result=reason=>needDoc?Object.assign({reason,reviewer:noDoc(reason)?'':doc},adj?{min:curMin()}:{}):reason;
     const close=v=>{clearInterval(tm);ov.hidden=true;resolve(v);};
-    const timeoutVal=mode==='out'?{reason:prev||'（未填寫原因）',reviewer:noDoc(prev)?'':doc}:null;
+    const timeoutVal=()=>mode==='out'?Object.assign({reason:prev||'（未填寫原因）',reviewer:noDoc(prev)?'':doc},adj?{min:curMin()}:{}):null;
     const showEdit=title=>{$('otAsk1').hidden=true;$('otAsk2').hidden=false;$('otTitle').textContent=title;};
     $('otReason').value='';$('otCd').textContent='';
     const reasons=mode==='ask'?OT_REASONS:OT_REASONS_EXTRA; // 一般加班／其他班種
@@ -558,7 +573,7 @@ function askOvertime(sid,min,opt={mode:'ask'}){
     setPick('');
     const drawDocs=()=>{$('otDocs').innerHTML=docs.length?docs.map(x=>`<button data-d="${esc(x.id)}" class="${x.id===doc?'on':''}">${esc(x.label)}</button>`).join(''):'<span style="color:var(--faint)">沒有在職醫師資料，將由超級管理員審核</span>';};drawDocs();
     if(mode==='ask'){
-      $('otTitle').textContent=`要申請加班 ${min} 分鐘嗎？`;$('otSub').textContent=`${nameOf(sid)}，你比下班時間晚了 ${min} 分鐘。要申請請選加班事由、審核醫師後送出。`+(opt.msg?`
+      $('otTitle').textContent='要申請加班嗎？';$('otSub').textContent=`${nameOf(sid)}，你比下班時間晚了 ${min} 分鐘。要申請請確認分鐘數（可以往下調）、選加班事由與審核醫師後送出。`+(opt.msg?`
 ${opt.msg}`:'');
       // 一個畫面直接顯示審核醫師與原因：選「不用，只打下班卡」或填好後「送出申請」
       $('otAsk1').hidden=true;$('otAsk2').hidden=false;$('otBack').hidden=false;$('otBack').textContent='不用，只打下班卡';
@@ -576,7 +591,7 @@ ${opt.msg}`:'');
       }else{$('otTitle').textContent='其他班種：請填寫原因';$('otAsk1').hidden=true;$('otAsk2').hidden=false;}
     }
     const tick=()=>{const left=Math.ceil((OT_WAIT_MS-(Date.now()-t0))/1000);
-      if(left<=0){close(timeoutVal);return;}
+      if(left<=0){close(timeoutVal());return;}
       $('otCd').textContent=mode==='ask'?`${left} 秒後自動略過（不申請）`:mode==='in'?`${left} 秒後自動略過（稍後再填）`:prev?`${left} 秒後自動沿用上班時的原因送出`:`${left} 秒後自動送出（原因標示為未填寫）`;};
     tm=setInterval(tick,500);tick();
     const touch=()=>{t0=Date.now();}; // 有操作就重新計時
@@ -585,7 +600,7 @@ ${opt.msg}`:'');
       $('otNo').onclick=()=>{touch();showEdit('其他班種：修改原因');prefill(prev);};
     }else{
       $('otNo').onclick=()=>close(null);
-      $('otYes').onclick=()=>{touch();showEdit(`申請加班 ${min} 分鐘`);};
+      $('otYes').onclick=()=>{touch();showEdit('申請加班');};
     }
     $('otBack').onclick=()=>close(null);
     $('otChips').onclick=e=>{const b=e.target.closest('[data-r]');if(!b)return;touch();setPick(picked===b.dataset.r?'':b.dataset.r);if(picked==='其他')$('otReason').focus();};
@@ -1002,10 +1017,10 @@ function confirmPunch(sid,info){
     if(photo)p.photo=photo;
     // 超過下班時間：先問要不要申請加班（必填原因），回答後才寫入這筆打卡（裝置只能新增、不能修改打卡）
     let otReason=null;
-    if(g.extra){$('resOv').hidden=true;otReason=await askOvertime(sid,g.ot,{mode:'out',prev:g.prev,defDoc:'',msg:(g.noIn?'找不到今天的其他班種上班卡，請填寫原因（時數由主管確認）。':`其他班種 ${g.ot} 分鐘，需要主管核准。`)+(g.autoText?`已同時幫你打${g.autoText}${g.overlap?`，其他班種已扣除排班時間 ${g.overlap} 分鐘`:''}；核准後不算遲到。`:'')});$('resOv').hidden=false;}
+    if(g.extra){$('resOv').hidden=true;otReason=await askOvertime(sid,g.ot,{mode:'out',prev:g.prev,noIn:g.noIn,defDoc:'',msg:(g.noIn?'找不到今天的其他班種上班卡，請填寫原因（時數由主管確認）。':`其他班種 ${g.ot} 分鐘，需要主管核准。`)+(g.autoText?`已同時幫你打${g.autoText}${g.overlap?`，其他班種已扣除排班時間 ${g.overlap} 分鐘`:''}；核准後不算遲到。`:'')});$('resOv').hidden=false;}
     else if(chosen.sh==='extra'&&chosen.k==='in'){$('resOv').hidden=true;const r=await askOvertime(sid,0,{mode:'in'});$('resOv').hidden=false;if(r)p.extraReason=r;}
     else if(g.ot){$('resOv').hidden=true;otReason=await askOvertime(sid,g.ot,{mode:'ask',defDoc:pairedDoctor(sid,chosen.sh),msg:g.next?`加班最多算到${g.next.name}開始（${g.cap} 分鐘）。已同時幫你打${g.next.name}上班卡；加班核准後，${g.next.name}不算遲到。`:''});$('resOv').hidden=false;}
-    let reviewer='';if(otReason&&typeof otReason==='object'){reviewer=otReason.reviewer||'';otReason=otReason.reason;}
+    let reviewer='',otMin=g.ot;if(otReason&&typeof otReason==='object'){reviewer=otReason.reviewer||'';if(otReason.min>=1&&otReason.min<g.ot)otMin=otReason.min;otReason=otReason.reason;}
     // 同一天同一班已經申請過加班：審核中→問要不要取代；已審核→問要不要另外申請
     let replaces=null,prevApproved=null;
     if(otReason){
@@ -1026,14 +1041,14 @@ function confirmPunch(sid,info){
         $('resOv').hidden=false;
       }
     }
-    if(otReason){p.ot={min:g.ot,reason:otReason,status:'pending'};if(reviewer)p.ot.reviewer=reviewer;if(replaces)p.ot.replaces=replaces.id;if(prevApproved)p.ot.prev={id:prevApproved.id,min:prevApproved.ot.approvedMin??prevApproved.ot.min,ts:prevApproved.ts};if(g.extra)p.ot.extra=true;if(g.from)p.ot.from=g.from;}
+    if(otReason){p.ot={min:otMin,reason:otReason,status:'pending'};if(otMin<g.ot)p.ot.calc=g.ot; /* 本人下調：calc＝打卡算出的分鐘數 */if(reviewer)p.ot.reviewer=reviewer;if(replaces)p.ot.replaces=replaces.id;if(prevApproved)p.ot.prev={id:prevApproved.id,min:prevApproved.ot.approvedMin??prevApproved.ot.min,ts:prevApproved.ts};if(g.extra)p.ot.extra=true;if(g.from)p.ot.from=g.from;}
     // 事由是「值班」且工作安排當天有排這個人值班：直接核准（已核准的前一筆要另外申請時不自動核准，交給審核）
-    const dutyT=otReason==='值班'&&g.ot>0&&!prevApproved?dutyOtTask(sid,p.date):'';
-    if(dutyT)Object.assign(p.ot,{status:'approved',approvedMin:g.ot,auto:'duty',duty:dutyT,by:'auto',byName:'自動核准（工作安排值班）',at:Date.now()});
+    const dutyT=otReason==='值班'&&otMin>0&&!prevApproved?dutyOtTask(sid,p.date):'';
+    if(dutyT)Object.assign(p.ot,{status:'approved',approvedMin:otMin,auto:'duty',duty:dutyT,by:'auto',byName:'自動核准（工作安排值班）',at:Date.now()});
     // 事由是「開會」且加班時段和今天的開會時段重疊：重疊的分鐘數自動核准（最多到申請分鐘數與開會長度）
     let meetT=null,meetMin=0;
     if(!dutyT&&otReason==='開會'&&g.ot>0&&!prevApproved){const st=g.extra&&g.from?g.from:ts-g.ot*60000;
-      meetToday.forEach(m=>{const v=Math.min(g.ot,m.min,Math.floor((Math.min(ts,m.e)-Math.max(st,m.s))/60000));if(v>meetMin){meetMin=v;meetT=m;}});}
+      meetToday.forEach(m=>{const v=Math.min(otMin,m.min,Math.floor((Math.min(ts,m.e)-Math.max(st,m.s))/60000));if(v>meetMin){meetMin=v;meetT=m;}});}
     if(meetT)Object.assign(p.ot,{status:'approved',approvedMin:meetMin,auto:'meeting',meeting:meetT.id,by:'auto',byName:`自動核准（開會 ${meetT.from}–${meetT.to}）`,at:Date.now()});
     // 當天還有下一診、還沒打過那一診的上班卡：詢問要不要一起打（20 秒沒回應＝不用）
     if(!g.next&&g.nextAsk&&!todays.some(q=>q.staffId===sid&&!q.void&&q.sel?.sh===g.nextAsk.sh&&q.sel.k==='in')){
@@ -1055,7 +1070,7 @@ function confirmPunch(sid,info){
     $('resActs').hidden=true;$('resBox').classList.add('done');$('resKind').textContent='✓ 已打卡・'+g.label;
     if(g.warn)$('resNote').textContent='';
     if(p.extraReason){$('resNote').textContent=`原因：${p.extraReason}`;$('resNote').className='note';}
-    if(otReason){$('resNote').textContent=dutyT?`工作安排有排值班，加班 ${g.ot} 分鐘已自動核准`:meetT?`開會 ${meetT.from}–${meetT.to}，加班 ${meetMin} 分鐘已自動核准`+(meetMin<g.ot?`（申請 ${g.ot} 分鐘，超過開會時段的部分不計）`:''):g.noIn?'已送出其他班種申請，時數由主管確認':`已申請加班 ${g.ot} 分鐘，等待主管核准`;$('resNote').className='note';}
+    if(otReason){$('resNote').textContent=dutyT?`工作安排有排值班，加班 ${otMin} 分鐘已自動核准`:meetT?`開會 ${meetT.from}–${meetT.to}，加班 ${meetMin} 分鐘已自動核准`+(meetMin<otMin?`（申請 ${otMin} 分鐘，超過開會時段的部分不計）`:''):g.noIn?'已送出其他班種申請，時數由主管確認':`已申請加班 ${otMin} 分鐘${otMin<g.ot?`（自行下調，原 ${g.ot} 分）`:''}，等待主管核准`;$('resNote').className='note';}
     if(g.next||g.autoText){$('resNote').textContent=($('resNote').textContent&&otReason?$('resNote').textContent+'；':'')+`已同時打${g.autoText||g.next.name+'上班卡'}`+(otReason||!g.next||!g.next.late?'':`（遲到 ${g.next.late} 分鐘）`);$('resNote').className='note';}
     resTimer=setTimeout(()=>{$('resOv').hidden=true;endScan();paused=false;},otReason||g.next||g.autoText?3000:1800);
   };
