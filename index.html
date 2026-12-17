@@ -5516,7 +5516,7 @@ function selfExtraProblem(t){
   if(schedViewOf()!=='live')return '加診只能在異動班表進行。';
   if(!openNow(extraOpen[t.date.slice(0,7)]))return `${+t.date.slice(5,7)} 月還沒開放加診。`;
   if(P.role!=='assistant'&&t.pi!==FOLLOW)return `${P.label}只能排${ROLE[P.role]}。`;
-  if(new Date(`${t.date}T${(sh?.time||'00:00').split('-')[0]}:00`)<=new Date())return `${when}已經開始或過去了，不能加診。`;
+  if(shiftTooLate(t.date,t.sh))return `加診最遲要在該診開始前 ${SELF_LEAD_MIN} 分鐘，${when}已經不能加診了。`;
   if(getCell(t.wk,t.ck).some(a=>a.includes(me)))return `你在 ${when}已經有排班了。`;
   if(isTraining(me))return '教育中的助理不能自己加診，請洽排班管理者。';
   if(t.pi===FOLLOW){ // 跟診：要有醫師，且醫師這一診沒有休假
@@ -5559,6 +5559,9 @@ function selfExtraAdd(t){
   const d=parseYmd(t.date),sh=SHIFTS.find(z=>z.id===t.sh);
   toast(`已幫你加診：${md(d)} ${sh?.name||''} ${POS[t.pi].label}。`);
 }
+// 助理自己加診、換班的期限：最遲在該診開始前 10 分鐘
+const SELF_LEAD_MIN=10;
+function shiftTooLate(date,shId){const sh=SHIFTS.find(z=>z.id===shId);return new Date(`${date}T${(sh?.time||'00:00').split('-')[0]}:00`).getTime()-SELF_LEAD_MIN*60e3<=Date.now();}
 // ---------- 換班 ----------
 const swT=el=>{const pos=el.closest('[data-pos]');if(!pos||!el.dataset.item||el.dataset.item===GAP)return null;return {id:el.dataset.item,wk:el.dataset.wk,ck:el.dataset.ck,pi:Number(el.dataset.pi),date:pos.dataset.date,sh:pos.dataset.sh};};
 const swSame=(x,y)=>x&&y&&x.id===y.id&&x.wk===y.wk&&x.ck===y.ck;
@@ -5568,7 +5571,7 @@ function swapBase(t){
   if(schedViewOf()!=='live')return '換班只能在異動班表進行。';
   if(!openNow(swapOpen[t.date.slice(0,7)]))return `${+t.date.slice(5,7)} 月還沒開放換班。`;
   if(byId(t.id)?.role!=='assistant')return '只能和助理換班。';
-  const sh=SHIFTS.find(z=>z.id===t.sh);if(new Date(`${t.date}T${(sh?.time||'00:00').split('-')[0]}:00`)<=new Date())return '這一診已經開始或過去了。';
+  if(shiftTooLate(t.date,t.sh))return `換班最遲要在該診開始前 ${SELF_LEAD_MIN} 分鐘，這一診已經不能換了。`;
   if(isTraining(t.id)||getTeach(t.wk,t.ck).some(z=>z[0]===t.id||z[1]===t.id))return '有教育配對的診次不能換班，請洽排班管理者。';
   if(swapReqs.some(r=>r.status==='pending'&&(swSame(r.a,t)||swSame(r.b,t))))return '這一診已經有待確認的換班申請。';
   return '';
@@ -5641,7 +5644,7 @@ $('swapCard').addEventListener('click',e=>{
   const me=myStaffId();
   const ok=e.target.closest('[data-swok]');if(ok){const r=swapReqs.find(x=>x.id===ok.dataset.swok);if(!r||r.to!==me)return;
     const still=getCell(r.a.wk,r.a.ck)[r.a.pi]?.includes(r.a.id)&&getCell(r.b.wk,r.b.ck)[r.b.pi]?.includes(r.b.id);
-    const bad=!still?'班表已經變動，這個換班申請失效了。':!openNow(swapOpen[r.a.date.slice(0,7)])||!openNow(swapOpen[r.b.date.slice(0,7)])?'這個月已經停止開放換班。':swapProblem(r.a,r.b);
+    const bad=!still?'班表已經變動，這個換班申請失效了。':!openNow(swapOpen[r.a.date.slice(0,7)])||!openNow(swapOpen[r.b.date.slice(0,7)])?'這個月已經停止開放換班。':shiftTooLate(r.a.date,r.a.sh)||shiftTooLate(r.b.date,r.b.sh)?`換班最遲要在該診開始前 ${SELF_LEAD_MIN} 分鐘，這個換班申請已經過了期限。`:swapProblem(r.a,r.b);
     if(bad){store.swapReq(Object.assign({},r,{status:'void',doneAt:Date.now()}));toast(bad,'warn');return;}
     dialog(`<h3>同意換班？</h3><p>${esc(codeOf(r.from))} 的 <b>${swSlotTxt(r.a)}</b><br>⇄ 你的 <b>${swSlotTxt(r.b)}</b></p><p>同意後馬上換班，你會接手對方的崗位。</p>`,()=>{
       swapItems(r.a,r.b,true);const now=Date.now();store.swapReq(Object.assign({},r,{status:'accepted',doneAt:now}));
