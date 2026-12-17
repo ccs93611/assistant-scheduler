@@ -474,6 +474,7 @@ body.view-only #tab-leave form,body.view-only #tab-docleave form,body.view-only 
 .priv-grid{display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px 12px; margin-bottom:16px;}
 .priv-grid .wide{grid-column:1/-1;}
 .priv-grid input{width:100%;}
+.priv-grid .pv-same{margin-left:6px; padding:0 9px; font-size:.78rem; line-height:1.6; vertical-align:1px;}
 @media (max-width:480px){.priv-grid{grid-template-columns:1fr;}}
 .th-btn{border:1px solid var(--line); background:var(--panel); padding:3px 9px; font:inherit; font-size:.75rem; font-weight:500; color:var(--sub); display:inline-flex; gap:4px; align-items:center; border-radius:5px; cursor:pointer; white-space:nowrap;}
 .th-btn:hover{background:var(--slot); color:var(--ink);}
@@ -5756,7 +5757,8 @@ function undoAuto(){
 const PRIV_FIELDS=[
   {k:'idNumber',label:'身分證字號'},{k:'birthday',label:'生日',type:'date'},
   {k:'phone',label:'電話',type:'tel'},{k:'email',label:'E-mail',type:'email'},
-  {k:'address',label:'通訊地址',wide:true},
+  {k:'regAddress',label:'戶籍地址',wide:true},
+  {k:'address',label:'通訊地址',wide:true,same:'regAddress'}, // same：「同上」按鈕複製該欄的內容
   {k:'hireDate',label:'到職日期',type:'date'},{k:'resignDate',label:'離職日期',type:'date'},
 ];
 function seniority(hire,resign){
@@ -5804,7 +5806,7 @@ function openPrivate(s){
   if(!superOK()){toast('只有超級管理員可以查看個資。','warn');return;}
   const d=privateInfo[s.id]||{};const ro=canWrite?'':' disabled';
   dialog(`<h3>${esc(fullName(s))} 的個資</h3><p>只有超級管理員看得到，其他人看不到。</p>
-    <div class="priv-grid">${PRIV_FIELDS.map(f=>`<div class="field${f.wide?' wide':''}"><label for="pv-${f.k}">${f.label}</label><input id="pv-${f.k}" data-pv="${f.k}" type="${f.type||'text'}" value="${esc(d[f.k]||'')}"${ro}></div>`).join('')}
+    <div class="priv-grid">${PRIV_FIELDS.map(f=>`<div class="field${f.wide?' wide':''}"><label for="pv-${f.k}">${f.label}${f.same&&canWrite?` <button type="button" class="small pv-same" data-pvsame="${f.same}" data-pvto="${f.k}">同上</button>`:''}</label><input id="pv-${f.k}" data-pv="${f.k}" type="${f.type||'text'}" value="${esc(d[f.k]||'')}"${ro}></div>`).join('')}
     <div class="field"><span class="lb">總年資</span><div id="pvSen" style="padding-block:6px;font-weight:500">${seniority(d.hireDate,d.resignDate)}</div></div></div>`,
     ov=>{
       if(!canWrite)return;
@@ -5814,6 +5816,9 @@ function openPrivate(s){
     },canWrite?'儲存':'關閉',false,canWrite?'取消':null);
   const ov=document.querySelector('.overlay:last-of-type');ov.querySelector('.dialog').classList.add('wide');
   ov.addEventListener('input',e=>{if(e.target.dataset.pv==='hireDate'||e.target.dataset.pv==='resignDate')ov.querySelector('#pvSen').textContent=seniority(ov.querySelector('[data-pv=hireDate]').value,ov.querySelector('[data-pv=resignDate]').value);});
+  ov.addEventListener('click',e=>{const b=e.target.closest('[data-pvsame]');if(!b)return;e.preventDefault();
+    const src=ov.querySelector(`[data-pv="${b.dataset.pvsame}"]`).value.trim(),to=ov.querySelector(`[data-pv="${b.dataset.pvto}"]`);
+    if(!src){toast('請先填寫戶籍地址。','warn');return;}to.value=src;to.focus();});
   ov.querySelector('[data-pv]')?.focus();
 }
 function dialog(html,onOk,okLabel='確認',danger=false,cancelLabel='取消',onCancel=null){
