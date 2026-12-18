@@ -280,6 +280,17 @@ table.nh-table tr.nh-del td{background:var(--warn-soft);}
 .pal.ul{border-left-width:2px;border-bottom-width:2px;}.pal.ur{border-right-width:2px;border-bottom-width:2px;}
 .pal.ll{border-left-width:2px;border-top-width:2px;}.pal.lr{border-right-width:2px;border-top-width:2px;}
 .att-mute{color:var(--faint);}
+/* 打卡紀錄「對應」欄：班種標籤（顏色分早／午／晚／其他）＋上下班標籤（上班淺綠、下班米黃） */
+.mchip{display:inline-flex;align-items:center;gap:2px;padding:1px 8px;border-radius:999px;font-size:.82rem;font-weight:600;line-height:1.5;white-space:nowrap;vertical-align:middle;border:1.5px solid transparent;}
+.mchip.sh-day{background:#dcecfb;color:#2a5f8f;}
+.mchip.sh-eve{background:#c6d4f5;color:#263f78;}
+.mchip.sh-night{background:#e6e3f7;color:#4b3f99;}
+.mchip.sh-extra{background:#eee;color:#555;}
+.mchip.sh-none{background:transparent;color:var(--faint);border-color:var(--line);border-style:dashed;}
+.mchip.k-in{background:#d9efe0;color:#2f6b45;border-color:#9fcfae;}
+.mchip.k-out{background:#f5ecd7;color:#7a6236;border-color:#e0d0a8;}
+.mchip+.mchip{margin-left:4px;}
+.mchip-dim{opacity:.45;white-space:nowrap;}
 .note-at{font-size:.66rem; line-height:1.2; color:var(--faint); white-space:nowrap; margin-top:1px;} /* 請假列表備註的填寫時間 */
 /* 排休抽籤 */
 .lot-bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 20px;background:var(--accent-soft);border-radius:10px;padding:10px 14px;margin:0 0 12px;}
@@ -6013,21 +6024,24 @@ function punchHtml(p,editable){
 // 打卡紀錄：每筆打卡對應到哪一診（和出勤統計用同一套比對）
 function attLabels(mi){
   const m={},by={};
-  punches.forEach(p=>{if(!p.void&&p.sel?.sh==='extra')m[p.id]={t:`其他班種${p.sel.k==='in'?'上班':'下班'}${p.extraReason?`（原因：${esc(p.extraReason)}）`:''}`};});
+  punches.forEach(p=>{if(!p.void&&p.sel?.sh==='extra')m[p.id]={t:`其他班種${p.sel.k==='in'?'上班':'下班'}${p.extraReason?`（原因：${esc(p.extraReason)}）`:''}`,sid:'extra',sn:'其他',k:p.sel.k,note:p.extraReason?`原因：${esc(p.extraReason)}`:''};});
   punches.forEach(p=>{if(!p.void&&p.sel?.sh!=='extra')(by[p.staffId+'|'+p.date]=by[p.staffId+'|'+p.date]||[]).push(p);});
   Object.entries(by).forEach(([k,ps])=>{
     const [sid,dk]=k.split('|'),d=parseYmd(dk),r=attDay(sid,dk,ymd(mondayOf(d)),(d.getDay()+6)%7,ps);
     r.rows.forEach(x=>{
-      if(x.pin)m[x.pin.id]={t:`${x.sh.name}上班${x.pin.auto?'（接續）':''}`,bad:x.late?`遲到 ${x.late} 分${x.latePending?'（前一段加班審核中，核准後不算）':''}`:x.lateWaived?'<span class="att-ok">前一段加班已核准，不算遲到</span>':''};
-      if(x.pout)m[x.pout.id]={t:`${x.sh.name}下班`,bad:x.early?`早退 ${x.early} 分`:''};
+      if(x.pin)m[x.pin.id]={t:`${x.sh.name}上班${x.pin.auto?'（接續）':''}`,sid:x.sh.id,sn:x.sh.name,k:'in',note:x.pin.auto?'接續':'',bad:x.late?`遲到 ${x.late} 分${x.latePending?'（前一段加班審核中，核准後不算）':''}`:x.lateWaived?'<span class="att-ok">前一段加班已核准，不算遲到</span>':''};
+      if(x.pout)m[x.pout.id]={t:`${x.sh.name}下班`,sid:x.sh.id,sn:x.sh.name,k:'out',bad:x.early?`早退 ${x.early} 分`:''};
     });
     r.stray.forEach(p=>{
       const s=p.sel&&SHIFTS.find(x=>x.id===p.sel.sh),pick=s?`選了${s.name}${p.sel.k==='in'?'上班':'下班'}，`:'';
-      m[p.id]={t:!r.rows.length?`其他（${pick}當天沒有排班）`:s&&!r.rows.some(x=>x.sh.id===s.id)?`其他（${pick}但沒有排這一診）`:`其他（${pick?pick+'重複打卡':'重複或離診次太遠'}）`,other:true};
+      m[p.id]={t:!r.rows.length?`其他（${pick}當天沒有排班）`:s&&!r.rows.some(x=>x.sh.id===s.id)?`其他（${pick}但沒有排這一診）`:`其他（${pick?pick+'重複打卡':'重複或離診次太遠'}）`,other:true,psid:s?.id,psn:s?.name,pk:p.sel?.k,why:!r.rows.length?'當天沒有排班':s&&!r.rows.some(x=>x.sh.id===s.id)?'沒有排這一診':(pick?'重複打卡':'重複或離診次太遠')};
     });
   });
   return m;
 }
+// 「對應」欄的顯示：班種標籤＋上班/下班標籤；對不上的顯示虛線「未對應」＋原因
+const mapChips=L=>L.sn?`<span class="mchip sh-${esc(L.sid)}">${esc(L.sn)}</span><span class="mchip k-${L.k==='in'?'in':'out'}">${L.k==='in'?'▶ 上班':'■ 下班'}</span>${L.note?` <small class="att-mute">${L.note}</small>`:''}`
+  :L.other?`${L.psn?`<span class="mchip-dim"><span class="mchip sh-${esc(L.psid)}">${esc(L.psn)}</span><span class="mchip k-${L.pk==='in'?'in':'out'}">${L.pk==='in'?'▶ 上班':'■ 下班'}</span></span> `:''}<span class="mchip sh-none" title="這筆打卡沒有對應到班表上的任何一診">未對應</span> <small class="att-mute">${L.why||''}</small>`:L.t;
 let attLog={sid:'',date:'',showVoid:false,map:'',src:''};
 let attLogSort={key:'date',dir:-1}; // 打卡紀錄排序：預設最新的在最上面
 // 「對應」欄依班別順序排序（其他、已作廢排最後）
@@ -7104,7 +7118,7 @@ function renderAttLog(mi){
       const d=parseYmd(p.date),L=lab[p.id];
       const src=p.src==='manual'?`補登（${esc(p.by||'')}）${p.note?`<br><small class="att-mute">${esc(p.note)}</small>`:''}`:`${esc(p.devName||'打卡裝置')}${p.sim&&!showScore?` <small class="att-mute">相似度 ${p.sim}</small>`:''}${p.picked?`<br><small class="att-bad">手動選擇（辨識為 ${esc(fullName(byId(p.picked.from))||'?')}）</small>`:''}${p.review&&showScore?`<br><small class="${p.review.st==='bad'?'att-bad':'att-ok'}">已確認${p.review.st==='bad'?'異常':'正常'}（${esc(p.review.name||'')}）</small>`:''}`;
       const otTxt=p.ot&&!p.void?` <span class="${p.ot.status==='pending'?'att-bad':p.ot.status==='replaced'?'att-mute':'att-ok'}">加班 ${p.ot.status==='approved'?p.ot.approvedMin:p.ot.extra&&!p.ot.from?'?':p.ot.min} 分（${esc(otStatusText(p.ot))}）</span>`:'';
-      const map0=p.void?`<span class="att-mute">已作廢${p.voidNote?`：${esc(p.voidNote)}`:''}</span>`:L?`${L.other?`<span class="att-mute">${L.t}</span>`:L.t}${L.bad?` <span class="att-bad">${L.bad}</span>`:''}`:'';
+      const map0=p.void?`<span class="att-mute">已作廢${p.voidNote?`：${esc(p.voidNote)}`:''}</span>`:L?`${mapChips(L)}${L.bad?` <span class="att-bad">${L.bad}</span>`:''}`:'';
       const map=map0+otTxt;
       return `<tr${p.void?' class="att-mute"':''}><td style="white-space:nowrap">${d.getMonth()+1}/${d.getDate()}（${DAYS[(d.getDay()+6)%7]}）</td><td class="${p.void?'':''}" style="font-variant-numeric:tabular-nums">${p.void?`<s>${hhmm(p.ts)}</s>`:hhmm(p.ts)}</td>
         ${lowPerm()?'':`<td>${esc(fullName(byId(p.staffId)))}</td>`}<td>${map}</td><td>${src}</td>${showScore?faceCell(p)+scrCell(p):''}
