@@ -3584,7 +3584,7 @@ function renderLeaveStats(mi,list,lbl){
   const add=(sid,ty,d,n,day)=>{const x=(t[sid]=t[sid]||{})[ty]=(t[sid]?.[ty])||{d:0,n:0,days:[]};x.d+=d;x.n+=n;if(day)x.days.push(day);types.add(ty);};
   const dayTxt=(ds,extra)=>{const dt=parseYmd(ds);return {k:ds,t:`${md(dt)}（${DAYS[(dt.getDay()+6)%7]}）${extra?' '+extra:''}`};}; // 滑鼠移到數字上顯示請假日期
   const nf0=v=>String(Math.round(v*10)/10);
-  leaves.forEach(l=>{if(l.date<a||l.date>z||!ids.has(l.staffId))return;const n=(l.shifts||[]).length;if(!n)return;add(l.staffId,l.type||'其他',l.when==='after'?n:Math.min(n,PER_DAY),n,dayTxt(l.date,SHIFTS.filter(x=>l.shifts.includes(x.id)).map(x=>x.short).join('')));});
+  leaves.forEach(l=>{if(l.date<a||l.date>z||!ids.has(l.staffId))return;const n=(l.shifts||[]).length;if(!n)return;add(l.staffId,l.type||'其他',l.when==='after'?n:Math.min(n,PER_DAY),n,dayTxt(l.date,SHIFTS.every(x=>l.shifts.includes(x.id))?'全天':SHIFTS.filter(x=>l.shifts.includes(x.id)).map(x=>x.short).join('')));});
   familyCare.forEach(l=>{if(l.date<a||l.date>z||!ids.has(l.staffId))return;const h=Number(l.hours)||0;if(h)add(l.staffId,FC,h,0,dayTxt(l.date,nf0(h)+'小時'));});
   const order=[...$('lvType-assistant').options].map(o=>o.value);order.splice(order.indexOf('事假')+1,0,FC);
   const cols=[...types].sort((x,y)=>(order.indexOf(x)+1||99)-(order.indexOf(y)+1||99));
@@ -5779,7 +5779,7 @@ function openShiftLog(){
         :`<span style="white-space:nowrap"><b>${esc(codeOf(x.from))}</b> ${swSlotTxt(x.a)} ⇄ <b>${esc(codeOf(x.to))}</b> ${swSlotTxt(x.b)}</span><div class="att-mute" style="font-size:.72rem">${esc(codeOf(x.from))} 於 ${fmtAt(x.reqAt||x.at)} 提出，${esc(codeOf(x.to))} 同意</div>`;
       return `<tr><td style="white-space:nowrap">${fmtAt(x.at)}</td><td><span class="pill" style="${st}">${k}</span></td><td>${txt}</td></tr>`;}).join('')}</tbody></table></div>`:'<p class="att-mute">沒有紀錄。</p>';};
   dialog(`<h3>${esc(mi.label)} 加診換班日誌</h3><p class="desc" style="margin:0 0 8px">${canWrite?`${esc(mi.label)}助理自己加診與換班的紀錄（依加診／換班的診次日期）；要看其他月份，請先切換班表月份。`:`${esc(mi.label)}和你有關的加診與換班紀錄。`}</p><div id="slogBody">${body()}</div>`,()=>{},'關閉',false,null);
-  const ov=[...document.querySelectorAll('.overlay')].pop();ov.querySelector('.dialog').style.maxWidth='820px';ov.querySelector('[data-x]').remove();
+  const ov=[...document.querySelectorAll('.overlay')].pop();ov.querySelector('.dialog').style.maxWidth='820px';
 }
 // 換班申請卡片：本人看到自己提出的、別人找自己的；排班管理以上看到全部。已換班、已失效的不顯示（換班紀錄在「加診換班日誌」）
 function renderSwapCard(){
