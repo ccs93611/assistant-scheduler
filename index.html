@@ -2928,6 +2928,7 @@ function renderAll(){
     btn.innerHTML=vis.length===1?esc(vis[0].textContent):`${esc(g.dataset.grp)}${curName&&curName!==g.dataset.grp?'・'+esc(curName):''}${badge?`（${badge}）`:''}<span class="dd-car">▾</span>`;});
   ['schedule','docleave','leave','lottery','holidays','stats','duty','att','attrules','otrev','cscheck','implant','invis','devices','pay','payrules','perf','nathol','settings','rules','dutyrules'].forEach(t=>$('tab-'+t).hidden=t!==prefs.tab);
   if(prefs.tab==='leave'&&lastTabShown!=='leave'){pvSid=null;$('ylStaff').value='';} // 每次進入請假頁，個人假統計回到預設（看得到多人的管理者＝全部）
+  if(prefs.tab==='stats'&&lastTabShown!=='stats')statViewSel=null; // 重新進入工時頁：原始／異動回到預設
   lastTabShown=prefs.tab;
   const counts=monthCounts(mi);
   renderPool(counts,mi);
@@ -2935,7 +2936,7 @@ function renderAll(){
   if(prefs.tab==='leave') withOwnData(()=>renderLeave(mi,['assistant']));
   if(prefs.tab==='docleave') withOwnData(()=>renderLeave(mi,['doctor']));
   if(prefs.tab==='stats'){const r=statRange(mi);
-    if(statViewOf()==='orig')withWeeks(origWeeksFor(r),()=>renderStats(r,monthCounts(r)));
+    if(statViewOf(r)==='orig')withWeeks(origWeeksFor(r),()=>renderStats(r,monthCounts(r)));
     else renderStats(r,r.custom?monthCounts(r):counts);
     renderStatView(r);}
   if(prefs.tab==='settings') renderSettings();
@@ -2972,7 +2973,9 @@ function statRange(mi){
 }
 // ---- 工時統計：依原始班表或異動班表 ----
 // 原始班表＝定案時存下的 baselines[月份]；還沒定案的月份，目前的班表就是原始班表（也還沒有異動班表）
-const statViewOf=()=>prefs.statView==='orig'?'orig':'live';
+// 預設：期間內有已定案的月份（有異動班表）就看異動班表，否則看原始班表；手動切換只在同一個統計期間內有效，換月份、換期間或重新進入工時頁就回到預設
+let statViewSel=null; // {ym,v}
+const statViewOf=r=>{const ym=(r||statRange(monthInfo())).ym;if(statViewSel&&statViewSel.ym===ym)return statViewSel.v;statViewSel=null;const rr=r||statRange(monthInfo());return rr.dates.some(d=>baselines[d.key.slice(0,7)])?'live':'orig';};
 function origWeeksFor(r){ // 逐日取該月份的原始班表（跨月、整年統計也正確）
   const out={};
   r.dates.forEach(({key,wk,dow})=>{
@@ -2983,7 +2986,7 @@ function origWeeksFor(r){ // 逐日取該月份的原始班表（跨月、整年
 }
 function withWeeks(w,fn){const keep=weeks;weeks=w;try{fn();}finally{weeks=keep;}}
 function renderStatView(r){
-  const v=statViewOf();
+  const v=statViewOf(r);
   document.querySelectorAll('#statViewSeg [data-sview]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.sview===v)));
   const yms=[...new Set(r.dates.map(d=>d.key.slice(0,7)))],undone=yms.filter(ym=>!baselines[ym]);
   const n=$('statViewNote');
@@ -2992,7 +2995,7 @@ function renderStatView(r){
   n.hidden=false;
   n.textContent=v==='orig'?`${lab}還沒有定案，原始班表就是目前的班表。`:`${lab}還沒有定案，沒有異動班表；顯示的是目前的班表（原始班表）。`;
 }
-$('statViewSeg').addEventListener('click',e=>{const b=e.target.closest('[data-sview]');if(!b)return;prefs.statView=b.dataset.sview;savePrefs();renderAll();});
+$('statViewSeg').addEventListener('click',e=>{const b=e.target.closest('[data-sview]');if(!b)return;statViewSel={ym:statRange(monthInfo()).ym,v:b.dataset.sview};renderAll();});
 
 // 排班總超時（小時）＝單日超時＋加診數 × 3.5
 const schedOt=c=>(c?.ot||0)+(c?.extra||0)*3.5;
