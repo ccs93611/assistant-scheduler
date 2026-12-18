@@ -187,6 +187,8 @@ body.self-extra-on #weeks .pos .gap.sx-ok:hover{background:color-mix(in srgb,var
 .seg button{border:none; border-radius:0; padding:3px 10px; font-size:.74rem; background:var(--panel); color:var(--sub);}
 .seg button[aria-pressed="true"]{background:var(--accent); color:var(--accent-ink);}
 .seg button[data-mode="extra"][aria-pressed="true"]{background:var(--extra-bd); color:#fff;}
+/* 原始／異動班表切換：選中「異動班表」時用紅色（班表、工時都適用） */
+.seg button:is([data-view="live"],[data-sview="live"])[aria-pressed="true"]{background:var(--warn); color:#fff;}
 .chip .nm small{font-weight:400; color:var(--sub); margin-left:4px;}
 .chip .cnt{color:var(--sub); font-size:.66rem; white-space:nowrap;}
 .chip .cnt .ot4{color:var(--sub);}
