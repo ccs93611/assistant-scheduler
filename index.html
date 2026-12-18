@@ -614,6 +614,7 @@ table.list{border-collapse:collapse; width:100%; font-size:.85rem;}
 .scroll-x{overflow-x:auto;}
 /* 休假相關頁（助理請假、醫師請假、診所休診）：欄位依內容寬度往左集中，不平均撐滿；有操作按鈕（變更／刪除…）的表格，最後一欄吃掉剩下的寬度並靠右 */
 :is(#tab-leave,#tab-docleave,#tab-holidays) table.list{width:auto;}
+#lvStatTable{width:auto;} #lvStatTable th,#lvStatTable td{padding-left:14px;padding-right:14px;} #lvStatTable td:first-child{padding-right:28px;} /* 休假統計：欄位靠左排，不拉滿整個寬度 */
 :is(#tab-leave,#tab-docleave,#tab-holidays) table.list th,:is(#tab-leave,#tab-docleave,#tab-holidays) table.list td{white-space:nowrap; padding-right:22px;}
 :is(#tab-leave,#tab-docleave,#tab-holidays) table.list:has(tbody td:last-child button,thead th:last-child:empty){width:100%;}
 :is(#tab-leave,#tab-docleave,#tab-holidays) table.list:has(tbody td:last-child button,thead th:last-child:empty) :is(th,td):not(:last-child){width:1%;}
@@ -3579,10 +3580,10 @@ function renderStats(mi,counts){
 // 事前：請兩診以上算一天、一診算一診；事後：依實際診數；家庭照顧假以小時呈現（d＝小時，不併入天＋診）
 function renderLeaveStats(mi,list,lbl){
   $('lvStatTitle').textContent=`${lbl} 休假統計`;
-  const a=ymd(mi.first),z=ymd(mi.last),FC='家庭照顧假',t={},types=new Set();
+  const a=ymd(mi.first),z=ymd(mi.last),FC='家庭照顧假',t={},types=new Set(),ids=new Set(list.map(s=>s.id)); // 只統計表上的助理（醫師的「休假」等假別不列入）
   const add=(sid,ty,d,n)=>{const x=(t[sid]=t[sid]||{})[ty]=(t[sid]?.[ty])||{d:0,n:0};x.d+=d;x.n+=n;types.add(ty);};
-  leaves.forEach(l=>{if(l.date<a||l.date>z)return;const n=(l.shifts||[]).length;if(!n)return;add(l.staffId,l.type||'其他',l.when==='after'?n:Math.min(n,PER_DAY),n);});
-  familyCare.forEach(l=>{if(l.date<a||l.date>z)return;const h=Number(l.hours)||0;if(h)add(l.staffId,FC,h,0);});
+  leaves.forEach(l=>{if(l.date<a||l.date>z||!ids.has(l.staffId))return;const n=(l.shifts||[]).length;if(!n)return;add(l.staffId,l.type||'其他',l.when==='after'?n:Math.min(n,PER_DAY),n);});
+  familyCare.forEach(l=>{if(l.date<a||l.date>z||!ids.has(l.staffId))return;const h=Number(l.hours)||0;if(h)add(l.staffId,FC,h,0);});
   const order=[...$('lvType-assistant').options].map(o=>o.value);order.splice(order.indexOf('事假')+1,0,FC);
   const cols=[...types].sort((x,y)=>(order.indexOf(x)+1||99)-(order.indexOf(y)+1||99));
   const nf=v=>String(Math.round(v*10)/10);
