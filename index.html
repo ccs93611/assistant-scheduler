@@ -571,6 +571,7 @@ td.closed{background:repeating-linear-gradient(135deg,var(--slot) 0 6px,transpar
 .chip.gapchip.sel{box-shadow:0 0 0 2px var(--warn-soft);}
 .chip.gapchip b{display:none;}
 .gap.manual{position:relative; cursor:grab; background:var(--warn-soft);}
+.gap.ro{background:var(--warn-soft);} /* 沒有編輯權限（助理端）：缺口一律顯示實底，不分手動加開或系統缺人 */
 .gap.manual.hl{border-style:solid;}
 .gap:hover .rm,.gap:focus-within .rm{display:block;}
 .gap .rm{position:absolute; top:-7px; right:-5px; width:15px; height:15px; border-radius:50%; padding:0; line-height:13px; font-size:.62rem; border:1px solid var(--line); background:var(--panel); color:var(--sub); display:none;}
@@ -3182,7 +3183,7 @@ function renderWeeks(mi){
             body=L.order.map(id=>{if(!here.has(id)||tch.has(id))return '<div class="item ph" aria-hidden="true"></div>';const ls=[...tch].filter(([,t])=>t===id).map(([l])=>l);return ls.length?`<div class="dstack teach-group" title="${esc(codeOf(id))} 教育 ${esc(ls.map(codeOf).join('、'))}">${itemH(id)}${ls.map(l=>itemH(l,' learn',learnNote(l))).join('')}</div>`:itemH(id);}).join(''); // 有學員時，教育者與學員上下疊在同一欄
           }
           const miss=x.out?0:Math.max(0,need(pi)-here.size);gaps+=miss+man;
-          const items=body+`<div class="gap manual${selectedId===GAP?' hl':''}" draggable="${canWrite}" data-item="${GAP}" data-wk="${wk}" data-ck="${ck}" data-pi="${pi}" title="待補缺口：拖入人員即可補上">${canWrite?'<button class="rm" data-rm aria-label="移除缺口">×</button>':''}</div>`.repeat(man)+(p.role==='assistant'&&canWrite?`<div class="gap why" data-why="${wk}|${ck}|${pi}" title="缺人：點一下查看為什麼沒有排人"></div>`:'<div class="gap"></div>').repeat(miss)+'<div class="item ph" aria-hidden="true"></div>'.repeat(Math.max(0,L.extra-miss-man));
+          const items=body+(canWrite?`<div class="gap manual${selectedId===GAP?' hl':''}" draggable="${canWrite}" data-item="${GAP}" data-wk="${wk}" data-ck="${ck}" data-pi="${pi}" title="待補缺口：拖入人員即可補上">${canWrite?'<button class="rm" data-rm aria-label="移除缺口">×</button>':''}</div>`:'<div class="gap ro"></div>').repeat(man)+(p.role==='assistant'&&canWrite?`<div class="gap why" data-why="${wk}|${ck}|${pi}" title="缺人：點一下查看為什麼沒有排人"></div>`:`<div class="gap${canWrite?'':' ro'}"></div>`).repeat(miss)+'<div class="item ph" aria-hidden="true"></div>'.repeat(Math.max(0,L.extra-miss-man));
           return `<div class="pos${p.role==='doctor'?' doc':''}" data-pos data-wk="${wk}" data-ck="${ck}" data-pi="${pi}" data-date="${x.key}" data-sh="${sh.id}" tabindex="-1" title="${pi===FOLLOW?'跟診：先排醫師，助理拖到醫師下方':p.label+'（限'+ROLE[p.role]+'）'}"><div class="pos-label">${p.label}</div><div class="q-items">${items}</div></div>`;
         }).join('');
         return `<td class="slot${x.out?' out':''}"><div class="slot-grid">${cols}</div></td>`;
