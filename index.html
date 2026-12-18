@@ -5768,10 +5768,10 @@ function openShiftLog(){
   const body=()=>{const list=all.filter(x=>ymOf(x)===ym).sort((a,b)=>b.at-a.at);
     return list.length?`<div class="hol-scroll" style="max-height:60vh;overflow:auto"><table class="list"><thead><tr><th>時間</th><th>類型</th><th>內容</th></tr></thead><tbody>${list.map(x=>{const [k,st]=KIND[x.kind]||[x.kind,''];
       const txt=x.kind==='extra'?`<b>${esc(codeOf(x.sid))}</b> 自己加診：${swSlotTxt(Object.assign({pi:x.slot.pi},x.slot))}${x.slot.doc?`（跟 ${esc(codeOf(x.slot.doc))}）`:''}`
-        :`<b>${esc(codeOf(x.from))}</b> ${swSlotTxt(x.a)} ⇄ <b>${esc(codeOf(x.to))}</b> ${swSlotTxt(x.b)}<div class="att-mute" style="font-size:.72rem">${esc(codeOf(x.from))} 於 ${fmtAt(x.reqAt||x.at)} 提出，${esc(codeOf(x.to))} 同意</div>`;
+        :`<span style="white-space:nowrap"><b>${esc(codeOf(x.from))}</b> ${swSlotTxt(x.a)} ⇄ <b>${esc(codeOf(x.to))}</b> ${swSlotTxt(x.b)}</span><div class="att-mute" style="font-size:.72rem">${esc(codeOf(x.from))} 於 ${fmtAt(x.reqAt||x.at)} 提出，${esc(codeOf(x.to))} 同意</div>`;
       return `<tr><td style="white-space:nowrap">${fmtAt(x.at)}</td><td><span class="pill" style="${st}">${k}</span></td><td>${txt}</td></tr>`;}).join('')}</tbody></table></div>`:'<p class="att-mute">沒有紀錄。</p>';};
   dialog(`<h3>${esc(mi.label)} 加診換班日誌</h3><p class="desc" style="margin:0 0 8px">${canWrite?`${esc(mi.label)}助理自己加診與換班的紀錄（依加診／換班的診次日期）；要看其他月份，請先切換班表月份。`:`${esc(mi.label)}和你有關的加診與換班紀錄。`}</p><div id="slogBody">${body()}</div>`,()=>{},'關閉',false,null);
-  const ov=[...document.querySelectorAll('.overlay')].pop();ov.querySelector('.dialog').style.maxWidth='720px';ov.querySelector('[data-x]').remove();
+  const ov=[...document.querySelectorAll('.overlay')].pop();ov.querySelector('.dialog').style.maxWidth='820px';ov.querySelector('[data-x]').remove();
 }
 // 換班申請卡片：本人看到自己提出的、別人找自己的；排班管理以上看到全部
 function renderSwapCard(){
