@@ -614,7 +614,7 @@ table.list{border-collapse:collapse; width:100%; font-size:.85rem;}
 .scroll-x{overflow-x:auto;}
 /* 休假相關頁（助理請假、醫師請假、診所休診）：欄位依內容寬度往左集中，不平均撐滿；有操作按鈕（變更／刪除…）的表格，最後一欄吃掉剩下的寬度並靠右 */
 :is(#tab-leave,#tab-docleave,#tab-holidays) table.list{width:auto;}
-#lvStatTable{width:auto;} #lvStatTable th,#lvStatTable td{padding-left:14px;padding-right:14px;} #lvStatTable td:first-child{padding-right:28px;} /* 休假統計：欄位靠左排，不拉滿整個寬度 */
+#lvStatTable{width:auto;} #lvStatTable th,#lvStatTable td{padding-left:14px;padding-right:14px;} #lvStatTable td:first-child{padding-right:28px; white-space:nowrap;} #lvStatTable :is(th,td):nth-child(n+3){padding-left:42px;} /* 休假統計：欄位靠左排，不拉滿整個寬度；假別之間的間距加大 */
 :is(#tab-leave,#tab-docleave,#tab-holidays) table.list th,:is(#tab-leave,#tab-docleave,#tab-holidays) table.list td{white-space:nowrap; padding-right:22px;}
 :is(#tab-leave,#tab-docleave,#tab-holidays) table.list:has(tbody td:last-child button,thead th:last-child:empty){width:100%;}
 :is(#tab-leave,#tab-docleave,#tab-holidays) table.list:has(tbody td:last-child button,thead th:last-child:empty) :is(th,td):not(:last-child){width:1%;}
