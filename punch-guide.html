@@ -77,6 +77,7 @@ ol.steps>li::before{content:counter(s);position:absolute;left:0;top:5px;width:24
 table.rs{width:100%;border-collapse:collapse;font-size:.95rem}
 table.rs th,table.rs td{border-bottom:1px solid var(--line);padding:8px 6px;text-align:left;vertical-align:top}
 table.rs th{color:var(--sub);font-weight:600;font-size:.85rem}
+.rs8 td:first-child{white-space:nowrap;color:var(--sub)}
 .yes{color:var(--in);font-weight:700} .no2{color:var(--faint)}
 .grid2{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px}
 .mini{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px}
@@ -116,6 +117,7 @@ footer{color:var(--faint);font-size:.85rem;margin-top:30px;text-align:center}
   <a href="#s5"><span class="ico">🛎️</span>只有值班＋晚診</a>
   <a href="#s6"><span class="ico">🦷</span>醫師提前上診</a>
   <a href="#s7"><span class="ico">📋</span>開會、其他工作</a>
+  <a href="#s8"><span class="ico">🗓️</span>臨時來上整診</a>
   <a href="#reasons"><span class="ico">✅</span>加班事由與審核</a>
   <a href="#tips"><span class="ico">💡</span>小提醒</a>
 </div>
@@ -246,6 +248,31 @@ footer{color:var(--faint);font-size:.85rem;margin-top:30px;text-align:center}
     <li>事由選 <b>「開會」</b> → 直接送出（<b>不用選審核醫師</b>）</li>
   </ol>
   <p class="tip">📝 不是值班、開會、醫師延後或提前的工作，事由選 <b>「其他」</b>，並寫下做了什麼。<br>🔁 下班卡一定要申請；上班時選過的事由可以「沿用並送出」。</p>
+</div>
+
+<h2 id="s8"><span class="no">8</span>🗓️ 臨時來上整診（先打卡、後排班）</h2>
+<div class="card">
+  <p class="when">班表上沒有你這一診，臨時被叫來上整診，例如今天沒排晚診卻來上晚診。</p>
+  <div class="tl" data-tl='{"from":"17:30","to":"22:00","segs":[["18:00","21:30","晚診（還沒排）","extra"]],"pins":[["17:55","晚診 上班卡","in"],["21:30","晚診 下班卡","out"]],"ticks":["18:00","21:30"]}'></div>
+  <ol class="steps">
+    <li>照平常打 <span class="tag in">晚診 上班卡</span>，打卡機會提醒 <span class="tag ask">今天沒有排晚診，確定要打這張卡嗎？</span> → 按 <b>「確認打卡」</b></li>
+    <li>下班一樣打 <span class="tag out">晚診 下班卡</span> → 按 <b>「確認打卡」</b></li>
+    <li><b>告訴主管</b>，請主管把這一診補排進班表</li>
+  </ol>
+  <p class="tip">⚠️ 主管補排之前，這兩張卡在打卡紀錄會顯示「未對應」，<b>不算出勤、也不會算薪資</b>。補排之後會自動對應到這一診，不用重打。</p>
+  <p style="margin:12px 0 6px;font-weight:700">主管補排時，有兩種排法：</p>
+  <table class="rs rs8">
+    <thead><tr><th></th><th>① 排為「加診」</th><th>② 排為「一般診」</th></tr></thead>
+    <tbody>
+      <tr><td>適合</td><td>本來不用上、臨時<b>多上</b>的一診</td><td>本來就該上、只是班表<b>漏排</b>的一診</td></tr>
+      <tr><td>薪資</td><td><span class="yes">另外給加診薪資</span><br>3.5 小時 × 加班每分鐘金額</td><td><span class="no2">不另外給</span>（算在本俸裡）</td></tr>
+      <tr><td>出勤</td><td colspan="2">兩種都會算進出勤，照常算遲到、早退</td></tr>
+      <tr><td>補事假</td><td><span class="yes">算補診</span>（加診數 ≥ 事假診數才發出勤津貼）</td><td><span class="no2">不算補診</span></td></tr>
+      <tr><td>其他加給</td><td colspan="2">兩種都一樣：同一天上滿三班有 All班加給；國定假日有國定假日上班加給</td></tr>
+    </tbody>
+  </table>
+  <p class="ok">✅ 做到超過這一診的結束時間，打卡機不會問加班（因為打卡時還沒排班），請主管另外補登加班。</p>
+  <p class="tip">📋 只來一小段、不是整診（例如幫忙 1 小時），請改打 <b>其他班種</b> 上下班卡，看第 7 點。</p>
 </div>
 
 <h2 id="reasons"><span class="no">✓</span>加班事由與審核</h2>
