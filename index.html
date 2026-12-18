@@ -619,7 +619,7 @@ table.list{border-collapse:collapse; width:100%; font-size:.85rem;}
 :is(#tab-leave,#tab-docleave,#tab-holidays) table.list tbody tr:nth-child(even) td{background:color-mix(in srgb,var(--accent) 7%,var(--panel));}
 :is(#tab-leave,#tab-docleave,#tab-holidays) table.list tbody tr:hover td{background:var(--accent-soft);}
 /* 人員名單、薪資：滑鼠移到哪一列就把整列標淺綠（含固定欄），避免看錯行 */
-:is(#tab-settings,#tab-pay) table tbody tr:hover > td:not(.empty){background:var(--accent-soft)!important;}
+:is(#tab-settings,#tab-pay) table tbody tr:hover > td:not(.empty),:is(#attLog,#otTable,#otRevTable) tbody tr:hover > td:not(.empty){background:var(--accent-soft)!important;}
 :is(#tab-leave,#tab-docleave,#tab-holidays) table.list td.empty{white-space:normal; text-align:center!important;}
 /* 整月排假按鈕：月曆圖示在文字上方、高度撐滿整個表單列，比一般按鈕明顯 */
 .month-btn{display:inline-flex; flex-direction:column; justify-content:center; align-items:center; align-self:stretch; gap:4px; font-size:.95rem; font-weight:600; padding:6px 18px; border:1.5px solid var(--accent); color:var(--accent); background:var(--panel); border-radius:9px;}
@@ -7145,7 +7145,7 @@ function openPunchPhoto(id){
   const ov=document.querySelector('.overlay:last-of-type');
   // 主管看過照片後可以標記「確認正常」或「確認異常」（例如代打卡），記下確認的人與時間；再按一次同一個按鈕取消
   const mark=canWrite&&!lowPerm();
-  if(mark)ov.querySelector('[data-ok]').insertAdjacentHTML('beforebegin','<button type="button" data-phrev="ok"></button><button type="button" class="danger" data-phrev="bad"></button>');
+  if(mark)ov.querySelector('[data-ok]').insertAdjacentHTML('beforebegin','<button type="button" data-phrev="ok"></button><button type="button" class="danger" data-phrev="bad" style="margin-right:auto"></button>');
   let cur=null;
   const show=(np)=>{const p=np||punches.find(x=>x.id===ids[i]);if(!p)return;cur=p;ov.querySelector('#phBody').innerHTML=punchPhotoHtml(p);
     if(mark){const st=p.review?.st;ov.querySelector('[data-phrev="ok"]').textContent=st==='ok'?'取消確認正常':'確認正常';ov.querySelector('[data-phrev="bad"]').textContent=st==='bad'?'取消確認異常':'確認異常';}
