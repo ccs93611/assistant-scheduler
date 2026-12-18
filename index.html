@@ -5784,8 +5784,8 @@ function renderSwapCard(){
   const list=swapReqs.filter(r=>mine(r)&&r.status!=='accepted'&&r.status!=='void').sort((x,y)=>(x.status==='pending'?0:1)-(y.status==='pending'?0:1)||(y.at||0)-(x.at||0)).slice(0,20);
   box.hidden=!list.length||prefs.tab!=='schedule';if(box.hidden){box.innerHTML='';return;}
   const ST={pending:['warn','等待對方同意'],accepted:['','已換班'],rejected:['','對方已拒絕'],void:['','已失效']};
-  // 可以收起來（記在這台裝置）；有等你同意的申請（排班管理者：有待同意的申請）時，標題旁顯示紅色提醒
-  const fold=!!prefs.swapFold,waitN=list.filter(r=>r.status==='pending'&&(canWrite||r.to===me)).length;
+  // 預設收起，可以展開（記在這台裝置）；有等你同意的申請（排班管理者：有待同意的申請）時，標題旁顯示紅色提醒
+  const fold=prefs.swapFold!==false,waitN=list.filter(r=>r.status==='pending'&&(canWrite||r.to===me)).length;
   const badge=waitN?`<span class="pill warn" title="${canWrite?'有換班申請等待對方同意':'有人找你換班，請打開查看'}">${canWrite?`${waitN} 筆待同意`:`${waitN} 筆等你同意`}</span>`:'';
   box.innerHTML=`<div class="lv-title-row"><h2 style="margin:0;cursor:pointer" data-swfold>換班申請</h2>${badge}<button type="button" class="small" data-swfold style="margin-left:auto" aria-expanded="${!fold}">${fold?'▸ 展開':'▾ 收起'}</button></div>${fold?'':`<div class="hol-scroll"><table class="list"><tbody>${list.map(r=>{const [c,t]=ST[r.status]||['',r.status];
     const acts=r.status==='pending'?(r.to===me?`<button class="small primary" data-swok="${r.id}">同意</button> <button class="small danger" data-swno="${r.id}">拒絕</button>`:r.from===me||canWrite?`<button class="small" data-swdel="${r.id}">撤回</button>`:'')
@@ -5794,7 +5794,7 @@ function renderSwapCard(){
   box.querySelectorAll('.hol-scroll').forEach(w=>{w.style.overflowY='auto';limitRows(w,5);});
 }
 $('swapCard').addEventListener('click',e=>{
-  if(e.target.closest('[data-swfold]')){prefs.swapFold=!prefs.swapFold;savePrefs();renderSwapCard();return;}
+  if(e.target.closest('[data-swfold]')){prefs.swapFold=prefs.swapFold===false;savePrefs();renderSwapCard();return;}
   const me=myStaffId();
   const ok=e.target.closest('[data-swok]');if(ok){const r=swapReqs.find(x=>x.id===ok.dataset.swok);if(!r||r.to!==me)return;
     const still=getCell(r.a.wk,r.a.ck)[r.a.pi]?.includes(r.a.id)&&getCell(r.b.wk,r.b.ck)[r.b.pi]?.includes(r.b.id);
