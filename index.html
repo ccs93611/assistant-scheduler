@@ -556,7 +556,7 @@ td.closed{background:repeating-linear-gradient(135deg,var(--slot) 0 6px,transpar
 .item.asst,.pos.doc .item.asst{background:var(--chip); border-color:var(--chip); color:var(--ink);} /* 與左方助理名單相同的綠色 */
 #weeks .item.asst{font-size:.74rem; line-height:.696rem;} /* 班表裡助理代號字放大，行高固定為原本的 .58rem×1.2，外框大小不變 */
 .item.asst.extra,.pos.doc .item.asst.extra{background:var(--extra); border-color:var(--extra); color:var(--extra-ink);} /* 加診 */
-/* 異動班表：事後請假以紅色斜線劃掉（保留原本顏色） */
+/* 異動班表：後請以紅色斜線劃掉（保留原本顏色） */
 .item.slashed::after{content:''; position:absolute; inset:0; pointer-events:none; border-radius:inherit;
   background:linear-gradient(to top right,transparent calc(50% - .75px),var(--warn) calc(50% - .75px),var(--warn) calc(50% + .75px),transparent calc(50% + .75px));}
 .slot-grid .pos .item.onleave{border-color:var(--warn); color:var(--warn); background:var(--warn-soft);} /* 當班已請假：紅色，不加刪除線 */
@@ -634,8 +634,8 @@ table.list{border-collapse:collapse; width:100%; font-size:.85rem;}
 /* 登記表單：綠色粗框＋頂端綠色標題列「＋ 新增登記」，和下方的紀錄／統計表明顯分開 */
 :is(#tab-leave,#tab-docleave,#tab-holidays) form.form-row{flex-wrap:wrap; background:color-mix(in srgb,var(--accent) 9%,var(--panel)); border:2px solid color-mix(in srgb,var(--accent) 72%,#fff); border-radius:12px; padding:0 14px 14px; overflow:hidden; box-shadow:0 2px 8px color-mix(in srgb,var(--accent) 18%,transparent);}
 :is(#tab-leave,#tab-docleave,#tab-holidays) form.form-row::before{content:'＋ 新增登記'; flex-basis:calc(100% + 28px); margin:0 -14px 2px; padding:7px 14px; background:color-mix(in srgb,var(--accent) 72%,#fff); color:var(--accent-ink); font-size:.9rem; font-weight:700; letter-spacing:.05em;}
-:is(#tab-leave) form.form-row[data-when="before"]::before{content:'＋ 新增登記（事前）';}
-:is(#tab-leave) form.form-row[data-when="after"]::before{content:'＋ 新增登記（事後）';}
+:is(#tab-leave) form.form-row[data-when="before"]::before{content:'＋ 新增登記（預請）';}
+:is(#tab-leave) form.form-row[data-when="after"]::before{content:'＋ 新增登記（後請）';}
 
 .tiles{display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:12px;}
 .tile{background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:14px 16px;}
@@ -967,9 +967,9 @@ body.gated .shell{display:none;}
 .lv-head #lvTypePermBtn{margin-left:auto;}
 .lv-head .seg button{padding:5px 14px; font-size:.82rem;}
 #lvWhenSeg [data-when="after"][aria-pressed="true"],.seg button[data-rqwhen="after"][aria-pressed="true"],.seg button[data-mrwhen="after"][aria-pressed="true"]{background:var(--warn); color:#fff;}
-.seg button[data-rqwhen="fc"][aria-pressed="true"]{background:#2F6FB0; color:#fff;} /* 家庭照顧假：藍色 */ /* 事後：紅色；事前維持綠色 */
+.seg button[data-rqwhen="fc"][aria-pressed="true"]{background:#2F6FB0; color:#fff;} /* 家庭照顧假：藍色 */ /* 後請：紅色；預請維持綠色 */
 .ml-after{color:var(--warn);}
-.ml-before{color:var(--accent);} /* 與「事前」按鈕相同的綠色 */
+.ml-before{color:var(--accent);} /* 與「預請」按鈕相同的綠色 */
 #lvPane-before[hidden],#lvPane-after[hidden]{display:none;}
 .list tr.faded .pill{background:var(--slot); color:var(--faint); border-color:transparent;}
 .pay-table td:first-child,.pay-table td.num{white-space:nowrap;}
@@ -1165,9 +1165,9 @@ body.gated .shell{display:none;}
         <div class="card pf-missing" id="pfMissingCard" hidden></div>
         <div class="card" id="lvReqCard" hidden></div>
         <div class="card" id="lvCard">
-          <div class="lv-head"><h2 id="lvRegTitle">請假登記</h2><span class="seg" id="lvWhenSeg" role="group" aria-label="事前或事後"><button type="button" data-when="before" aria-pressed="true">事前</button><button type="button" data-when="after" aria-pressed="false">事後</button></span><button type="button" class="small" id="lvTypePermBtn" hidden>請假種類權限設定</button></div>
+          <div class="lv-head"><h2 id="lvRegTitle">請假登記</h2><span class="seg" id="lvWhenSeg" role="group" aria-label="預請或後請"><button type="button" data-when="before" aria-pressed="true">預請</button><button type="button" data-when="after" aria-pressed="false">後請</button></span><button type="button" class="small" id="lvTypePermBtn" hidden>請假種類權限設定</button></div>
           <div id="lvPane-before">
-          <p class="desc">事先安排的請假。自動排班會避開這些時段；已經排進去的會在班表上標紅。下方列表同時以淺灰色顯示事後補登的請假，方便對照。</p>
+          <p class="desc">預請的假。自動排班會避開這些時段；已經排進去的會在班表上標紅。下方列表同時以淺灰色顯示後請的假，方便對照。</p>
           <form class="form-row leave-form" data-role="assistant" data-when="before" style="margin-bottom:16px">
             <div class="field"><label for="lvStaff-assistant">助理</label><select id="lvStaff-assistant" data-n="staff" required></select></div>
             <div class="field"><label for="lvFrom-assistant">開始日期</label><input type="date" id="lvFrom-assistant" data-n="from"></div>
@@ -1190,7 +1190,7 @@ body.gated .shell{display:none;}
           <p class="hint" id="leaveHint-assistant" hidden>上下捲動可查看其他請假日期。</p>
           </div>
           <div id="lvPane-after" hidden>
-          <p class="desc">事後補登的請假（例如臨時病假）。下方列表同時以淺灰色顯示事前登記的請假，方便對照；事前的紀錄請切換到「事前」修改。</p>
+          <p class="desc">後請的假（例如臨時病假）。下方列表同時以淺灰色顯示預請的假，方便對照；預請的紀錄請切換到「預請」修改。</p>
           <form class="form-row leave-form" data-role="assistant" data-when="after" style="margin-bottom:16px">
             <div class="field"><label for="lvStaff-after">助理</label><select id="lvStaff-after" data-n="staff" required></select></div>
             <div class="field"><label for="lvFrom-after">開始日期</label><input type="date" id="lvFrom-after" data-n="from"></div>
@@ -1235,13 +1235,13 @@ body.gated .shell{display:none;}
         </div>
         <div class="card">
           <div class="lv-title-row"><h2 id="yearLeaveTitle" style="margin:0">年度累計型假統計</h2><span class="lv-range" id="ylRange" data-lvrange="yl"></span></div>
-          <p class="desc">以日曆年計算；事前請假一天算一天，事後補登兩診算一天。事假每年上限 14 天（家庭照顧假 3.5 小時算一診，與事假合計）、病假 30 天、生理假 3 天；生理假第 4 天起視同病假，計入病假天數並套用病假的扣薪規則。</p>
+          <p class="desc">以日曆年計算；預請一天算一天，後請兩診算一天。事假每年上限 14 天（家庭照顧假 3.5 小時算一診，與事假合計）、病假 30 天、生理假 3 天；生理假第 4 天起視同病假，計入病假天數並套用病假的扣薪規則。</p>
           <div class="field" id="ylPick" style="max-width:220px;margin-bottom:10px"><label for="ylStaff">助理代號</label><select id="ylStaff"></select></div>
           <div class="scroll-x"><table class="list" id="yearLeaveTable"></table></div>
         </div>
         <div class="card" id="pvCard">
           <h2>個人假統計</h2>
-          <p class="desc">特休依到職日起算，每滿一年重新計算。婚假、喪假、產檢假、產假、流產產假、育嬰假在「請假登記」選這些假別時，系統會詢問事件日期（結婚登記日、死亡日、預產期等），才算出可請天數與期限；產假、流產產假、育嬰假會自動把整段期間（含假日）排入全天請假。特休以小時計：額度＝天數 × 8 小時，請整天扣 7 小時（事後補登單診扣 3.5 小時）；婚假、喪假、產檢假有請假的那天算 1 天。</p>
+          <p class="desc">特休依到職日起算，每滿一年重新計算。婚假、喪假、產檢假、產假、流產產假、育嬰假在「請假登記」選這些假別時，系統會詢問事件日期（結婚登記日、死亡日、預產期等），才算出可請天數與期限；產假、流產產假、育嬰假會自動把整段期間（含假日）排入全天請假。特休以小時計：額度＝天數 × 8 小時，請整天扣 7 小時（後請單診扣 3.5 小時）；婚假、喪假、產檢假有請假的那天算 1 天。</p>
           <div class="form-row" style="margin-bottom:12px">
             <div class="field" id="pvPick"><label for="pvStaff">助理</label><select id="pvStaff"></select></div>
           </div>
@@ -1315,12 +1315,12 @@ body.gated .shell{display:none;}
         <div class="card">
           <div class="lv-title-row"><h2 id="statsTitle" style="margin:0">本月工時</h2><span class="lv-range" id="stRange"></span><span class="seg" id="statViewSeg" role="group" aria-label="依原始或異動班表統計"><button type="button" data-sview="orig">原始班表</button><button type="button" data-sview="live">異動班表</button></span></div>
           <p class="hint" id="statViewNote" style="margin:4px 0 0" hidden></p>
-          <p class="desc">只統計助理。「早+晚」「全天班」是同一天上這些班的天數；「主櫃」「跟診」「流動」是本月擔任該崗位的班數。「基本工時」只算基本診次（加診不計），每班 3.5 小時；助理同一天早、午、晚三班都是基本診時，當日計 10 小時；同一天上滿三班（含加診）另計單日超時 0.5 小時。「合理工時」＝可排班天數 × 8 小時；可排班天數＝期間天數－週日－診所休診日－非營業日－事前請假的日子，事後請假不影響。只計算統計期間內的日期；「加診數」是班表中以「加診」排入的診數；「排班總超時」＝單日超時＋加診數 × 3.5 小時。</p>
+          <p class="desc">只統計助理。「早+晚」「全天班」是同一天上這些班的天數；「主櫃」「跟診」「流動」是本月擔任該崗位的班數。「基本工時」只算基本診次（加診不計），每班 3.5 小時；助理同一天早、午、晚三班都是基本診時，當日計 10 小時；同一天上滿三班（含加診）另計單日超時 0.5 小時。「合理工時」＝可排班天數 × 8 小時；可排班天數＝期間天數－週日－診所休診日－非營業日－預請的日子，後請不影響。只計算統計期間內的日期；「加診數」是班表中以「加診」排入的診數；「排班總超時」＝單日超時＋加診數 × 3.5 小時。</p>
           <div class="scroll-x"><table class="list" id="statsTable"></table></div>
         </div>
         <div class="card">
           <div class="lv-title-row"><h2 id="lvStatTitle" style="margin:0">休假統計</h2></div>
-          <p class="desc">依上方統計期間，統計每位助理各假別的休假（只列出期間內有人請過的假別），以「天＋診」表示，兩診合計為一天。事前請一整天算一天、只請一診算一診；事後補登依實際診數；家庭照顧假以小時呈現。滑鼠移到數字上可以看請假日期。</p>
+          <p class="desc">依上方統計期間，統計每位助理各假別的休假（只列出期間內有人請過的假別），以「天＋診」表示，兩診合計為一天。預請一整天算一天、只請一診算一診；後請依實際診數；家庭照顧假以小時呈現。滑鼠移到數字上可以看請假日期。</p>
           <div class="scroll-x"><table class="list" id="lvStatTable"></table></div>
         </div>
       </div>
@@ -1583,7 +1583,7 @@ body.gated .shell{display:none;}
             <div class="field" style="width:190px"><label for="maxDN">助理每月早+晚上限</label><input id="maxDN" type="number" min="0" max="31"></div>
           </div>
           <div class="field" style="margin-bottom:16px"><span class="lb">健保只排這些助理（點名字切換；都不選代表不限制）</span><div class="excl-list" id="nhOnlyRow"></div></div>
-          <div class="banner" style="margin:0 0 18px">自動排班另外遵守：助理當月工時以合理工時為上限並盡量排滿（合理工時＝可排班天數×8；可排班天數＝當月天數－週日－診所休診日－非營業日－事前請假的日子），超過的部分計為加班，最多不超過上方「超時上限」。全天班、早+晚與總晚班次數會盡量平均分配。同一醫師同一天盡量由同一位助理跟診。手動排班不受這些限制。</div>
+          <div class="banner" style="margin:0 0 18px">自動排班另外遵守：助理當月工時以合理工時為上限並盡量排滿（合理工時＝可排班天數×8；可排班天數＝當月天數－週日－診所休診日－非營業日－預請的日子），超過的部分計為加班，最多不超過上方「超時上限」。全天班、早+晚與總晚班次數會盡量平均分配。同一醫師同一天盡量由同一位助理跟診。手動排班不受這些限制。</div>
           <div class="lb" style="font-size:.72rem;color:var(--sub);margin-bottom:4px">營業時段（打勾＝營業時段；取消勾選＝非營業時段，不排班）</div>
           <div class="scroll-x"><table class="matrix" id="openMatrix"></table></div>
         </div>
@@ -1997,10 +1997,10 @@ function renderProofTable(){
     <p class="hint">請假後可以在請假列表或申請清單按「⚠ 未附證明」上傳照片或 PDF；也可以把紙本交給管理者，由管理者勾選「已收到紙本證明」。</p></details>
     ${canWrite?`<div class="pf-keep">證明檔案保存 <input type="number" min="0" step="1" id="proofKeep" value="${proofKeepMonths()}"> 個月 <small class="att-mute">（填 0 ＝永久保存；預設 24 個月，以請假最後一天起算，到期自動刪除）</small></div>`:''}`;
 }
-let reqWhen='before'; // 助理請假審核：事前／事後分開看（醫師沒有事前事後之分）
+let reqWhen='before'; // 助理請假審核：預請／後請分開看（醫師的預請／後請依定案時間自動判斷，不分開看）
 const reqWhenOk=(r,role)=>role!=='assistant'||whenOf(r)===reqWhen;
-// fcN：有傳入時多一個「家庭照顧假」按鈕（請假審核卡片用；整月審核只有事前／事後）
-const reqWhenSeg=(list,attr,fcN)=>{const n=w=>w==='fc'?fcN:list.filter(r=>whenOf(r)===w).length;return `<span class="seg" role="group" aria-label="事前、事後或家庭照顧假">${[['before','事前'],['after','事後'],...(fcN!=null?[['fc','家庭照顧假']]:[])].map(([w,lb])=>`<button type="button" ${attr}="${w}" aria-pressed="${reqWhen===w}">${lb}${n(w)?`（${n(w)}）`:''}</button>`).join('')}</span>`;};
+// fcN：有傳入時多一個「家庭照顧假」按鈕（請假審核卡片用；整月審核只有預請／後請）
+const reqWhenSeg=(list,attr,fcN)=>{const n=w=>w==='fc'?fcN:list.filter(r=>whenOf(r)===w).length;return `<span class="seg" role="group" aria-label="預請、後請或家庭照顧假">${[['before','預請'],['after','後請'],...(fcN!=null?[['fc','家庭照顧假']]:[])].map(([w,lb])=>`<button type="button" ${attr}="${w}" aria-pressed="${reqWhen===w}">${lb}${n(w)?`（${n(w)}）`:''}</button>`).join('')}</span>`;};
 const reqFilter={assistant:{},doctor:{}}; // 審核表頭的篩選：date（年月）、sid、kind、sh、type
 const reqShTxt=r=>(r.shifts||[]).length===SHIFTS.length?'全天':SHIFTS.filter(s=>(r.shifts||[]).includes(s.id)).map(s=>s.short).join('');
 const reqPass=(r,f)=>(!f.date||r.date.slice(0,7)===f.date)&&(!f.sid||r.staffId===f.sid)&&(!f.kind||(r.kind||'add')===f.kind)&&(!f.sh||reqShTxt(r)===f.sh)&&(!f.type||r.type===f.type);
@@ -2020,7 +2020,7 @@ function renderLeaveReqs(role){
   const shTxt=reqShTxt;
   const dl=r=>{const d=parseYmd(r.date);return `${md(d)}（${DAYS[(d.getDay()+6)%7]}）`;};
   const who=canWrite; // 管理者才顯示人員欄
-  const row=(r,acts)=>`<tr data-rqid="${r.id}"><td>${dl(r)}</td>${who?`<td>${esc(fullName(byId(r.staffId)))}</td>`:''}<td><span class="pill${r.kind==='cancel'?' warn':''}">${KIND[r.kind]||'新增'}</span></td><td>${shTxt(r)}</td><td>${r.type?`<span class="pill" style="${leaveTagStyle(r.type)}">${esc(r.type)}</span>`:''}${whenOf(r)==='after'?' <small class="att-mute">事後</small>':''}${r.type==='婚假'&&r.kind!=='cancel'&&marriageLate(r.staffId,r.date)?'<div class="att-bad" style="font-size:.72rem">⚠ 超過結婚登記日 3 個月，需經公司同意</div>':''}${LEAVE_PROOF[r.type]&&r.kind!=='cancel'&&role!=='doctor'?`<div class="lr-proof" title="${esc(LEAVE_PROOF[r.type].note)}">📎 ${esc(LEAVE_PROOF[r.type].doc)}</div>`:''}${r.kind!=='cancel'&&role!=='doctor'?proofBadge(r.staffId,r.date,r.type):''}</td><td>${esc(r.note||'')}${r.status==='rejected'?`<div class="att-bad">由 ${esc(r.reviewerName||'管理者')} 退回${r.reason?'：'+esc(r.reason):''}</div>`:''}</td><td class="att-mute">${r.reqAt?fmtAt(r.reqAt):''}</td><td class="lr-acts">${acts(r)}</td></tr>`;
+  const row=(r,acts)=>`<tr data-rqid="${r.id}"><td>${dl(r)}</td>${who?`<td>${esc(fullName(byId(r.staffId)))}</td>`:''}<td><span class="pill${r.kind==='cancel'?' warn':''}">${KIND[r.kind]||'新增'}</span></td><td>${shTxt(r)}</td><td>${r.type?`<span class="pill" style="${leaveTagStyle(r.type)}">${esc(r.type)}</span>`:''}${whenOf(r)==='after'?' <small class="att-mute">後請</small>':''}${r.type==='婚假'&&r.kind!=='cancel'&&marriageLate(r.staffId,r.date)?'<div class="att-bad" style="font-size:.72rem">⚠ 超過結婚登記日 3 個月，需經公司同意</div>':''}${LEAVE_PROOF[r.type]&&r.kind!=='cancel'&&role!=='doctor'?`<div class="lr-proof" title="${esc(LEAVE_PROOF[r.type].note)}">📎 ${esc(LEAVE_PROOF[r.type].doc)}</div>`:''}${r.kind!=='cancel'&&role!=='doctor'?proofBadge(r.staffId,r.date,r.type):''}</td><td>${esc(r.note||'')}${r.status==='rejected'?`<div class="att-bad">由 ${esc(r.reviewerName||'管理者')} 退回${r.reason?'：'+esc(r.reason):''}</div>`:''}</td><td class="att-mute">${r.reqAt?fmtAt(r.reqAt):''}</td><td class="lr-acts">${acts(r)}</td></tr>`;
   // 表頭的日期、人員、申請、班別、假別可以下拉選擇篩選
   const src=[...allPend,...allRej],uniq=a=>[...new Set(a)];
   const sel=(k,lb,opts)=>`<select class="rq-filter${f[k]?' on':''}" data-rqf="${k}"><option value="">${lb}</option>${opts.map(([v,t])=>`<option value="${esc(v)}"${f[k]===v?' selected':''}>${esc(t)}</option>`).join('')}</select>`;
@@ -2032,7 +2032,7 @@ function renderLeaveReqs(role){
   const filtered=Object.values(f).some(Boolean);
   box.innerHTML=`<div class="lv-title-row"><h2 style="margin:0">${canWrite?word+'審核':'我的'+word+'申請'}</h2>${role==='assistant'?reqWhenSeg(basePend,'data-rqwhen',fcP.length):''}${allPend.length?`<span class="pill warn">待審 ${filtered?`${pend.length}／${allPend.length}`:allPend.length} 筆</span>`:''}<span style="flex:1"></span>${canWrite&&allPend.length?'<button class="small" data-lrmonth>整月審核</button> ':''}${canWrite&&pend.length>1?`<button class="small primary" data-lrall>${filtered?`核准篩選的 ${pend.length} 筆`:'全部核准'}</button>`:''}</div>
     <p class="desc">${canWrite?`${ROLE[role]}自己送出的${word}（新增、修改、取消）核准後才會生效；退回時可以填寫原因。`:viewOnly()?`這些是你送出的${word}申請，管理者核准後才會生效。你目前的權限是僅檢視，無法撤回或刪除，如需修改請洽診所管理者。`:`你送出的${word}要等管理者核准才會生效，核准前可以撤回。被退回的申請可以刪除。`}</p>
-    ${allPend.length?`<div class="hol-scroll"><table class="list">${head}<tbody>${pend.length?'':`<tr><td colspan="${who?8:7}" class="att-mute">沒有符合篩選的申請。</td></tr>`}${pend.map(r=>row(r,r=>canWrite?`<button class="small primary" data-lrok="${r.id}">核准</button> <button class="small danger" data-lrno="${r.id}">退回</button>`:viewOnly()?'':`<button class="small" data-lrdel="${r.id}">撤回</button>`)).join('')}</tbody></table></div>`:`<p class="att-mute">沒有待審核的${role==='assistant'?(reqWhen==='after'?'事後':'事前'):''}${word}。</p>`}
+    ${allPend.length?`<div class="hol-scroll"><table class="list">${head}<tbody>${pend.length?'':`<tr><td colspan="${who?8:7}" class="att-mute">沒有符合篩選的申請。</td></tr>`}${pend.map(r=>row(r,r=>canWrite?`<button class="small primary" data-lrok="${r.id}">核准</button> <button class="small danger" data-lrno="${r.id}">退回</button>`:viewOnly()?'':`<button class="small" data-lrdel="${r.id}">撤回</button>`)).join('')}</tbody></table></div>`:`<p class="att-mute">沒有待審核的${role==='assistant'?(reqWhen==='after'?'後請':'預請'):''}${word}。</p>`}
     ${allRej.length?`<h4 style="margin:14px 0 6px">被退回的申請</h4><div class="hol-scroll"><table class="list">${head}<tbody>${rej.map(r=>row(r,r=>viewOnly()?'':`<button class="small" data-lrdel="${r.id}">刪除</button>`)).join('')}</tbody></table></div>`:''}`;
   // 一次最多顯示 10 列，其餘上下捲動
   box.querySelectorAll('.hol-scroll').forEach(w=>{w.style.overflowY='auto';limitRows(w,10);});
@@ -2073,7 +2073,7 @@ function reqApprove(r){
   const one=()=>{store.reviewLeave(r.id,true);toast(`已核准 ${codeOf(r.staffId)} ${r.date.slice(5).replace('-','/')} 的請假申請。`);leaveGapAsk([r]);};
   askBatch(r,'核准',one,async all=>{for(const x of all)await store.reviewLeave(x.id,true);toast(`已核准${r.kind==='cancel'?'取消':''} ${codeOf(r.staffId)} 的${r.type||'請假'} ${all.length} 筆。`);leaveGapAsk(all);});
 }
-// 事後請假核准後：請假的助理在那幾班已經排在（異動）班表上時，詢問要不要在同崗位新增待補缺口
+// 後請核准後：請假的助理在那幾班已經排在（異動）班表上時，詢問要不要在同崗位新增待補缺口
 function leaveGapAsk(rs){
   if(!canWrite)return;const today=ymd(new Date()),hits=[];
   rs.filter(r=>r.kind!=='cancel'&&whenOf(r)==='after'&&r.date>=today&&byId(r.staffId)?.role==='assistant').forEach(r=>{
@@ -2081,11 +2081,11 @@ function leaveGapAsk(rs){
     SHIFTS.filter(sh=>(r.shifts||[]).includes(sh.id)).forEach(sh=>{const ck=dow+'_'+sh.id,pi=getCell(wk,ck).findIndex(a=>a.includes(r.staffId));if(pi>=0)hits.push({id:r.staffId,wk,ck,pi,date:r.date,d,dow,sh});});});
   if(!hits.length)return;
   const li=hits.map(h=>`<li>${md(h.d)}（${DAYS[h.dow]}）${esc(h.sh.name)}・${esc(POS[h.pi].label)}：${esc(fullName(byId(h.id)))}</li>`).join('');
-  setTimeout(()=>dialog(`<h3>要在班表新增缺口嗎？</h3><p>這是事後請假，請假的人已經排在班表上：</p><ul>${li}</ul><p class="hint">新增缺口會在同一個崗位多一個待補的缺口（異動班表），方便找人補班；原本的助理保留，以斜線劃掉表示請假。</p>`,()=>{
+  setTimeout(()=>dialog(`<h3>要在班表新增缺口嗎？</h3><p>這是後請，請假的人已經排在班表上：</p><ul>${li}</ul><p class="hint">新增缺口會在同一個崗位多一個待補的缺口（異動班表），方便找人補班；原本的助理保留，以斜線劃掉表示請假。</p>`,()=>{
     const P={};
     hits.forEach(h=>{const p=P[h.wk]=P[h.wk]||{},id=h.id;
       const a=p[h.ck]||getCell(h.wk,h.ck),pi=a.findIndex(z=>z.includes(id));if(pi<0)return;
-      a[pi].push(GAP);p[h.ck]=a;}); // 原本的助理保留（異動班表上事後請假會以斜線劃掉），同崗位多一個缺口
+      a[pi].push(GAP);p[h.ck]=a;}); // 原本的助理保留（異動班表上後請會以斜線劃掉），同崗位多一個缺口
     Object.entries(P).forEach(([wk,patch])=>store.cells(wk,patch));
     toast(`已新增 ${hits.length} 個缺口。`);
   },'新增缺口',false,'不用'),0);
@@ -2124,7 +2124,7 @@ function openMonthReview(role){
   const paint=()=>{
     const mi=monthInfo(off),inMonth=new Set(mi.dates.map(x=>x.key)),ym=ymd(mi.first).slice(0,7),ps=pendAll();
     const mine=ps.filter(r=>r.date.startsWith(ym));
-    q('#mrTitle').textContent=`${mi.label} ${doc?'醫師請假':`助理請假（${reqWhen==='after'?'事後':'事前'}）`}整月審核`;
+    q('#mrTitle').textContent=`${mi.label} ${doc?'醫師請假':`助理請假（${reqWhen==='after'?'後請':'預請'}）`}整月審核`;
     if(!doc)q('#mrWhen').innerHTML=reqWhenSeg(leaveReqs.filter(r=>r.status==='pending'&&byId(r.staffId)?.role===role),'data-mrwhen');
     q('[data-mrall]').textContent=`核准本月全部（${mine.length} 筆）`;q('[data-mrall]').disabled=!mine.length;
     // 有待審申請的月份，點一下跳過去
@@ -2157,7 +2157,7 @@ function openMonthReview(role){
       <tr><th>人員</th><td>${esc(fullName(byId(r.staffId)))}</td></tr>
       <tr><th>日期</th><td>${fmtD(r.date)}（${DAYS[(parseYmd(r.date).getDay()+6)%7]}）</td></tr>
       <tr><th>班別</th><td>${shTxt(r)}</td></tr>
-      <tr><th>假別</th><td><span class="pill" style="${leaveTagStyle(r.type)}">${esc(r.type||'')}</span> <span class="pill${r.kind==='cancel'?' warn':''}">${KIND[r.kind]||'新增'}</span>${!doc&&whenOf(r)==='after'?' <small class="att-mute">事後</small>':''}${!doc&&r.kind!=='cancel'&&LEAVE_PROOF[r.type]?proofBadge(r.staffId,r.date,r.type):''}</td></tr>
+      <tr><th>假別</th><td><span class="pill" style="${leaveTagStyle(r.type)}">${esc(r.type||'')}</span> <span class="pill${r.kind==='cancel'?' warn':''}">${KIND[r.kind]||'新增'}</span>${!doc&&whenOf(r)==='after'?' <small class="att-mute">後請</small>':''}${!doc&&r.kind!=='cancel'&&LEAVE_PROOF[r.type]?proofBadge(r.staffId,r.date,r.type):''}</td></tr>
       ${ev&&PEV[ev.kind]?`<tr><th>事件</th><td>${esc(PEV[ev.kind].desc(ev))}</td></tr>`:''}
       ${r.note?`<tr><th>備註</th><td>${esc(r.note)}</td></tr>`:''}
       <tr><th>申請時間</th><td>${r.reqAt?new Date(r.reqAt).toLocaleString('zh-TW',{hour12:false}):'—'}</td></tr>
@@ -2247,7 +2247,7 @@ function loadLocal(){try{const d=JSON.parse(localStorage.getItem(LOCAL_KEY)||'nu
 function encCells(cells){const o={};Object.entries(cells||{}).forEach(([k,v])=>o[k]=JSON.stringify(v));return o;}
 function decCells(data){if(data.cells)return clone(data.cells);const o={};Object.entries(data.c||{}).forEach(([k,v])=>{try{o[k]=JSON.parse(v);}catch(e){}});return o;}
 
-// 助理請假：事前登記一律以日為單位；事後補登全部以診為單位（不論假別）
+// 助理請假：預請一律以日為單位；後請全部以診為單位（不論假別）
 const isWholeDay=l=>l.when!=='after'&&byId(l.staffId)?.role==='assistant';
 const fullDayAnnual=l=>isWholeDay(l)&&(l.shifts||[]).length!==SHIFTS.length?Object.assign({},l,{shifts:SHIFTS.map(s=>s.id)}):l;
 const store={
@@ -3006,7 +3006,7 @@ $('statViewSeg').addEventListener('click',e=>{const b=e.target.closest('[data-sv
 const schedOt=c=>(c?.ot||0)+(c?.extra||0)*3.5;
 const fmtHM=h=>{const m=Math.round(h*60);return `${Math.floor(m/60)}小時${m%60}分鐘`;};
 // 合理工時＝可排班天數 × 8 小時
-// 可排班天數＝期間天數－週日－診所休診日－非營業日－事前請假的日子（事後請假不影響）
+// 可排班天數＝期間天數－週日－診所休診日－非營業日－預請的日子（後請不影響）
 function reasonableDays(mi,id){
   let n=0;
   mi.dates.forEach(({d,key})=>{
@@ -3168,10 +3168,10 @@ function renderWeeks(mi){
           const itemH=(id,cls='',note='')=>{
             const isDoc=byId(id)?.role==='doctor';
             const lv=!liveView&&!isDoc&&onLeave(id,x.key,sh.id); // 原始班表：助理當班已請假標紅；異動班表不標示請假衝突
-            // 醫師請假（原始、異動班表都是）與異動班表上助理事後補登的請假，以斜線劃掉
+            // 醫師請假（原始、異動班表都是）與異動班表上助理後請的假，以斜線劃掉
             const slash=isDoc?onLeave(id,x.key,sh.id):liveView&&byId(id)?.role==='assistant'&&leaves.some(l=>l.staffId===id&&l.date===x.key&&l.when==='after'&&(l.shifts||[]).includes(sh.id));
             const ex=xs.has(id)&&byId(id)?.role==='assistant';
-            return `<div class="item${cls}${byId(id)?.role==='assistant'?' asst':''}${ex?' extra':''}${lv?' onleave':''}${slash?' slashed':''}${selectedId===id?' hl':''}" draggable="${canWrite}" data-item="${id}" data-wk="${wk}" data-ck="${ck}" data-pi="${pi}" title="${esc(fullName(byId(id)))}${note}${ex?'（加診）':''}${lv?'（當班已請假）':''}${slash?(byId(id)?.role==='doctor'?'（休假）':'（事後請假）'):''}"><span>${codeHtml(id)}</span>${canWrite?`<button class="rm" data-rm aria-label="移除">×</button>`:''}</div>`;
+            return `<div class="item${cls}${byId(id)?.role==='assistant'?' asst':''}${ex?' extra':''}${lv?' onleave':''}${slash?' slashed':''}${selectedId===id?' hl':''}" draggable="${canWrite}" data-item="${id}" data-wk="${wk}" data-ck="${ck}" data-pi="${pi}" title="${esc(fullName(byId(id)))}${note}${ex?'（加診）':''}${lv?'（當班已請假）':''}${slash?(byId(id)?.role==='doctor'?'（休假）':'（後請）'):''}"><span>${codeHtml(id)}</span>${canWrite?`<button class="rm" data-rm aria-label="移除">×</button>`:''}</div>`;
           };
           let here,body;
           // 教育配對（學員→教育者），只算兩人都在這一格的
@@ -3294,7 +3294,7 @@ const fmtD=s=>s?s.replace(/-/g,'/'):'—';
 // 到職／離職日以「人員名單 → 個資」為準；個資只有超級管理員讀得到，其他人用同步到人員資料的那一份
 const hireOf=sid=>privateInfo[sid]?.hireDate||byId(sid)?.hireDate||'';
 const resignOf=sid=>privateInfo[sid]?.resignDate||byId(sid)?.resignDate||'';
-// 區間內某假別的已請天數：婚假／喪假／產檢假整天算 1 天；事後補登只請部分診時，兩診算一天（最多 1 天）
+// 區間內某假別的已請天數：婚假／喪假／產檢假整天算 1 天；後請只請部分診時，兩診算一天（最多 1 天）
 // 事件假（婚假、喪假、產檢假）的已請天數：請假紀錄的 pevId 指向所屬事件；沒有 pevId 的舊資料依可請期間判斷
 const lvDay=l=>{const c=(l.shifts||[]).length;return c>=SHIFTS.length?1:Math.min(1,c/PER_DAY);};
 const evBelongs=(e,l)=>{if(l.staffId!==e.staffId||l.type!==e.kind)return false;if(l.pevId||l.eventId)return (l.pevId||l.eventId)===e.id; /* 有記錄所屬事件（pevId，或連續假的 eventId）就只認那一件 */const i=PEV[e.kind].info(e);return l.date>=i.from&&l.date<=i.to;};
@@ -3305,7 +3305,7 @@ const pevFor=(sid,type,dates)=>{const cov=pevCovering(sid,type,dates);return cov
 const usedDays=(sid,type,from,to)=>leaves.reduce((n,l)=>{if(l.staffId!==sid||l.type!==type||l.date<from||l.date>to)return n;const c=(l.shifts||[]).length;return n+(c>=SHIFTS.length?1:Math.min(1,c/PER_DAY));},0);
 // 特休以小時計：額度＝天數 × 8 小時；只能整天請，每請一天扣 7 小時
 const ANNUAL_QUOTA_H=8,ANNUAL_TAKE_H=7;
-// 整天扣 7 小時；事後補登只請部分診時，每診 3.5 小時（同一天最多 7 小時）
+// 整天扣 7 小時；後請只請部分診時，每診 3.5 小時（同一天最多 7 小時）
 const annualHoursTaken=(sid,from,to)=>leaves.reduce((n,l)=>n+(l.staffId===sid&&l.type==='特休'&&l.date>=from&&l.date<=to?Math.min(ANNUAL_TAKE_H,(l.shifts||[]).length>=SHIFTS.length?ANNUAL_TAKE_H:(l.shifts||[]).length*3.5):0),0);
 // 特休：週年制。滿 6 個月 3 日；滿 1 年 7 日；2 年 10 日；3–4 年 14 日；5–9 年 15 日；10 年起每年加 1 日，最多 30 日
 function annualLeave(sid,ref=ymd(new Date())){
@@ -3368,7 +3368,7 @@ function renderPersonal(mi){
       :(()=>{const left=a.quotaH-a.usedH;return `<td style="white-space:nowrap">${per?per+' ':''}${fmtD(a.start)} ～ ${fmtD(a.end)}</td><td class="num">${a.quota} 天（${a.quotaH} 小時）</td><td class="num">${a.days} 天（${a.usedH} 小時）</td><td class="num"><b style="color:${left<0?'var(--warn)':'var(--ok)'}">${left<0?`超過 ${-left}`:left} 小時</b>${left>0?`<br><small style="color:var(--sub)">可再請 ${Math.floor(left/ANNUAL_TAKE_H)} 天</small>`:''}</td>${takenCell(s.id,a)}`;})();
     return `<tr><td>${esc(fullName(s))}</td><td style="white-space:nowrap">${h?fmtD(h):'—'}</td><td>${h?seniority(h,null):'—'}</td>${tail}</tr>`;};
   const annualTable=rows=>`<div class="scroll-x"><table class="list pv-all"><thead><tr><th>助理</th><th>到職日</th><th>年資</th><th>期間</th><th class="num">應有</th><th class="num">已休</th><th class="num">剩餘</th><th>特休紀錄</th></tr></thead><tbody>${rows}</tbody></table></div>`;
-  const note='<div style="margin-top:6px;font-size:.78rem;color:var(--faint)">額度每天 8 小時；請整天扣 7 小時，事後補登單診扣 3.5 小時。</div>';
+  const note='<div style="margin-top:6px;font-size:.78rem;color:var(--faint)">額度每天 8 小時；請整天扣 7 小時，後請單診扣 3.5 小時。</div>';
   if(pvAll){
     const ids=new Set(all.map(s=>s.id));
     $('pvAnnual').innerHTML=annualTable(all.slice().sort(sortStaff).map(s=>annualRow(s,annualLeave(s.id))).join(''))+note;
@@ -3433,7 +3433,7 @@ function renderMakeup(mi){
     rows.map(({m,id,sn,mn})=>`<tr>${lr.year?`<td>${m.first.getMonth()+1} 月</td>`:''}${canWrite?`<td>${esc(fullName(byId(id)))}</td>`:''}<td class="num">${sn} 診</td><td class="num">${mn} 診</td><td>${sn>0&&mn<sn?`<span class="pill warn">不發（加診還差 ${sn-mn} 診）</span>`:'<span class="pill">照發</span>'}</td></tr>`).join('')+'</tbody>'
     :`<tbody><tr><td class="empty">${lr.label}沒有事假或加診。</td></tr></tbody>`;
 }
-// 請假種類權限：「登記本人請假」的助理在事前／事後各能請哪些假（排班管理以上在請假登記設定）
+// 請假種類權限：「登記本人請假」的助理在預請／後請各能請哪些假（排班管理以上在請假登記設定）
 const ASST_TYPES=[...document.querySelectorAll('#lvType-assistant option')].map(o=>o.value);
 const selfTypeLimit=()=>!canWrite&&effPerm()==='self';
 const allowedTypes=w=>{const c=cfg.selfLeaveTypes?.[w==='after'?'after':'before'];return selfTypeLimit()&&Array.isArray(c)?ASST_TYPES.filter(t=>c.includes(t)):ASST_TYPES;};
@@ -3441,16 +3441,16 @@ const fillTypes=(sel,list)=>{const h=list.length?list.map(t=>`<option>${esc(t)}<
 $('lvTypePermBtn').addEventListener('click',()=>{
   if(!canWrite)return;
   const cur=w=>{const c=cfg.selfLeaveTypes?.[w];return Array.isArray(c)?c:ASST_TYPES;};
-  const rows=ASST_TYPES.map(t=>`<tr><td>${esc(t)}</td>${['before','after'].map(w=>`<td style="text-align:center"><input type="checkbox" data-lt="${w}" value="${esc(t)}"${cur(w).includes(t)?' checked':''} aria-label="${w==='after'?'事後':'事前'}${esc(t)}"></td>`).join('')}</tr>`).join('');
-  dialog(`<h3>請假種類權限設定</h3><p class="desc" style="margin:0 0 8px">勾選權限為「登記本人請假」的助理，事前、事後各能自己登記哪些假。沒勾的假別要請排班管理者代為登記。</p>
-    <div style="max-height:60vh;overflow:auto"><table class="list"><thead><tr><th>假別</th><th style="text-align:center"><b style="color:var(--accent)">事前</b> <button type="button" class="small" data-ltall="before">全選</button> <button type="button" class="small" data-ltnone="before">全不選</button></th><th style="text-align:center"><b style="color:var(--warn)">事後</b> <button type="button" class="small" data-ltall="after">全選</button> <button type="button" class="small" data-ltnone="after">全不選</button></th></tr></thead><tbody>${rows}</tbody></table></div>`,ov=>{
+  const rows=ASST_TYPES.map(t=>`<tr><td>${esc(t)}</td>${['before','after'].map(w=>`<td style="text-align:center"><input type="checkbox" data-lt="${w}" value="${esc(t)}"${cur(w).includes(t)?' checked':''} aria-label="${w==='after'?'後請':'預請'}${esc(t)}"></td>`).join('')}</tr>`).join('');
+  dialog(`<h3>請假種類權限設定</h3><p class="desc" style="margin:0 0 8px">勾選權限為「登記本人請假」的助理，預請、後請各能自己登記哪些假。沒勾的假別要請排班管理者代為登記。</p>
+    <div style="max-height:60vh;overflow:auto"><table class="list"><thead><tr><th>假別</th><th style="text-align:center"><b style="color:var(--accent)">預請</b> <button type="button" class="small" data-ltall="before">全選</button> <button type="button" class="small" data-ltnone="before">全不選</button></th><th style="text-align:center"><b style="color:var(--warn)">後請</b> <button type="button" class="small" data-ltall="after">全選</button> <button type="button" class="small" data-ltnone="after">全不選</button></th></tr></thead><tbody>${rows}</tbody></table></div>`,ov=>{
     const pick=w=>[...ov.querySelectorAll(`[data-lt="${w}"]:checked`)].map(x=>x.value);
     store.cfg(Object.assign({},cfg,{selfLeaveTypes:{before:pick('before'),after:pick('after')}}));toast('已更新請假種類權限。');
   },'儲存');
   const ov=[...document.querySelectorAll('.overlay')].pop();ov.querySelector('.dialog').style.maxWidth='520px';
   ov.addEventListener('click',e=>{const a=e.target.closest('[data-ltall],[data-ltnone]');if(!a)return;const w=a.dataset.ltall||a.dataset.ltnone,on=!!a.dataset.ltall;ov.querySelectorAll(`[data-lt="${w}"]`).forEach(x=>x.checked=on);});
 });
-// 助理請假分成兩個面板：assistant＝事前、after＝事後（事後列表也以淺灰色列出事前紀錄，只供對照）
+// 助理請假分成兩個面板：assistant＝預請、after＝後請（後請列表也以淺灰色列出預請紀錄，只供對照）
 const whenOf=l=>l.when==='after'?'after':'before';
 // 醫師休假：當月班表定案前登記（或核准的申請在定案前送出）＝預請，定案後才登記＝後請；當月還沒定案都算預請
 const docWhen=l=>{const b=baselines[l.date.slice(0,7)];if(!b)return 'pre';if(!l.createdAt||!b.at)return null;return l.createdAt<b.at?'pre':'post';};
@@ -3463,7 +3463,7 @@ function renderLeave(mi,roles){
   if(roles.includes('assistant')){
     renderFamilyCare(mi);renderMakeup(mi);renderYearLeave(mi);renderPersonal(mi);
     $('lvRegTitle').textContent=viewOnly()?'我的請假紀錄':'請假登記'; // 僅檢視沒有登記功能
-    // 請假登記：事前／事後切換
+    // 請假登記：預請／後請切換
     const w=prefs.lvWhen==='after'?'after':'before';
     $('lvPane-before').hidden=w!=='before';$('lvPane-after').hidden=w!=='after';
     document.querySelectorAll('#lvWhenSeg [data-when]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.when===w)));
@@ -3482,13 +3482,13 @@ function renderLeave(mi,roles){
     if(cur&&byId(cur))sel.value=cur;
     // 請假／休假列表可以另外選擇查看的月份或整年（醫師與助理各自切換）
     const lr=leaveRange(mi,pk==='doctor'?'dc':'lv');
-    $('leaveTitle-'+pk).textContent=`${lr.label} ${ROLE[role]}${word}${pk==='assistant'?'（事前；淺灰色為事後）':pk==='after'?'（事後；淺灰色為事前）':''}`;
+    $('leaveTitle-'+pk).textContent=`${lr.label} ${ROLE[role]}${word}${pk==='assistant'?'（預請；淺灰色為後請）':pk==='after'?'（後請；淺灰色為預請）':''}`;
     $('leaveTitle-'+pk).parentElement.querySelector('[data-lvrange]').innerHTML=rangeCtl(lr,mi);
     const tb=$('leaveTable-'+pk);
     if(editingLeave&&tb.contains(document.activeElement)&&document.activeElement.tagName!=='BUTTON')return;
     const clashOf=l=>{const d=parseYmd(l.date);const wk=ymd(mondayOf(d));const dow=(d.getDay()+6)%7;return (l.shifts||[]).filter(sh=>getCell(wk,dow+'_'+sh).some(a=>a.includes(l.staffId)));};
     const byDate=(a,b)=>a.date.localeCompare(b.date)||codeOf(a.staffId).localeCompare(codeOf(b.staffId),'en',{numeric:true});
-    // 事前、事後兩個列表都列出全部助理請假；不屬於目前這一邊的以淺灰色顯示、不能修改
+    // 預請、後請兩個列表都列出全部助理請假；不屬於目前這一邊的以淺灰色顯示、不能修改
     let rows=leaves.filter(l=>byId(l.staffId)?.role===role&&l.date>=lr.a&&l.date<=lr.z).sort(byDate);
     const faded=l=>(pk==='after'&&whenOf(l)!=='after')||(pk==='assistant'&&whenOf(l)==='after');
     let lvFiltered=null;
@@ -3532,9 +3532,9 @@ function renderLeave(mi,roles){
             <td><input data-e="note" value="${esc(l.note||'')}" aria-label="備註"></td><td></td>
             <td class="num" style="white-space:nowrap"><button class="small primary" data-lvsave="${l.id}">儲存</button> <button class="small" data-lvcancel>取消</button></td></tr>`;
         }
-        return `<tr data-date="${l.date}" data-lvid="${l.id}"${faded(l)?` class="faded" title="${whenOf(l)==='after'?'事後':'事前'}登記的請假，請切換到「${whenOf(l)==='after'?'事後':'事前'}」修改"`:''}><td>${md(d)}（${DAYS[dow]}）</td>${canWrite?`<td>${esc(fullName(byId(l.staffId)))}</td>`:''}<td>${shTxt}</td><td>${l.type?`<span class="pill" style="${leaveTagStyle(l.type)}">${esc(l.type)}</span>`:''}${role==='doctor'?docWhenTag(l):''}${role==='assistant'&&l.type==='生理假'?(s=>s?` <span class="pill warn">${s>=(l.shifts||[]).length?'視同病假':`${s} 診視同病假`}</span>`:'')(menSickShifts(l)):''}${role==='assistant'&&!faded(l)?proofBadge(l.staffId,l.date,l.type):''}</td><td>${esc(l.note||'')}${noteAtHtml(l)}</td>
+        return `<tr data-date="${l.date}" data-lvid="${l.id}"${faded(l)?` class="faded" title="${whenOf(l)==='after'?'後請':'預請'}登記的請假，請切換到「${whenOf(l)==='after'?'後請':'預請'}」修改"`:''}><td>${md(d)}（${DAYS[dow]}）</td>${canWrite?`<td>${esc(fullName(byId(l.staffId)))}</td>`:''}<td>${shTxt}</td><td>${l.type?`<span class="pill" style="${leaveTagStyle(l.type)}">${esc(l.type)}</span>`:''}${role==='doctor'?docWhenTag(l):''}${role==='assistant'&&l.type==='生理假'?(s=>s?` <span class="pill warn">${s>=(l.shifts||[]).length?'視同病假':`${s} 診視同病假`}</span>`:'')(menSickShifts(l)):''}${role==='assistant'&&!faded(l)?proofBadge(l.staffId,l.date,l.type):''}</td><td>${esc(l.note||'')}${noteAtHtml(l)}</td>
           <td>${clash.length?`<span class="pill warn">已排${SHIFTS.filter(s=>clash.includes(s.id)).map(s=>s.short).join('、')}班</span>`:'<span class="pill">無衝突</span>'}${pendOf(l)?`<div><span class="pill warn">${pendOf(l).kind==='cancel'?'等待核准刪除':'等待核准變更'}</span></div>`:''}</td>
-          <td class="num" style="white-space:nowrap">${faded(l)?`<span class="pill">${whenOf(l)==='after'?'事後':'事前'}</span>`:!canWrite&&needReview(l.staffId)&&pastLeave(l)?`<span class="att-mute" style="font-size:.75rem">已過去</span>`:pendOf(l)&&!canWrite?(viewOnly()?'':`<button class="small" data-lrwithdraw="${pendOf(l).id}">撤回申請</button>`):canLeaveFor(l.staffId)?`<button class="small" data-editleave="${l.id}">變更</button> <button class="small danger" data-delleave="${l.id}">刪除</button>`:''}</td></tr>`;
+          <td class="num" style="white-space:nowrap">${faded(l)?`<span class="pill">${whenOf(l)==='after'?'後請':'預請'}</span>`:!canWrite&&needReview(l.staffId)&&pastLeave(l)?`<span class="att-mute" style="font-size:.75rem">已過去</span>`:pendOf(l)&&!canWrite?(viewOnly()?'':`<button class="small" data-lrwithdraw="${pendOf(l).id}">撤回申請</button>`):canLeaveFor(l.staffId)?`<button class="small" data-editleave="${l.id}">變更</button> <button class="small danger" data-delleave="${l.id}">刪除</button>`:''}</td></tr>`;
       }).join(''):`<tr><td colspan="${canWrite?7:6}" class="empty">${lvFiltered?'沒有符合篩選的紀錄。':`${lr.label}還沒有${ROLE[role]}${word}紀錄。`}</td></tr>`)+'</tbody>';
     {const n=limitRows($('leaveScroll-'+pk),10);$('leaveHint-'+pk).hidden=n<=10;if(pk==='doctor'&&lvDocScrollTop){$('leaveScroll-doctor').scrollTop=0;lvDocScrollTop=false;}if(pk!=='doctor'&&!leaveScrolled[pk])leaveScrolled[pk]=scrollToUpcoming($('leaveScroll-'+pk));}
   });
@@ -3571,7 +3571,7 @@ function renderStats(mi,counts){
     <div class="tile${slots-filled?' warn':''}"><div class="k">缺口</div><div class="v">${slots-filled}<small>格</small></div></div>
     <div class="tile"><div class="k">請假</div><div class="v">${leaveShifts}<small>班次</small></div></div>`;
   const list=staff.slice().sort(sortStaff).filter(s=>s.role==='assistant'&&(s.active!==false||counts[s.id]));
-  $('statsTable').innerHTML=`<thead><tr><th>人員</th><th>職稱</th><th class="num">早</th><th class="num">午</th><th class="num">晚</th><th class="num">總班數</th><th class="num combo">早+晚</th><th class="num combo">全天班</th><th class="num posc">主櫃</th><th class="num posc">跟診</th><th class="num posc">流動</th><th class="num">基本工時</th><th class="num" title="可排班天數 × 8 小時（可排班天數＝期間天數－週日－診所休診日－非營業日－事前請假的日子；事後請假不影響）">合理工時</th><th class="num">單日超時</th><th class="num" title="班表中以「加診」排入的診數">加診數</th><th class="num" title="單日超時＋加診數 × 3.5 小時">排班總超時</th></tr></thead><tbody>`+
+  $('statsTable').innerHTML=`<thead><tr><th>人員</th><th>職稱</th><th class="num">早</th><th class="num">午</th><th class="num">晚</th><th class="num">總班數</th><th class="num combo">早+晚</th><th class="num combo">全天班</th><th class="num posc">主櫃</th><th class="num posc">跟診</th><th class="num posc">流動</th><th class="num">基本工時</th><th class="num" title="可排班天數 × 8 小時（可排班天數＝期間天數－週日－診所休診日－非營業日－預請的日子；後請不影響）">合理工時</th><th class="num">單日超時</th><th class="num" title="班表中以「加診」排入的診數">加診數</th><th class="num" title="單日超時＋加診數 × 3.5 小時">排班總超時</th></tr></thead><tbody>`+
     (list.length?list.map(s=>{
       const c=counts[s.id]||{total:0,day:0,eve:0,night:0,hours:0,ot:0,fullDays:0,dn:0,extra:0,pos:[0,0,0,0,0]};
       return `<tr class="${s.active===false?'inactive':''}"><td><b>${esc(fullName(s))}</b></td><td><span class="pill${s.role==='doctor'?' doc':''}">${ROLE[s.role]}</span></td>
@@ -3582,7 +3582,7 @@ function renderStats(mi,counts){
   renderLeaveStats(mi,list,lbl);
 }
 // 休假統計：統計期間內每位助理各假別，以「天＋診」顯示（u＝診的單位，兩診＝一天）
-// 事前：請兩診以上算一天、一診算一診；事後：依實際診數；家庭照顧假以小時呈現（d＝小時，不併入天＋診）
+// 預請：請兩診以上算一天、一診算一診；後請：依實際診數；家庭照顧假以小時呈現（d＝小時，不併入天＋診）
 function renderLeaveStats(mi,list,lbl){
   $('lvStatTitle').textContent=`${lbl} 休假統計`;
   const a=ymd(mi.first),z=ymd(mi.last),FC='家庭照顧假',t={},types=new Set(),ids=new Set(list.map(s=>s.id)); // 只統計表上的助理（醫師的「休假」等假別不列入）
@@ -3728,7 +3728,7 @@ function yearLeave(sid,year,extra=[],extraFcHours=0){
   const ex=new Set(extra.map(x=>x.date));
   const recs=leaves.filter(l=>l.staffId===sid&&l.date.startsWith(year)&&!ex.has(l.date)).concat(extra.filter(x=>x.date.startsWith(year)))
     .sort((a,b)=>a.date.localeCompare(b.date));
-  // 以「天」累計：事前登記一天算一天；事後補登兩診算一天
+  // 以「天」累計：預請一天算一天；後請兩診算一天
   let per=0,sick=0,men=0,menSick=0;const asSick=new Map(); // asSick: 日期 → 該日視同病假的診數
   const cap=LEAVE_LIMITS.生理假;
   recs.forEach(l=>{const n=(l.shifts||[]).length;if(!n)return;
@@ -3820,7 +3820,7 @@ function calcPay(mi,counts,s,rec){
     ccStay=Math.max(0,Math.min(30,(d1-1)+(endAtMonthEnd?0:Math.max(0,30-d2))));}
   const ccRatio=ccStay/30,ccHealthOff=!ccFull&&ccDays.includes(ymZ); // 月底在育嬰假＝月底不在保
   if(ccDays.length&&!ccFull)r=Object.assign({},r,{base:Math.round((Number(r.base)||0)*ccRatio),labor:Math.round((Number(r.labor)||0)*ccRatio)},ccHealthOff?{health:0,dependents:0}:{});
-  // 彈性育嬰假：事後補登依請假診數、事前每天算 2 診，× 每診設定薪資扣除；不影響出勤津貼
+  // 彈性育嬰假：後請依請假診數、預請每天算 2 診，× 每診設定薪資扣除；不影響出勤津貼
   const flexN=leaves.filter(l=>l.staffId===s.id&&l.type==='彈性育嬰假'&&l.date>=ymA&&l.date<=ymZ).reduce((n,l)=>n+(l.when==='after'?(l.shifts||[]).length:2),0);
   const flexDeduct=Math.round(flexN*P.shiftPay);
   const SPECIAL=['育嬰假','彈性育嬰假']; // 這兩種假另外計算，不套用一般的請假扣薪比例
@@ -4481,7 +4481,7 @@ $('tab-lottery').addEventListener('change',e=>{
   if(k==='defQuota'){lotPatch({defQuota:v,quotas:lotDefaultQuotas(lotYm,v)});return;}
   lotPatch({[k]:v});
 });
-// 排休遊戲結果登記為排休（事前、全天）；那天已經有請假紀錄的，列出來讓管理者決定保留原本的或改成排休
+// 排休遊戲結果登記為排休（預請、全天）；那天已經有請假紀錄的，列出來讓管理者決定保留原本的或改成排休
 function gameConfirm(won,note,label,onDone){
   const adds=[],clash=[];
   Object.entries(won||{}).forEach(([sid,ks])=>ks.forEach(k=>{
@@ -4492,7 +4492,7 @@ function gameConfirm(won,note,label,onDone){
   const oldTxt=l=>{const sh=(l.shifts||[]).length>=SHIFTS.length?'全天':SHIFTS.filter(x=>(l.shifts||[]).includes(x.id)).map(x=>x.short).join('');return `${esc(l.type||'請假')}${sh?'・'+sh:''}${l.note?`（${esc(l.note)}）`:''}`;};
   const rows=clash.map((c,i)=>{const p=byId(c.nl.staffId),d=parseYmd(c.nl.date);return `<tr><td>${esc(p?fullName(p):c.nl.staffId)}</td><td>${md(d)}（${DAYS[(d.getDay()+6)%7]}）</td><td>${c.old.map(oldTxt).join('<br>')}</td>
     <td class="gc-pick"><label><input type="radio" name="gc${i}" value="keep" checked> 保留原本</label><label><input type="radio" name="gc${i}" value="new"> 改成排休</label></td></tr>`;}).join('');
-  dialog(`<h3>確認登記排休</h3><p>把${label}的 ${adds.length+clash.length} 天登記為「排休」（事前、全天）。</p>${clash.length?`<p class="att-bad">其中 ${clash.length} 天那個人已經有請假紀錄，請選擇要保留哪一個：</p>
+  dialog(`<h3>確認登記排休</h3><p>把${label}的 ${adds.length+clash.length} 天登記為「排休」（預請、全天）。</p>${clash.length?`<p class="att-bad">其中 ${clash.length} 天那個人已經有請假紀錄，請選擇要保留哪一個：</p>
     <div class="scroll-x"><table class="list gc-table"><thead><tr><th>人員</th><th>日期</th><th>原本的請假</th><th>保留</th></tr></thead><tbody>${rows}</tbody></table></div>
     <p class="hint" style="margin:6px 0 0">保留原本＝不登記這天的排休；改成排休＝刪除原本的請假紀錄，改登記排休。</p>`:''}`,ov=>{
     const del=[],more=[];
@@ -4749,7 +4749,7 @@ function renderRulesDoc(){
       <li>同一班只能擔任一個崗位。</li>
       <li>每人每天最多班數：<b>${cfg.maxPerDay||2}</b> 班。</li>
       <li>助理當天沒有請假，就一定至少排一班：一般崗位排完後，當天還沒有班的助理會加排到副櫃（空著時）或流動，挑人最少的一班。休診或休診日不算。這條優先於下面的工時與次數上限，必要時可以超過合理工時。</li>
-      <li>工時上限為合理工時：助理當月工時不超過合理工時＝可排班天數 × 8 小時（可排班天數＝當月天數－週日－診所休診日－非營業日－事前請假的日子）；每班 3.5 小時，三班全上計 10 小時，加班不計入。超過的部分計為加班，最多 <b>${otMax()}</b> 小時（可在「自動排班設定」調整，設為 0 即不允許超過）。</li>
+      <li>工時上限為合理工時：助理當月工時不超過合理工時＝可排班天數 × 8 小時（可排班天數＝當月天數－週日－診所休診日－非營業日－預請的日子）；每班 3.5 小時，三班全上計 10 小時，加班不計入。超過的部分計為加班，最多 <b>${otMax()}</b> 小時（可在「自動排班設定」調整，設為 0 即不允許超過）。</li>
       <li>助理工時必須排滿合理工時：一般崗位排完後，工時不足的助理會加排到副櫃（空著時）或流動，直到達到合理工時；補足時不使用超時。受請假、每日班數等條件限制而排不滿時，會在排班完成訊息列出差幾小時。</li>
       <li>助理每月全天班上限：<b>${MAXF}</b> 次。</li>
       <li>助理每月早+晚上限：<b>${MAXDN}</b> 次。</li>
@@ -7962,7 +7962,7 @@ document.querySelectorAll('.leave-form').forEach(form=>form.addEventListener('su
   if(!sid||!from){toast(`請選擇${ROLE[role]}與日期。`,'warn');return;}
   if(!shifts.length){toast('請至少勾選一個班別。','warn');return;}
   if(to<from){toast('結束日期不能早於開始日期。','warn');return;}
-  if(role==='assistant'&&!allowedTypes(form.dataset.when).includes(f('type').value)){toast(`你目前不能${form.dataset.when==='after'?'事後':'事前'}登記「${f('type').value||'這個假別'}」，請洽排班管理者。`,'warn');return;}
+  if(role==='assistant'&&!allowedTypes(form.dataset.when).includes(f('type').value)){toast(`你目前不能${form.dataset.when==='after'?'後請':'預請'}「${f('type').value||'這個假別'}」，請洽排班管理者。`,'warn');return;}
   const note=f('note').value.trim();const type=f('type').value;
   if(role==='assistant'&&REASON_TYPES.includes(type)&&!note){toast(`請在「備註」說明${type}的理由。`,'warn');f('note').focus();return;}
   let sun=0,hol=0;const dates=[];
@@ -7973,11 +7973,11 @@ document.querySelectorAll('.leave-form').forEach(form=>form.addEventListener('su
     dates.push(key);
   }
   if(!dates.length){toast(`週日與休診日不需要登記${word}。`,'warn');return;}
-  // 事前、事後各自管理：這些日期已有另一邊登記的請假時，不能在這裡更動
+  // 預請、後請各自管理：這些日期已有另一邊登記的請假時，不能在這裡更動
   if(role==='assistant'){
     const when=form.dataset.when||'before',other=leaves.filter(l=>l.staffId===sid&&dates.includes(l.date)&&whenOf(l)!==when);
-    if(other.length){const o=when==='after'?'事前':'事後';toast(`${other.map(l=>l.date.slice(5).replace('-','/')).join('、')} 已有${o}登記的請假，請切換到「${o}」修改。`,'warn');return;}
-    // 不得與家庭照顧假同時段（事前一律整天）
+    if(other.length){const o=when==='after'?'預請':'後請';toast(`${other.map(l=>l.date.slice(5).replace('-','/')).join('、')} 已有${o}登記的請假，請切換到「${o}」修改。`,'warn');return;}
+    // 不得與家庭照顧假同時段（預請一律整天）
     const want=when==='before'?SHIFTS.map(s=>s.id):shifts;
     for(const d of dates){const clash=leaveVsFc(sid,d,want);if(clash){toast(clash,'warn');return;}}
   }
@@ -7998,7 +7998,7 @@ document.querySelectorAll('.leave-form').forEach(form=>form.addEventListener('su
     pevPicked=null;pevPickedId=null; // 這次的請假已經記到事件上，清掉暫時的選擇
     const skip=[sun?`${sun} 個週日`:'',hol?`${hol} 個休診日`:''].filter(Boolean).join('、');
     const pfAct=role==='assistant'&&LEAVE_PROOF[type]?{label:'上傳證明',fn:()=>openProof(sid,dates[0],type)}:undefined;
-    toast(`${needReview(sid)?'已送出申請':'已登記'} ${codeOf(sid)} ${dates.length} 天${word}${needReview(sid)?'，等待管理者審核':''}${skip?`（已略過 ${skip}）`:''}。${shifts.length<SHIFTS.length&&role==='assistant'&&(form.dataset.when||'before')==='before'?'事前請假以日為單位，已登記為全天。':''}${chk.info.join('')}`);
+    toast(`${needReview(sid)?'已送出申請':'已登記'} ${codeOf(sid)} ${dates.length} 天${word}${needReview(sid)?'，等待管理者審核':''}${skip?`（已略過 ${skip}）`:''}。${shifts.length<SHIFTS.length&&role==='assistant'&&(form.dataset.when||'before')==='before'?'預請以日為單位，已登記為全天。':''}${chk.info.join('')}`);
     // 需要檢附證明的假別：送出後直接詢問要不要現在上傳
     if(pfAct)setTimeout(()=>askProof(sid,dates[0],type),0);
   };
@@ -8013,13 +8013,13 @@ document.querySelectorAll('.leave-form').forEach(form=>form.addEventListener('su
 const LEAVE_COLORS={彈性育嬰假:['#B0BEC5','#263238'],特休:['#2E7D32','#fff'],排休:['#C0CA33','#263238'],事假:['#C62828','#fff'],病假:['#EF6C00','#fff'],公假:['#1565C0','#fff'],婚假:['#D81B60','#fff'],喪假:['#455A64','#fff'],產假:['#6A1B9A','#fff'],'陪產假（陪產檢假）':['#3949AB','#fff'],生理假:['#FBC02D','#3E2723'],補休:['#00897B','#fff'],颱風假:['#0288D1','#fff'],原住民族歲時祭儀:['#AD1457','#fff'],不可上班:['#212121','#fff'],其他:['#8D6E63','#fff'],產檢假:['#BA68C8','#fff'],流產產假:['#4E342E','#fff'],育嬰假:['#90A4AE','#263238']};
 const leaveColor=t=>LEAVE_COLORS[t]||['#757575','#fff'];
 const leaveTagStyle=t=>{const [bg,fg]=leaveColor(t);return `background:${bg};border-color:${bg};color:${fg}`;};
-// when：'before' 事前／'after' 事後（助理）；role：'assistant' 整月排假／'doctor' 整月排休（醫師沒有事前、事後之分，可以按診休假）
+// when：'before' 預請／'after' 後請（助理）；role：'assistant' 整月排假／'doctor' 整月排休（醫師的預請／後請依定案時間自動判斷，可以按診休假）
 function openMonthLeave(when,role='assistant'){
   const doc=role==='doctor',who=doc?'醫師':'助理',word=doc?'休假':'請假';
   const types=doc?[...document.querySelectorAll('#lvType-doctor option')].map(o=>o.value):allowedTypes(when);
-  if(!types.length){toast(`目前沒有開放${when==='after'?'事後':'事前'}可請的假別，請洽排班管理者。`,'warn');return;}
+  if(!types.length){toast(`目前沒有開放${when==='after'?'後請':'預請'}的假別，請洽排班管理者。`,'warn');return;}
   let off=prefs.monthOffset,type=doc?types[0]:types.includes('事假')?'事假':types[0],sel=null,dragSid=null;
-  const other=l=>!doc&&whenOf(l)!==when; // 助理：另一邊（事前／事後）登記的假
+  const other=l=>!doc&&whenOf(l)!==when; // 助理：另一邊（預請／後請）登記的假
   const ov=document.createElement('div');ov.className='overlay mr-ov'; // 上緣固定，換月份時按鈕不會移動
   ov.innerHTML=`<div class="dialog ml-dialog" role="dialog" aria-modal="true">
     <div class="ml-head mr-head"><h3 id="mlTitle"></h3><span class="mr-nav"><button class="small" data-mlundo disabled title="復原這個視窗裡的上一次排假或取消" style="margin-right:28px">↶ 回復前一動作</button><button class="small" data-mlnav="-1" aria-label="上個月">◀</button><button class="small" data-mlnow>本月</button><button class="small" data-mlnav="1" aria-label="下個月">▶</button></span></div>
@@ -8040,7 +8040,7 @@ function openMonthLeave(when,role='assistant'){
   document.addEventListener('keydown',onKey);
   const paint=()=>{
     const mi=monthInfo(off),inMonth=new Set(mi.dates.map(x=>x.key));
-    q('#mlTitle').innerHTML=doc?`${esc(mi.label)} 醫師整月排休`:`${esc(mi.label)} 整月排假（${when==='after'?'<span class="ml-after">事後</span>':'<span class="ml-before">事前</span>'}）`;
+    q('#mlTitle').innerHTML=doc?`${esc(mi.label)} 醫師整月排休`:`${esc(mi.label)} 整月排假（${when==='after'?'<span class="ml-after">後請</span>':'<span class="ml-before">預請</span>'}）`;
     {const h=doc?'':proofHtml(type);q('#mlProof').innerHTML=h;q('#mlProof').hidden=!h;}
     q('#mlTypes').innerHTML=types.map(t=>`<button type="button" data-mltype="${esc(t)}" aria-pressed="${t===type}"${t===type?` style="${leaveTagStyle(t)}"`:''}><i class="ml-dot" style="background:${leaveColor(t)[0]}"></i>${esc(t)}</button>`).join('');
     const list=activeStaff(role).filter(s=>canWrite||s.id===myStaffId());
@@ -8072,8 +8072,8 @@ function openMonthLeave(when,role='assistant'){
       html+=`<div class="ml-day"${openSh.length?` data-day="${key}" data-open="${openSh.join(',')}"`:''}><div class="ml-date" title="${openSh.length?'拖到這裡：整天請假':''}">${md(d)}${hol?` <small style="color:var(--faint)">${esc(hol.name||'休診日')}</small>`:''}</div><div class="ml-shifts">`+SHIFTS.map((sh,si)=>{
         if(dow===6||closedAt(dow,sh.id,key))return `<div class="ml-slot off"><span class="ml-sh">${sh.short}</span></div>`;
         const tags=dayLv.map(l=>(l.shifts||[]).includes(sh.id)
-          ?(other(l) // 另一邊（事前／事後）登記的假：淺灰色，只能看
-            ?`<span class="ml-tag faded${fdCls(l,si)}" title="${esc(fullName(byId(l.staffId)))}・${esc(l.type||'')}（${whenOf(l)==='after'?'事後':'事前'}登記，請切換到「${whenOf(l)==='after'?'事後':'事前'}」的整月排假修改）">${esc(codeOf(l.staffId))}</span>`
+          ?(other(l) // 另一邊（預請／後請）登記的假：淺灰色，只能看
+            ?`<span class="ml-tag faded${fdCls(l,si)}" title="${esc(fullName(byId(l.staffId)))}・${esc(l.type||'')}（${whenOf(l)==='after'?'後請':'預請'}登記，請切換到「${whenOf(l)==='after'?'後請':'預請'}」的整月排假修改）">${esc(codeOf(l.staffId))}</span>`
             :l._req?`<button type="button" class="ml-tag pend${l.kind==='cancel'?' cancel':''}${fdCls(l,si)}" data-mlreq="${l.id}" title="${esc(fullName(byId(l.staffId)))}・${esc(l.type||'')}（${l.kind==='cancel'?'取消申請':'請假申請'}待審核，點一下撤回申請）">${esc(codeOf(l.staffId))}</button>`
             :`<button type="button" class="ml-tag${fdCls(l,si)}" style="${leaveTagStyle(l.type)}" data-mldel="${l.id}" data-sh="${sh.id}" title="${esc(fullName(byId(l.staffId)))}・${esc(l.type||'')}（點一下取消）">${esc(codeOf(l.staffId))}</button>`)
           :'<span class="ml-tag ph" aria-hidden="true"></span>').join('');
@@ -8113,8 +8113,8 @@ function openMonthLeave(when,role='assistant'){
       return;
     }
     const dup=leaveReqs.find(r=>r.status==='pending'&&r.kind!=='cancel'&&r.staffId===sid&&r.date===date)||leaves.find(l=>l.staffId===sid&&l.date===date);
-    // 事前、事後各自管理：當天已有另一邊登記的請假時，不能在這裡更動
-    if(dup&&other(dup)){const o=whenOf(dup)==='after'?'事後':'事前';toast(`${codeOf(sid)} ${date.slice(5).replace('-','/')} 已有${o}登記的${dup.type||'請假'}，請切換到「${o}」修改。`,'warn');return;}
+    // 預請、後請各自管理：當天已有另一邊登記的請假時，不能在這裡更動
+    if(dup&&other(dup)){const o=whenOf(dup)==='after'?'後請':'預請';toast(`${codeOf(sid)} ${date.slice(5).replace('-','/')} 已有${o}登記的${dup.type||'請假'}，請切換到「${o}」修改。`,'warn');return;}
     // 家庭照顧假衝突、事件假資料只適用助理
     if(!doc){const clash=leaveVsFc(sid,date,when==='before'?SHIFTS.map(s=>s.id):shs);if(clash){toast(clash,'warn');return;}}
     if(!doc&&askLeaveInfo(sid,type,[date],()=>addLeave(sid,date,shs),paint))return;
@@ -8171,7 +8171,7 @@ function openMonthLeave(when,role='assistant'){
       if(contLeave(r))askBatch(r,'撤回',()=>{store.delLeaveReq(r.id);paint();},all=>{all.forEach(x=>store.delLeaveReq(x.id));toast(`已撤回 ${all.length} 筆${r.type}申請。`);paint();});
       else{store.delLeaveReq(r.id);toast(`已撤回 ${codeOf(r.staffId)} ${r.date.slice(5).replace('-','/')} 的請假申請。`);paint();}}return;}
     const tag=e.target.closest('[data-mldel]');if(tag){removeShift(tag.dataset.mldel,tag.dataset.sh);return;}
-    if(e.target.closest('.ml-tag.faded')){const o=when==='after'?'事前':'事後';toast(`這是${o}登記的請假，請切換到「${o}」的整月排假修改。`);return;}
+    if(e.target.closest('.ml-tag.faded')){const o=when==='after'?'預請':'後請';toast(`這是${o}登記的請假，請切換到「${o}」的整月排假修改。`);return;}
     const chip=e.target.closest('[data-mlsid]');if(chip){sel=sel===chip.dataset.mlsid?null:chip.dataset.mlsid;paint();return;}
     const tg=targetOf(e);
     if(tg){if(!sel){toast(`請先點選左邊的${who}，或直接把${who}拖到班次或日期。`);return;}addLeave(sel,tg.date,tg.shs);}
@@ -8642,13 +8642,13 @@ $('fcTable').addEventListener('input',e=>{
   row.querySelector('[data-e=calc]').textContent=c?`${c.hours} 小時`:'—';
 });
 // 特休、排休、婚假、喪假只能請全天：選到這些假別或點任一班次時，早午晚三個班自動全部勾選
-const syncFullDay=()=>{}; // 事前表單與變更列的班別已鎖定全勾；事後不論假別都可按診請，不自動勾選
+const syncFullDay=()=>{}; // 預請表單與變更列的班別已鎖定全勾；後請不論假別都可按診請，不自動勾選
 document.querySelectorAll('.leave-form[data-role=assistant]').forEach(lf=>
   lf.addEventListener('change',e=>{if(e.target.matches('[data-n=type],[data-sh]'))syncFullDay(lf.querySelector('[data-n=type]'),lf.querySelectorAll('[data-sh]'));}));
-// 事前登記一律以日為單位：班別固定全勾、不能取消
+// 預請一律以日為單位：班別固定全勾、不能取消
 {const bf=document.querySelector('.leave-form[data-when=before]');
   bf.querySelectorAll('[data-sh]').forEach(c=>{c.checked=true;c.disabled=true;});
-  bf.querySelector('.checks').insertAdjacentHTML('beforeend','<small style="color:var(--faint)">事前以日為單位</small>');}
+  bf.querySelector('.checks').insertAdjacentHTML('beforeend','<small style="color:var(--faint)">預請以日為單位</small>');}
 document.querySelectorAll('.leave-table').forEach(tb=>tb.addEventListener('change',e=>{
   const lf=e.target.closest('[data-lvf]');if(lf){lvFilters[lf.dataset.role][lf.dataset.lvf]=lf.value;renderAll();$('leaveScroll-'+lf.dataset.role).scrollTop=0;return;}
   const row=e.target.closest('[data-lvrow]');if(!row||!e.target.matches('[data-e=type],[data-esh]'))return;
