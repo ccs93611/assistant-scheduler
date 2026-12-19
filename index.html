@@ -3450,6 +3450,9 @@ $('lvTypePermBtn').addEventListener('click',()=>{
 });
 // 助理請假分成兩個面板：assistant＝事前、after＝事後（事後列表也以淺灰色列出事前紀錄，只供對照）
 const whenOf=l=>l.when==='after'?'after':'before';
+// 醫師休假：當月班表定案前登記（或核准的申請在定案前送出）＝預請，定案後才登記＝後請；當月還沒定案都算預請
+const docWhen=l=>{const b=baselines[l.date.slice(0,7)];if(!b)return 'pre';if(!l.createdAt||!b.at)return null;return l.createdAt<b.at?'pre':'post';};
+const docWhenTag=l=>{const w=docWhen(l);return w?` <span class="pill${w==='post'?' warn':''}" title="${w==='post'?'班表定案後才登記':'班表定案前登記'}">${w==='post'?'後請':'預請'}</span>`:'';};
 function renderLeave(mi,roles){
   roles.forEach(renderLeaveReqs);
   if(roles.includes('assistant'))renderMissingProofs();
@@ -3527,7 +3530,7 @@ function renderLeave(mi,roles){
             <td><input data-e="note" value="${esc(l.note||'')}" aria-label="備註"></td><td></td>
             <td class="num" style="white-space:nowrap"><button class="small primary" data-lvsave="${l.id}">儲存</button> <button class="small" data-lvcancel>取消</button></td></tr>`;
         }
-        return `<tr data-date="${l.date}" data-lvid="${l.id}"${faded(l)?` class="faded" title="${whenOf(l)==='after'?'事後':'事前'}登記的請假，請切換到「${whenOf(l)==='after'?'事後':'事前'}」修改"`:''}><td>${md(d)}（${DAYS[dow]}）</td>${canWrite?`<td>${esc(fullName(byId(l.staffId)))}</td>`:''}<td>${shTxt}</td><td>${l.type?`<span class="pill" style="${leaveTagStyle(l.type)}">${esc(l.type)}</span>`:''}${role==='assistant'&&l.type==='生理假'?(s=>s?` <span class="pill warn">${s>=(l.shifts||[]).length?'視同病假':`${s} 診視同病假`}</span>`:'')(menSickShifts(l)):''}${role==='assistant'&&!faded(l)?proofBadge(l.staffId,l.date,l.type):''}</td><td>${esc(l.note||'')}${noteAtHtml(l)}</td>
+        return `<tr data-date="${l.date}" data-lvid="${l.id}"${faded(l)?` class="faded" title="${whenOf(l)==='after'?'事後':'事前'}登記的請假，請切換到「${whenOf(l)==='after'?'事後':'事前'}」修改"`:''}><td>${md(d)}（${DAYS[dow]}）</td>${canWrite?`<td>${esc(fullName(byId(l.staffId)))}</td>`:''}<td>${shTxt}</td><td>${l.type?`<span class="pill" style="${leaveTagStyle(l.type)}">${esc(l.type)}</span>`:''}${role==='doctor'?docWhenTag(l):''}${role==='assistant'&&l.type==='生理假'?(s=>s?` <span class="pill warn">${s>=(l.shifts||[]).length?'視同病假':`${s} 診視同病假`}</span>`:'')(menSickShifts(l)):''}${role==='assistant'&&!faded(l)?proofBadge(l.staffId,l.date,l.type):''}</td><td>${esc(l.note||'')}${noteAtHtml(l)}</td>
           <td>${clash.length?`<span class="pill warn">已排${SHIFTS.filter(s=>clash.includes(s.id)).map(s=>s.short).join('、')}班</span>`:'<span class="pill">無衝突</span>'}${pendOf(l)?`<div><span class="pill warn">${pendOf(l).kind==='cancel'?'等待核准刪除':'等待核准變更'}</span></div>`:''}</td>
           <td class="num" style="white-space:nowrap">${faded(l)?`<span class="pill">${whenOf(l)==='after'?'事後':'事前'}</span>`:!canWrite&&needReview(l.staffId)&&pastLeave(l)?`<span class="att-mute" style="font-size:.75rem">已過去</span>`:pendOf(l)&&!canWrite?(viewOnly()?'':`<button class="small" data-lrwithdraw="${pendOf(l).id}">撤回申請</button>`):canLeaveFor(l.staffId)?`<button class="small" data-editleave="${l.id}">變更</button> <button class="small danger" data-delleave="${l.id}">刪除</button>`:''}</td></tr>`;
       }).join(''):`<tr><td colspan="${canWrite?7:6}" class="empty">${lvFiltered?'沒有符合篩選的紀錄。':`${lr.label}還沒有${ROLE[role]}${word}紀錄。`}</td></tr>`)+'</tbody>';
