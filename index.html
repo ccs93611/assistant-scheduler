@@ -6191,7 +6191,7 @@ const impLv=()=>{if(mode==='local'&&!SIM_AS)return 'admin';if(isAdmin&&myId)retu
 const DUTY_GROUPS=[['pre','開診前'],['open','開診後'],['post','收診後工作']];
 const DUTY_COLORS={'':'無',blue:'藍',orange:'橘',yellow:'黃'};
 const DUTY_DEFAULT=[
-  {id:'dt1',name:'打掃門口',g:'pre',n:2,freq:0},{id:'dt2',name:'整理諮詢室跟模型',g:'pre',n:2,freq:0},{id:'dt3',name:'倒垃圾',g:'pre',n:2,freq:0,color:'yellow'},
+  {id:'dt3',name:'倒垃圾',g:'pre',n:2,freq:0,color:'yellow'},{id:'dt1',name:'打掃門口',g:'pre',n:2,freq:0},{id:'dt2',name:'整理諮詢室跟模型',g:'pre',n:2,freq:0},
   {id:'dt4',name:'擦大門玻璃',g:'pre',n:1,freq:1,color:'blue'},{id:'dt5',name:'集油棉和吸唾管清潔',g:'pre',n:1,freq:1,color:'blue'},{id:'dt6',name:'清石膏沉澱箱',g:'pre',n:2,freq:1,color:'blue'},
   {id:'dt7',name:'Call 牙統 P3 回診',g:'open',n:1,freq:0,firstN:5},{id:'dt8',name:'午晚診坐櫃台（值班）',g:'open',n:1,freq:0},
   {id:'dt9',name:'打掃廁所',g:'post',n:1,freq:0,link:{t:'diff',id:'dt10'}},{id:'dt10',name:'收集垃圾',g:'post',n:1,freq:0,link:{t:'diff',id:'dt9'}},
@@ -6211,6 +6211,9 @@ const dutyTasks=()=>{if(!Array.isArray(cfg.dutyTasks))return DUTY_DEFAULT;
   // 「編輯項目」在這次調整前存下的順序：「二樓整理」移到「擦拭」下面（之後在編輯項目存過就以存下的順序為準）
   if((cfg.dutyOrderV||0)<2){const a=L.findIndex(t=>t.id==='dt14'),b=L.findIndex(t=>t.id==='dt16');
     if(a>=0&&b>=0&&a!==b+1&&(L[a].g||'pre')===(L[b].g||'pre')){const t=L[a];L=L.filter(x=>x!==t);L.splice(L.findIndex(x=>x.id==='dt16')+1,0,t);}}
+  // 「倒垃圾」移到「打掃門口」上面（之後在編輯項目存過就以存下的順序為準）
+  if((cfg.dutyOrderV||0)<3){const a=L.findIndex(t=>t.id==='dt3'),b=L.findIndex(t=>t.id==='dt1');
+    if(a>=0&&b>=0&&a!==b-1&&(L[a].g||'pre')===(L[b].g||'pre')){const t=L[a];L=L.filter(x=>x!==t);L.splice(L.findIndex(x=>x.id==='dt1'),0,t);}}
   return L;};
 // 搭配規則：link {t:'same' 排同樣的人／'diff' 排不同人, id 另一個項目}；雙向生效，對方項目不存在時忽略
 function dutyRel(tasks){
@@ -6261,6 +6264,9 @@ function dutyPeople(x){
 // 開診後的工作：值班（名稱含「值班」）優先給當天上午班＋晚班（或全天）的人；其他（例如 Call 回診）優先給當天流動人數最多的那一班的流動
 // tier：0 最優先；值班的 tier 只差 1.5 次的權重（整月次數仍要盡量平均），流動規則找得到流動時只從流動裡挑
 const dutyIsVt=t=>/值班/.test(t.name||'');
+// 新人：教育中，或列在「不參與自動排班」的主櫃或跟診；「倒垃圾」不排兩個新人一起
+const isNewbie=id=>isTraining(id)||exclOnly(0,id)||exclOnly(FOLLOW,id);
+const dutyNoTwoNew=t=>t.id==='dt3'||/倒垃圾/.test(t.name||'');
 const dutyFloPick=P=>{let best=null;SHIFTS.forEach(S=>{const L=P.flo[S.id];if(L.length&&(!best||L.length>best.length))best=L;});return best||[];};
 const dutyVtTier=(P,id,leave)=>{const h=S=>P.sh[S].includes(id);return leave?(h('day')&&h('eve')?0:h('eve')||h('night')?1:2):(h('eve')&&h('night')?0:h('eve')||h('night')?1:2);};
 // 每週 k 次的項目：在那一週有開診的日子裡平均挑 k 天
@@ -6272,10 +6278,11 @@ function dutyDays(t,mi){
 }
 // 自動分配：開診前給當天第一班、收診後給當天最後一班、開診後給當天有上班的；「優先全天」的項目先給當天上最多班的人；
 // 其餘依「當天已經分到幾件 → 這個項目本月做過幾次 → 本月總件數」最少的優先，輪流平均
+// 每週 1 次的項目：同一項目本月盡量不重複同一人（例如集油棉、清石膏），同一組（開診前／收診後）每週 1 次的項目合計次數盡量平均（擦大門玻璃＋集油棉＋清石膏）
 function dutyAuto(all){
   const mi=monthInfo(),tasks=dutyTasks(),a=all?{}:dutyBase(mi.ym);
-  const total={},per={},day={};
-  const add=(tid,d,id)=>{total[id]=(total[id]||0)+1;per[tid+'|'+id]=(per[tid+'|'+id]||0)+1;day[d+'|'+id]=(day[d+'|'+id]||0)+1;};
+  const total={},per={},day={},grp={},wkG=Object.fromEntries(tasks.filter(t=>t.freq===1).map(t=>[t.id,'w'+(t.g||'pre')]));
+  const add=(tid,d,id)=>{total[id]=(total[id]||0)+1;per[tid+'|'+id]=(per[tid+'|'+id]||0)+1;day[d+'|'+id]=(day[d+'|'+id]||0)+1;if(wkG[tid])grp[wkG[tid]+'|'+id]=(grp[wkG[tid]+'|'+id]||0)+1;};
   Object.entries(a).forEach(([k,ids])=>{const [tid,d]=k.split('|');(ids||[]).forEach(id=>add(tid,d,id));});
   const h=s=>{let x=0;for(const c of s)x=(x*31+c.charCodeAt(0))|0;return (x>>>0)%97/1000;};
   let filled=0,short=0,clash=0;const rel=dutyRel(tasks);
@@ -6292,8 +6299,11 @@ function dutyAuto(all){
     const bad=new Set(R.diff.flatMap(id=>a[id+'|'+d]||[]));
     let cand=pool.filter(id=>!bad.has(id));if(cand.length<Math.min(n,pool.length)){if(bad.size)clash++;cand=pool;}
     const vtW=open&&dutyIsVt(t); // 值班：本月次數最重要（每次 100），午＋晚／全天的人優先（tier 每級 150）
-    const score=id=>(bad.has(id)?1e6:0)+(t.full?-(P.cnt[id]||0)*10000:0)+(vtW?dutyVtTier(P,id)*150+(per[t.id+'|'+id]||0)*100+(day[d+'|'+id]||0)*10:(day[d+'|'+id]||0)*100+(per[t.id+'|'+id]||0)*10)+(total[id]||0)+h(id+k);
-    const pick=[...cand].sort((p,q)=>score(p)-score(q)).slice(0,n);
+    const wk=wkG[t.id]; // 每週 1 次：本項目重複一次 1000、同組合計每次 100，比當天件數（10）重要
+    const score=id=>(bad.has(id)?1e6:0)+(t.full?-(P.cnt[id]||0)*10000:0)+(wk?(per[t.id+'|'+id]||0)*1000+(grp[wk+'|'+id]||0)*100+(day[d+'|'+id]||0)*10:vtW?dutyVtTier(P,id)*150+(per[t.id+'|'+id]||0)*100+(day[d+'|'+id]||0)*10:(day[d+'|'+id]||0)*100+(per[t.id+'|'+id]||0)*10)+(total[id]||0)+h(id+k);
+    const sorted=[...cand].sort((p,q)=>score(p)-score(q));let pick=sorted.slice(0,n);
+    if(dutyNoTwoNew(t)&&pick.filter(isNewbie).length>1){ // 倒垃圾：不排兩個新人一起；人數不夠時才只好排
+      pick=[];sorted.forEach(id=>{if(pick.length<n&&!(isNewbie(id)&&pick.some(isNewbie)))pick.push(id);});sorted.forEach(id=>{if(pick.length<n&&!pick.includes(id))pick.push(id);});}
     a[k]=pick;pick.forEach(id=>add(t.id,d,id));filled++;
   }));
   dutySave(mi.ym,a,all?{_dropH:true}:null).then(()=>toast(`已自動分配 ${filled} 格${short?`（${short} 格當天沒有符合的助理，留空）`:''}${clash?`（${clash} 格當天人數不夠，要排不同人的項目只能排同一人）`:''}。`)).catch(e=>{console.error(e);toast('儲存失敗：'+(e.code==='permission-denied'?'沒有權限（只有排班管理以上可以修改，或安全規則尚未更新）':e.message),'warn');});
@@ -6347,7 +6357,7 @@ function renderDutyRules(){
     ${same.length?'<li>手動修改「排同樣的人」的其中一項，另一項會一起改成同樣的人；「排不同人」的兩項手動選到同一人時會提醒。</li>':diff.length?'<li>「排不同人」的兩項手動選到同一人時會提醒。</li>':''}</ul>
     <h3>四、平均分配</h3>
     <ul>${full.length?`<li>${full.map(q).join('、')}優先給當天上最多班的人。</li>`:''}
-    <li>其他項目依序比較：當天已經分到幾件 → 這個項目本月做過幾次 → 本月總件數，最少的優先，輪流平均。</li>
+    <li>「倒垃圾」不排兩個新人一起（新人＝教育中，或列在「不參與自動排班」的主櫃或跟診）；人手不夠時才只好排，手動選到兩個新人會提醒；換班後會變成兩個新人時，改給當天其他可以做的非新人。</li><li>每週 1 次的項目：同一項目本月盡量不重複同一人；同一組（開診前、收診後）每週 1 次的項目合計次數盡量人人平均。</li><li>其他項目依序比較：當天已經分到幾件 → 這個項目本月做過幾次 → 本月總件數，最少的優先，輪流平均。</li>
     <li>條件都一樣時用固定規則決定，同樣的班表每次分配的結果相同。</li></ul>
     <h3>五、自動分配</h3>
     <ul><li>「只補空格」：保留已經填好的格子，只分配空的。</li><li>「整月重新分配」：清掉這個月所有格子後重新分配。</li>
@@ -6374,6 +6384,7 @@ function dutyCellEdit(td){
     const dup=R.diff.filter(id=>(a[id+'|'+d]||[]).some(z=>ids.includes(z)));
     if(synced.length)toast(`「${synced.join('」「')}」也一起改成同樣的人。`);
     if(dup.length)toast(`提醒：「${t.name}」和「${dup.map(nm).join('」「')}」排到同一人，規則是要排不同人。`,'warn');
+    if(dutyNoTwoNew(t)&&ids.filter(isNewbie).length>1)toast(`提醒：「${t.name}」排了兩個新人（${ids.filter(isNewbie).map(codeOf).join('、')}），規則是不排兩個新人一起。`,'warn');
     dutySave(mi.ym,a,{_dropH:[td.dataset.duty]}).catch(e=>{console.error(e);toast('儲存失敗：'+(e.code==='permission-denied'?'沒有權限':e.message),'warn');});
   },'儲存');
   const ov=document.querySelector('.overlay:last-of-type');
@@ -6405,7 +6416,7 @@ function dutyEditTasks(){
     <div class="scroll-x"><table class="list"><thead><tr><th>項目</th><th>分組</th><th>每格人數</th><th>頻率</th><th>只排月初（天）</th><th>優先全天</th><th>搭配規則</th><th>底色</th><th></th></tr></thead><tbody id="dutyTaskBody"></tbody></table></div>
     <p style="margin:8px 0 0"><button type="button" class="small" data-addtask>＋ 新增項目</button> <button type="button" class="small" data-resettask>恢復成預設項目</button></p>`,ov=>{
     grab(ov);if(L.some(t=>!t.name)){toast('項目名稱不能空白。','warn');return false;}
-    store.cfg(Object.assign({},cfg,{dutyTasks:L,dutyOrderV:2}));toast('已更新工作項目。');
+    store.cfg(Object.assign({},cfg,{dutyTasks:L,dutyOrderV:3}));toast('已更新工作項目。');
   },'儲存');
   const ov=document.querySelector('.overlay:last-of-type');ov.querySelector('.dialog').classList.add('wide');draw(ov);
   ov.addEventListener('change',e=>{const el=e.target.closest('[data-f=link]');if(el)relink(ov,+el.closest('tr').dataset.i);});
@@ -6430,9 +6441,14 @@ function dutySwapCalc(ra,rb){
   const AW={};Object.entries(swapPatchesOf(ra,rb)).forEach(([wk,p])=>{const nw=Object.assign({},weeks[wk]||{});Object.entries(p).forEach(([k,v])=>{if(v==null)delete nw[k];else nw[k]=v;});AW[wk]=nw;}); // 換班後的班表
   const cur={};const get=ym=>{if(!(ym in cur)){const m=dutyGet(ym);cur[ym]=m.a?{a:dutyBase(ym),s:clone(m.s||{}),A:m.a}:null;}return cur[ym];};
   const peopleAt=(W,x)=>{const sv=weeks[x.wk];if(W&&W[x.wk])weeks[x.wk]=W[x.wk];try{return dutyPeople(x);}finally{weeks[x.wk]=sv;}};
-  const put=(ym,k,v,X,Y,date,t)=>{const c=get(ym),o=c.s[k]?c.s[k].o:(c.A[k]||[]);
+  // 倒垃圾：接手後變成兩個新人時，改給當天其他可以做的非新人（本月做這項最少的優先）；找不到才只好給接手的人
+  const noTwo=(ym,k,ids,X,Y,t,pool)=>{const nv=ids.map(v=>v===X?Y:v);if(!dutyNoTwoNew(t)||nv.filter(isNewbie).length<2)return {nv,to:Y};
+    const c=get(ym),cnt=z=>Object.entries(c.a).filter(([kk,v])=>kk.split('|')[0]===t.id&&(v||[]).includes(z)).length;
+    const R=pool.filter(z=>!isNewbie(z)&&!ids.includes(z)).sort((p,q)=>cnt(p)-cnt(q))[0];
+    return R?{nv:ids.map(v=>v===X?R:v),to:R,alt:true}:{nv,to:Y,two:true};};
+  const put=(ym,k,v,X,Y,date,t,flag)=>{const c=get(ym),o=c.s[k]?c.s[k].o:(c.A[k]||[]);
     if(JSON.stringify(v)!==JSON.stringify(c.A[k]||[]))c.s[k]={v,o,at:Date.now(),why:'swap'};else delete c.s[k]; /* 換回原本的人就不用另外記 */
-    c.a[k]=v;(out[ym]=out[ym]||{})[k]=c.s[k]||null;list.push({ym,k,date,t,from:X,to:Y});};
+    c.a[k]=v;(out[ym]=out[ym]||{})[k]=c.s[k]||null;list.push(Object.assign({ym,k,date,t,from:X,to:Y},flag||{}));};
   const shHas=(W,wk,dow,sh,id)=>{const c=((W&&W[wk])||weeks[wk])?.[dow+'_'+sh];return Array.isArray(c)&&c.some(p=>Array.isArray(p)&&p.includes(id));};
   [[ra,ra.id,rb.id],[rb,rb.id,ra.id]].forEach(([slot,X,Y])=>{
     const x=dutyX(slot.date),ym=slot.date.slice(0,7),c=get(ym);if(!c||dutyOff(x))return;
@@ -6445,11 +6461,11 @@ function dutySwapCalc(ra,rb){
         const mine=W=>[0,1,2,3,4,5,6].filter(i=>{const z=new Date(parseYmd(slot.wk));z.setDate(z.getDate()+i);return !closedAt(i,S,ymd(z))&&shHas(W,slot.wk,i,S,X);});
         const pre=mine(null),post=mine(AW);if(!pre.length||Math.max(...pre)!==x.dow)return;if(post.some(i=>i>=x.dow))return;
         for(let i=0;i<7;i++){const z=new Date(parseYmd(slot.wk));z.setDate(z.getDate()+i);const zy=ymd(z).slice(0,7),cz=get(zy);if(!cz)continue;const k=t.id+'|'+z.getDate(),ids=cz.a[k]||[];
-          if(ids.includes(X)&&!ids.includes(Y))put(zy,k,ids.map(v=>v===X?Y:v),X,Y,ymd(z),t);}
+          if(ids.includes(X)&&!ids.includes(Y)){const P2=peopleAt(AW,dutyX(ymd(z))),r=noTwo(zy,k,ids,X,Y,t,g==='pre'?P2.pre:P2.post);put(zy,k,r.nv,X,r.to,ymd(z),t,{alt:r.alt,two:r.two});}}
         return;}
       const k=t.id+'|'+d,ids=c.a[k]||[];if(!ids.includes(X)||ids.includes(Y))return;
       const pool=P=>g==='pre'?P.pre:P.post;
-      if(pool(B).includes(X)&&!pool(Af).includes(X)&&pool(Af).includes(Y))put(ym,k,ids.map(v=>v===X?Y:v),X,Y,slot.date,t);
+      if(pool(B).includes(X)&&!pool(Af).includes(X)&&pool(Af).includes(Y)){const r=noTwo(ym,k,ids,X,Y,t,pool(Af));put(ym,k,r.nv,X,r.to,slot.date,t,{alt:r.alt,two:r.two});}
     });
   });
   return {list,out};
@@ -6469,7 +6485,7 @@ function dutySwapNote(ra,rb,html){
   let L;try{L=dutySwapCalc(ra,rb).list.filter(z=>canWrite||dutyPub(z.ym));}catch(e){console.warn(e);return '';}
   if(!L.length)return '';
   const by={};L.forEach(z=>{const g=z.from+'>'+z.to;(by[g]=by[g]||[]).push(z);});
-  const txt=Object.values(by).map(G=>{const f=G[0].from,t=G[0].to,items=[...new Set(G.map(z=>`${md(parseYmd(z.date))}（${DAYS[(parseYmd(z.date).getDay()+6)%7]}）${z.t.name}`))];
+  const txt=Object.values(by).map(G=>{const f=G[0].from,t=G[0].to,items=[...new Set(G.map(z=>`${md(parseYmd(z.date))}（${DAYS[(parseYmd(z.date).getDay()+6)%7]}）${z.t.name}${z.alt?'（避免兩位新人，改給非新人）':z.two?'（當天沒有其他非新人，會變成兩位新人）':''}`))];
     return html?`<li><b>${esc(codeOf(f))}</b> 的工作交給 <b>${esc(codeOf(t))}</b>：${items.map(esc).join('、')}</li>`:`${codeOf(f)} → ${codeOf(t)}：${items.join('、')}`;});
   return html?`<div class="sw-duty"><b>📋 工作安排會跟著換</b><ul>${txt.join('')}</ul></div>`:txt.join(String.fromCharCode(10));
 }
