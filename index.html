@@ -2934,7 +2934,7 @@ async function pushEnable(){
   if(!myStaffId()){toast('你的帳號還沒綁定人員，無法接收通知。','warn');return false;}
   try{
     const reg=await navigator.serviceWorker.register('/sw.js');await navigator.serviceWorker.ready;
-    const p=await Notification.requestPermission();if(p!=='granted'){toast('沒有允許通知。要開啟請到手機或瀏覽器的設定，允許這個網站傳送通知。','warn');return false;}
+    const p=await Notification.requestPermission();if(p!=='granted'){if(p==='denied')pushDeniedDialog();else toast('沒有允許通知，請再按一次並選「允許」。','warn');return false;}
     const sub=(await reg.pushManager.getSubscription())||await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64u(VAPID_PUB)});
     await pushSave(sub);pushSubState=true;pushSaved=true;renderAll();toast('已開啟這台裝置的通知。');return true;
   }catch(e){console.error(e);toast('開啟通知失敗：'+(e.message||e),'warn');return false;}
@@ -2960,12 +2960,21 @@ function pushNag(b){
   const txt=isIOS&&!isStandalone()?'iPhone 要先把系統「加入主畫面」，從主畫面打開後才能收到換班、請假結果和明天班表的通知。':'開啟手機通知：換班、請假結果、工作安排和明天的班會直接通知你。';
   b.insertAdjacentHTML('beforeend',`<div class="banner" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">🔔 ${txt}<button class="small primary" data-pushon>${isIOS&&!isStandalone()?'怎麼加入主畫面':'開啟通知'}</button><button class="small" data-pushnag>不要再提醒</button></div>`);
 }
+// 通知被封鎖時的解決教學（依裝置顯示）
+const isAndroid=/Android/i.test(navigator.userAgent);
+function pushDeniedHow(){
+  if(isIOS)return '<p><b>iPhone／iPad：</b></p><ol style="margin:4px 0 0;padding-left:20px"><li>打開手機的「<b>設定</b>」→ 往下找到「<b>新海</b>」（加入主畫面的那個）</li><li>點「<b>通知</b>」→ 打開「<b>允許通知</b>」</li><li>回到系統重新整理，再按「🔔 通知」開啟</li></ol><p class="hint">找不到「新海」：請先用 Safari「分享 → 加入主畫面」，從主畫面打開後再開啟通知。</p>';
+  if(isAndroid)return '<p><b>Android（Chrome）：</b></p><ol style="margin:4px 0 0;padding-left:20px"><li>點網址列左邊的<b>設定圖示</b>（網址前面）→「<b>權限</b>」或「<b>網站設定</b>」</li><li>「<b>通知</b>」改成「<b>允許</b>」</li><li>手機「<b>設定 → 應用程式 → Chrome → 通知</b>」確認是<b>開啟</b>的</li><li>回到系統重新整理，再按「🔔 通知」開啟</li></ol><p class="hint">還是不行：Chrome 右上角「⋮ → 設定 → 網站設定 → 通知」，確認總開關是開的、這個網站不在「已封鎖」清單裡。</p>';
+  return '<p><b>電腦（Chrome／Edge）：</b></p><ol style="margin:4px 0 0;padding-left:20px"><li>點網址列左邊的<b>鎖頭或設定圖示</b></li><li>「<b>通知</b>」改成「<b>允許</b>」</li><li>重新整理頁面，再按「🔔 通知」開啟</li></ol><p class="hint">Windows 也要在「設定 → 系統 → 通知」允許瀏覽器傳送通知。</p>';
+}
+const pushDeniedDialog=()=>dialog('<h3>通知被封鎖了</h3><p>這個網站的通知目前被瀏覽器或手機封鎖，所以不會跳出詢問。請照下面步驟改成允許：</p>'+pushDeniedHow(),()=>{},'知道了');
 const iosHow='<ol style="margin:6px 0 0;padding-left:20px"><li>用 <b>Safari</b> 打開本系統</li><li>按下方的「分享」按鈕（方框加向上箭頭）</li><li>選「加入主畫面」</li><li>從主畫面的「新海」圖示打開，再按「🔔 通知」開啟</li></ol><p class="hint">需要 iOS 16.4 以上。</p>';
 function pushDialog(){
   const mgr=canWrite&&['manage','super'].includes(effPerm()),at=cfg.pushDailyAt||'22:00',on=cfg.pushDailyOn!==false;
   const st=pushSubState?'<b class="att-ok">已開啟</b>':'<b class="att-bad">未開啟</b>';
   dialog(`<h3>🔔 手機通知</h3><p>這台裝置：${st}</p>
     ${!pushOk()&&isIOS&&!isStandalone()?`<p>iPhone 要先把系統加入主畫面：</p>${iosHow}`:''}
+    ${pushOk()&&!pushSubState&&Notification.permission==='denied'?`<div class="sw-duty" style="margin-bottom:8px"><b>通知目前被封鎖</b>，按「開啟」不會跳出詢問。請先照下面步驟改成允許：${pushDeniedHow()}</div>`:''}
     <p class="hint">開啟後會通知你：有人向你提出換班、你的換班被同意或拒絕、請假審核結果、工作安排因換班或請假改給你、管理者發布班表或工作安排、有適合你的加班空缺，以及每天 ${esc(at)} 提醒明天的班別與工作。每台手機或電腦要各自開啟。</p>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin:8px 0">${pushSubState?'<button type="button" class="small" data-pushtest>送一則測試通知</button><button type="button" class="small danger" data-pushoff>關閉這台裝置的通知</button>':'<button type="button" class="small primary" data-pushon>開啟這台裝置的通知</button>'}</div>
     ${mgr?`<div class="card" style="margin-top:10px;padding:10px 12px"><b>每日提醒（排班管理以上設定）</b><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:6px"><label><input type="checkbox" data-pushdaily ${on?'checked':''}> 每天提醒明天的班</label><label>時間 <input type="time" data-pushat value="${esc(at)}"></label></div><p class="hint" style="margin:6px 0 0">只提醒已定案月份的班；工作安排已發布時一併列出。</p></div>`:''}`,()=>{},'關閉');
