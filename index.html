@@ -279,8 +279,9 @@ table.nh-table tr.nh-del td{background:var(--warn-soft);}
 .ar-box input{width:24px;height:24px;margin:0;cursor:pointer;accent-color:var(--accent);}
 .ar-field small{font-size:.7rem;color:var(--faint);line-height:1.45;}
 .att-bad{color:var(--warn); font-weight:500;}
-.notify-table td{vertical-align:top; line-height:1.5;} .notify-table td:first-child{white-space:nowrap;}
-@media (max-width:640px){.notify-table td:first-child{white-space:normal; min-width:7em;}}
+.notify-table{table-layout:fixed; width:100%;} .notify-table th:nth-child(1){width:32%;} .notify-table th:nth-child(2){width:24%;}
+.notify-table td{vertical-align:top; line-height:1.5;}
+@media (max-width:640px){.notify-table{table-layout:auto;} .notify-table td:first-child{min-width:7em;}}
 .att-ok{color:var(--ok);}
 /* 耗材確認：乳牙套尺寸的 Palmer 角標（左上 ⌊、右上 ⌋、左下 ⌈、右下 ⌉） */
 .pal{display:inline-block;padding:0 3px;line-height:1.15;font-weight:700;border:0 solid currentColor;}
@@ -2419,6 +2420,7 @@ const store={
   },
   async leaveReq(r){
     r=r.kind==='cancel'?r:fullDayAnnual(r);
+    if(r.status==='pending'&&!leaveReqs.some(x=>x.id===r.id))pushReqNew(r,byId(r.staffId)?.role==='doctor'?'休假':'請假');
     // 同一人同一天只保留最新的一筆待審申請
     const old=leaveReqs.filter(x=>x.staffId===r.staffId&&x.date===r.date&&x.status==='pending'&&x.id!==r.id);
     leaveReqs=leaveReqs.filter(x=>!old.includes(x)&&x.id!==r.id).concat([r]);renderAll();
@@ -2552,6 +2554,7 @@ const store={
   },
   // 家庭照顧假申請：{…紀錄欄位, status:'pending'|'rejected', kind:'add'|'edit'|'cancel', replaces?, reqAt}
   async fcReq(r){
+    if(r.status==='pending'&&!fcReqs.some(x=>x.id===r.id))pushReqNew(r,'家庭照顧假');
     const old=fcReqs.filter(x=>x.status==='pending'&&x.id!==r.id&&r.replaces&&x.replaces===r.replaces);
     fcReqs=fcReqs.filter(x=>!old.includes(x)&&x.id!==r.id).concat([r]);renderAll();
     if(!db){saveLocal();return;}
@@ -2632,6 +2635,8 @@ const store={
     return queue('punches/'+prevId,()=>db.doc('punches/'+prevId).update({'ot.status':'replaced','ot.replacedBy':byId_,'ot.replacedAt':patch.replacedAt,'ot.replacedByName':patch.replacedByName}));
   },
   async otDecide(p,ot){
+    if(ot&&p.ot?.status!==ot.status&&['approved','rejected'].includes(ot.status)){const d=parseYmd(p.date);
+      pushSend({to:[p.staffId],title:ot.status==='approved'?'加班已核准':'加班被退回',body:`${md(d)}（${DAYS[(d.getDay()+6)%7]}）${ot.status==='approved'?'核准 '+(ot.approvedMin??p.ot?.min??'')+' 分鐘':'申請 '+(p.ot?.min??'')+' 分鐘'}${ot.note?'：'+ot.note:''}`,url:'/',tag:'ot'});}
     const np=Object.assign({},p,{ot}),sw=a=>a.map(x=>x.id===p.id?np:x);
     punches=sw(punches);revPunches=sw(revPunches);renderAll();
     if(!db){saveKioskLocal(d=>{d.punches=sw(d.punches||[]);});return;}
@@ -2949,6 +2954,11 @@ async function pushDisable(){
     if(sub){if(db)await db.doc('pushSubs/'+await pushDocId(sub.endpoint)).delete().catch(()=>{});await sub.unsubscribe();}
     pushSubState=false;renderAll();toast('已關閉這台裝置的通知。');}catch(e){toast('關閉失敗：'+(e.message||e),'warn');}
 }
+// 有新的請假／休假／家庭照顧假申請：通知管理人員去審核（伺服器找出排班管理以上綁定的人員，不送給自己）
+function pushReqNew(r,w){
+  const d=parseYmd(r.date),sh=(r.shifts||[]).length>=3?'全天':SHIFTS.filter(z=>(r.shifts||[]).includes(z.id)).map(z=>z.short).join('');
+  pushSend({to:'managers',title:`新的${w}${r.kind==='cancel'?'取消':r.kind==='edit'?'修改':''}申請待審核`,body:`${fullName(byId(r.staffId))||codeOf(r.staffId)}：${md(d)}（${DAYS[(d.getDay()+6)%7]}）${r.type||''}${sh?' '+sh:''}${r.note?'｜'+r.note:''}`,url:'/',tag:'req'});
+}
 // 送通知（呼叫 api/push）；to：人員 id 陣列、'all'（所有在職人員）或 'assistants'；本機模式只記在 window.__pushLog 方便測試
 const pushLog=window.__pushLog=[];
 async function pushSend(o){
@@ -2978,32 +2988,51 @@ const iosHow='<ol style="margin:6px 0 0;padding-left:20px"><li>用 <b>Safari</b>
 let notifyHtml='';
 function renderNotify(){
   const at=cfg.pushDailyAt||'22:00',on=cfg.pushDailyOn!==false;
-  const h=`<h3 style="margin:4px 0 6px">每日提醒</h3><div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap"><label><input type="checkbox" data-pushdaily ${on?'checked':''}> 每天提醒明天的班別與工作</label><label>時間 <input type="time" data-pushat value="${esc(at)}" ${on?'':'disabled'}></label></div>
+  const dAt=cfg.pushDocAt||'09:00',dOn=cfg.pushDocOn!==false;
+  const h=`<h3 style="margin:4px 0 6px">晚上：明天的班</h3><div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap"><label><input type="checkbox" data-pushdaily ${on?'checked':''}> 每天提醒明天的班別與工作（含管理人員的明天摘要）</label><label>時間 <input type="time" data-pushat value="${esc(at)}" ${on?'':'disabled'}></label></div>
     <p class="hint" style="margin:6px 0 0">改了立刻生效，全診所共用。實際送出可能晚幾分鐘（每 5 分鐘檢查一次）；只提醒已定案月份的班，工作安排已發布才列出。</p>
-    <h3 style="margin:18px 0 6px">通知明細</h3><p class="desc" style="margin:0 0 6px">手機推播通知有哪些、什麼時候送、送給誰。</p>${pushDetail(at,on)}`;
+    <h3 style="margin:18px 0 6px">早上：醫師的待處理提醒</h3><div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap"><label><input type="checkbox" data-pushdoc ${dOn?"checked":""}> 每天提醒還沒處理的加班審核、耗材確認、隱適美</label><label>時間 <input type="time" data-pushdocat value="${esc(dAt)}" ${dOn?"":"disabled"}></label></div>
+    <p class="hint" style="margin:6px 0 0">都處理完就不送。新的待核准項目另外即時通知（約 5 分鐘內），不受這個開關影響。</p>
+    <h3 style="margin:18px 0 6px">通知明細</h3><p class="desc" style="margin:0 0 6px">手機推播通知有哪些、什麼時候送、送給誰。</p>${pushDetail(at,on,dAt,dOn)}`;
   if(h!==notifyHtml){notifyHtml=h;$('notifyRoot').innerHTML=h;} /* 內容沒變就不重畫，避免正在選時間時被打斷 */
 }
 $('notifyRoot').addEventListener('change',e=>{
   if(!canWrite)return;
   if(e.target.matches('[data-pushdaily]')){store.cfg(Object.assign({},cfg,{pushDailyOn:e.target.checked}));toast(e.target.checked?'已開啟每日提醒。':'已關閉每日提醒。');}
+  if(e.target.matches("[data-pushdoc]")){store.cfg(Object.assign({},cfg,{pushDocOn:e.target.checked}));toast(e.target.checked?"已開啟醫師早上提醒。":"已關閉醫師早上提醒。");}
+  if(e.target.matches("[data-pushdocat]")&&/^[0-9]{2}:[0-9]{2}$/.test(e.target.value)){store.cfg(Object.assign({},cfg,{pushDocAt:e.target.value}));toast("醫師早上提醒改為每天 "+e.target.value+"。");}
   if(e.target.matches('[data-pushat]')&&/^\d{2}:\d{2}$/.test(e.target.value)){store.cfg(Object.assign({},cfg,{pushDailyAt:e.target.value}));toast('每日提醒改為每天 '+e.target.value+'。');}
 });
 // 通知明細：哪些即時送、哪些一天一次、送給誰（改通知規則時這裡也要一起改）
-function pushDetail(at,on){
-  const R=[
-    ['🔁 有人向你提出換班','即時（提出換班時）','被申請換班的人（附上會跟著換的工作）'],
-    ['🔁 換班被同意／拒絕','即時（對方按下時）','提出換班的人（同意時附上改由他負責的工作）'],
-    ['📝 請假、家庭照顧假核准／退回','即時（審核時）','請假的本人（退回附上原因）'],
-    ['📋 工作安排因請假改給你','有人打開系統、自動改人時（通常很快）；同一件事只送一次','接手工作的人'],
-    ['📢 班表定案','即時（按「定案」時）','全體在職人員'],
-    ['📢 工作安排發布','即時（按「發布」時）','全體在職助理'],
-    ['➕ 有加班空缺','即時（異動班表新增「缺口」時）；同一缺口 10 分鐘內只送一次','可以自己加診的助理（在職、非教育中、那一診沒排班也沒請假）；限已定案、開放自行加診的月份'],
-    ['⏰ 明天的班別與工作',`一天一次（${on?'每天 '+esc(at):'目前已關閉'}）`,'明天有班或有工作的人；限已定案的月份，工作安排已發布才列出'],
+function pushDetail(at,on,dAt,dOn){
+  const am=dOn?"一天一次（每天 "+esc(dAt)+"）":"一天一次（目前已關閉）";
+  const daily=on?'一天一次（每天 '+esc(at)+'）':'一天一次（目前已關閉）',pub=['📢 班表定案','即時（按「定案」時）','管理者定案這個月的班表，送給全體在職人員'];
+  const G=[
+    ['管理人員收到的通知','排班管理以上的帳號（要在人員名單綁定人員）',[
+      ['📝 新的請假申請待審核','即時（送出申請時）','助理請假、醫師休假、家庭照顧假（含取消申請）送出時，提醒去審核；自己送的申請不會通知自己'],
+      ['🗓 明天摘要',daily,'明天有人請假時才送：誰請假、哪幾診還有缺口、目前有幾件請假申請待審核；和「明天的班」同一時間送'],
+      pub]],
+    ['醫師收到的通知','',[
+      ['📝 休假申請核准／退回','即時（審核時）','含取消休假的申請；退回時附上原因'],
+      pub,
+      ['⏰ 明天的班',daily,'明天有看診的醫師；只提醒已定案月份的班'],
+      ['✅ 新的待核准項目','即時（約 5 分鐘內）','指定給你審核的加班申請、你的耗材登記待確認；同一筆只送一次'],
+      ['🌅 待處理提醒',am,'還沒處理的加班審核、耗材確認筆數，以及隱適美尚未 submit／approve 的病患數；都處理完就不送']]],
+    ['助理收到的通知','',[
+      ['🔁 有人向你提出換班','即時（提出換班時）','附上會跟著換的工作'],
+      ['🔁 換班被同意／拒絕','即時（對方按下時）','送給提出換班的人；同意時附上改由他負責的工作'],
+      ['📝 請假、家庭照顧假核准／退回','即時（審核時）','退回時附上原因'],
+      ['⏱ 加班核准／退回','即時（審核時）','核准時附上核准分鐘數，退回時附上原因'],
+      ['📋 工作安排因請假改給你','有人打開系統、自動改人時（通常很快）','原負責人請假時改由你負責；同一件事只送一次'],
+      pub,
+      ['📢 工作安排發布','即時（按「發布」時）','送給全體在職助理'],
+      ['➕ 有加班空缺','即時（異動班表新增「缺口」時）','送給可以自己加診的助理（在職、非教育中、那一診沒排班也沒請假）；限已定案、開放自行加診的月份；同一缺口 10 分鐘內只送一次'],
+      ['⏰ 明天的班別與工作',daily,'明天有班或有工作的助理；只提醒已定案月份的班，工作安排已發布才列出']]],
   ];
-  return `<div class="scroll-x"><table class="list notify-table"><thead><tr><th>通知</th><th>什麼時候送</th><th>送給誰</th></tr></thead><tbody>
+  return G.map(([h,sub,R])=>`<h4 style="margin:16px 0 4px">${h}${sub?`<span class="hint" style="font-weight:400;margin-left:8px">${sub}</span>`:''}</h4><div class="scroll-x"><table class="list notify-table"><thead><tr><th>通知</th><th>什麼時候送</th><th>說明</th></tr></thead><tbody>
     ${R.map(r=>`<tr><td><b>${r[0]}</b></td><td>${r[1]}</td><td>${r[2]}</td></tr>`).join('')}
-  </tbody></table></div>
-  <ul class="hint" style="margin:10px 0 0;padding-left:20px"><li>除了「明天的班別與工作」一天一次，其他都是即時通知。</li><li>都只會送到「有開啟通知」的手機或電腦（每台裝置要各自在頁首「🔔 通知」開啟）；自己操作的事不會通知自己。</li></ul>`;
+  </tbody></table></div>`).join('')+`
+  <ul class="hint" style="margin:12px 0 0;padding-left:20px"><li>管理人員如果本身也是醫師或助理，也會收到那個身分的通知。</li><li>都只會送到「有開啟通知」的手機或電腦（每台裝置要各自在頁首「🔔 通知」開啟）；自己操作的事不會通知自己。</li></ul>`;
 }
 function pushDialog(){
   const at=cfg.pushDailyAt||'22:00';

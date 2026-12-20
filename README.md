@@ -366,6 +366,7 @@ Expo（React Native）外殼，用 WebView 開啟正式網址的 `consumables.ht
 ## 手機推播通知
 
 - **前端**：`sw.js`（Service Worker，只處理推播、不快取）、`manifest.webmanifest`（iPhone 加入主畫面用）。頁首「🔔 通知」開關這台裝置的通知；沒開啟時橫幅提醒。每台裝置的訂閱存在 `pushSubs/{endpoint 雜湊}`（`sid`、`endpoint`、`keys`）。
-- **事件通知**（`pushSend()` → `api/push`）：換班申請／同意／拒絕、請假與家庭照顧假審核、工作安排因換班或請假改人、定案班表（全體）、發布工作安排（助理）、異動班表新增缺口（開放自行加診的月份，通知可以加診的助理）。同一件事用 `dedupe` 避免多個畫面重複送（`pushLog`）。
-- **每日提醒**（`api/cron-daily`）：cron-job.org 每 5 分鐘呼叫 `https://shinyhi-dental.vercel.app/api/cron-daily?key=<CRON_SECRET>`；到了 `config/main.pushDailyAt`（預設 22:00，台灣時間，在「🔔 通知」由排班管理以上設定）送出明天的班別與工作，一天一次。測試可加 `&force=1`（立刻送）與 `&sid=人員id`。
+- **事件通知**（`pushSend()` → `api/push`）：換班申請／同意／拒絕、請假與家庭照顧假審核、加班核准／退回、新的請假申請待審（`to:"managers"`＝排班管理以上綁定的人員）、工作安排因換班或請假改人、定案班表（全體）、發布工作安排（助理）、異動班表新增缺口（開放自行加診的月份，通知可以加診的助理）。同一件事用 `dedupe` 避免多個畫面重複送（`pushLog`）。
+- **每日提醒**（`api/cron-daily`）：cron-job.org 每 5 分鐘呼叫 `https://shinyhi-dental.vercel.app/api/cron-daily?key=<CRON_SECRET>`；到了 `config/main.pushDailyAt`（預設 22:00，台灣時間，在「🔔 通知」由排班管理以上設定）送出明天的班別與工作，一天一次；明天有人請假時，同時送「明天摘要」給管理人員（誰請假、哪幾診有缺口、幾件申請待審）。測試可加 `&force=1`（立刻送）與 `&sid=人員id`。
+- **醫師的待核准**（`api/_lib/doctor.js`，由 `cron-daily` 每 5 分鐘呼叫）：新的加班審核（`punches` 的 `ot.reviewer`）、耗材確認（`csItems` 的 `doctorId`）約 5 分鐘內通知，同一筆只送一次（只看一天內新增或修改的）；每天 `config/main.pushDocAt`（預設 09:00，`pushDocOn` 開關）提醒還沒處理的加班審核、耗材確認與隱適美尚未 submit／approve 的病患數，都沒有就不送。測試：`&force=1&doc=1`。
 - **Vercel 環境變數**：`FIREBASE_SERVICE_ACCOUNT`（Firebase 服務帳戶 JSON 整份）、`VAPID_PUBLIC_KEY`、`VAPID_PRIVATE_KEY`（公鑰也寫在 index.html 的 `VAPID_PUB`，兩者要一致）、`CRON_SECRET`。

@@ -2,8 +2,11 @@
 //   https://shinyhi-dental.vercel.app/api/cron-daily?key=<CRON_SECRET>
 // 到了排班系統設定的時間（config/main.pushDailyAt，預設 22:00，台灣時間）才送，一天只送一次；pushDailyOn === false 時不送
 // 只提醒已經定案（有原始班表 baselines/{YYYY-MM}）的月份；工作安排只在已發布時列出
-// 測試：加上 &force=1 立刻送（不管時間、也不記錄今天已送），&sid=人員id 只送給那個人
-import { setupError, init, fs, once, sendTo } from "./_lib/push.js";
+// 同時送「明天摘要」給管理人員：明天誰請假、哪幾診有缺口、還有幾件請假申請待審（明天有人請假才送；不管有沒有定案）
+// 每次呼叫也檢查新的待核准項目（加班審核、耗材確認）並通知審核的醫師；每天早上（config/main.pushDocAt，預設 09:00）送待處理提醒（見 _lib/doctor.js）
+// 測試：&force=1&doc=1 立刻送早上的待處理提醒；&force=1 立刻送（不管時間、也不記錄今天已送），&sid=人員id 只送給那個人
+import { setupError, init, fs, once, sendTo, managerSids } from "./_lib/push.js";
+import { watchPending, morning } from "./_lib/doctor.js";
 
 const SHIFTS = [["day", "早班"], ["eve", "午班"], ["night", "晚班"]];
 const POS = ["主櫃", "副櫃", "跟診", "流動", "健保"];
@@ -30,22 +33,44 @@ export default async function handler(req, res) {
   const now = new Date(Date.now() + 8 * 3600e3), today = ymd(now), hm = `${pad(now.getUTCHours())}:${pad(now.getUTCMinutes())}`;
   const cfgSnap = await db.doc("config/main").get(), cfg = cfgSnap.exists ? cfgSnap.data() : {};
   const at = /^\d{2}:\d{2}$/.test(cfg.pushDailyAt || "") ? cfg.pushDailyAt : "22:00";
+  const docAt = /^\d{2}:\d{2}$/.test(cfg.pushDocAt || "") ? cfg.pushDocAt : "09:00";
+  const ex = {};
+  // 醫師：新的待核准項目（每次都檢查）、早上的待處理提醒（一天一次）
+  if (!force) { try { ex.watch = await watchPending(db); } catch (e) { console.warn("watch", e); ex.watch = String(e.message || e); } }
+  if (force && req.query.doc === "1") return res.json({ morning: await morning(db, req.query.sid) });
+  if (!force && cfg.pushDocOn !== false && hm >= docAt && (await once("morning:" + today))) {
+    try { ex.morning = await morning(db); } catch (e) { console.warn("morning", e); ex.morning = String(e.message || e); }
+  }
   if (!force) {
-    if (cfg.pushDailyOn === false) return res.json({ skip: "已關閉每日提醒" });
-    if (hm < at) return res.json({ skip: `還沒到 ${at}（現在 ${hm}）` });
-    if (!(await once("daily:" + today))) return res.json({ skip: "今天已經送過" });
+    if (cfg.pushDailyOn === false) return res.json({ skip: "已關閉每日提醒", ...ex });
+    if (hm < at) return res.json({ skip: `還沒到 ${at}（現在 ${hm}）`, ...ex });
+    if (!(await once("daily:" + today))) return res.json({ skip: "今天已經送過", ...ex });
   }
   const t = new Date(now.getTime() + 86400e3), date = ymd(t), ym = date.slice(0, 7), dd = t.getUTCDate();
   const dow = (t.getUTCDay() + 6) % 7, mon = new Date(t.getTime() - dow * 86400e3), wk = ymd(mon);
   const label = `明天 ${t.getUTCMonth() + 1}/${dd}（${DAYS[t.getUTCDay()]}）`;
-  const [base, wkSnap, staffSnap, lvSnap, dutySnap, subSnap] = await Promise.all([
+  const [base, wkSnap, staffSnap, lvSnap, dutySnap, subSnap, pendLv, pendFc, mgrs] = await Promise.all([
     db.doc("baselines/" + ym).get(), db.doc("weeks/" + wk).get(), db.collection("staff").get(),
     db.collection("leaves").where("date", "==", date).get(), db.doc("duty/" + ym).get(), db.collection("pushSubs").get(),
+    db.collection("leaves").where("status", "==", "pending").get(), db.collection("familyCare").where("status", "==", "pending").get(), managerSids(),
   ]);
-  if (!base.exists) return res.json({ skip: `${ym} 還沒定案` });
   const cells = wkSnap.exists ? decCells(wkSnap.data()) : {};
   const staff = Object.fromEntries(staffSnap.docs.map(d => [d.id, d.data()]));
   const code = id => (staff[id] && (staff[id].code || staff[id].name)) || "?";
+  // 管理人員的明天摘要
+  let digest = 0;
+  {
+    const lv = {};
+    lvSnap.docs.forEach(d => { const l = d.data(); if (l.status === "pending" || l.status === "rejected" || !l.staffId) return; const x = lv[l.staffId] || (lv[l.staffId] = { sh: new Set(), type: l.type || "" }); (l.shifts || []).forEach(s => x.sh.add(s)); });
+    const lvTxt = Object.entries(lv).map(([id, x]) => `${code(id)} ${x.sh.size >= 3 ? "全天" : SHIFTS.filter(([s]) => x.sh.has(s)).map(([, n]) => n[0]).join("")}${x.type ? "（" + x.type + "）" : ""}`);
+    const gaps = [];
+    SHIFTS.forEach(([sh, nm]) => { const c = cells[`${dow}_${sh}`]; if (Array.isArray(c)) c.forEach((p, pi) => { const n = Array.isArray(p) ? p.filter(x => x === "_gap").length : 0; if (n) gaps.push(`${nm} ${POS[pi] || ""}${n > 1 ? " ×" + n : ""}`); }); });
+    const pend = pendLv.size + pendFc.size;
+    const body = ["請假：" + lvTxt.join("、"), gaps.length ? "缺口：" + gaps.join("、") : "", pend ? `待審核的請假申請：${pend} 件` : ""].filter(Boolean).join("\n");
+    const to = req.query.sid ? mgrs.filter(s => s === req.query.sid) : mgrs;
+    if (to.length && lvTxt.length) digest = await sendTo(to, { title: `${label}摘要`, body, url: "/", tag: "digest" });
+  }
+  if (!base.exists) return res.json({ skip: `${ym} 還沒定案`, digest, ...ex });
   const onLeave = (id, sh) => lvSnap.docs.some(d => { const l = d.data(); return l.staffId === id && l.status !== "pending" && l.status !== "rejected" && (l.shifts || []).includes(sh); });
   const du = dutySnap.exists ? dutySnap.data() : {}, duPub = !!du.a && du.pub !== false;
   const names = Object.assign({}, DUTY_NAMES, Object.fromEntries((Array.isArray(cfg.dutyTasks) ? cfg.dutyTasks : []).map(x => [x.id, x.name])));
@@ -81,5 +106,5 @@ export default async function handler(req, res) {
     const body = [parts.length ? parts.join("、") : "沒有排班", duty.length ? "工作：" + duty.join("、") : ""].filter(Boolean).join("\n");
     sent += await sendTo([id], { title: `${label}的班`, body, url: "/", tag: "daily" });
   }
-  res.json({ date, people: sids.length, sent });
+  res.json({ date, people: sids.length, sent, digest, ...ex });
 }

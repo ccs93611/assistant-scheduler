@@ -34,6 +34,13 @@ export async function caller(req) {
   return { email, perm, sid: a.staffId || "" };
 }
 
+// 管理人員（排班管理以上＝access 的 perm 是 manage／super，加上最高管理者）綁定的人員 id
+export async function managerSids() {
+  const db = fs();
+  const [snap, ...own] = await Promise.all([db.collection("access").where("perm", "in", ["manage", "super"]).get(), ...OWNERS.map(e => db.doc("access/" + e).get())]);
+  return [...new Set([...snap.docs, ...own.filter(d => d.exists)].map(d => d.data().staffId).filter(Boolean))];
+}
+
 // 同一件事只送一次（多個人的畫面同時觸發時避免重複）：pushLog/{雜湊} 已存在就不送
 export async function once(key) {
   if (!key) return true;
