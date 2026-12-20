@@ -4,9 +4,11 @@
 // 只提醒已經定案（有原始班表 baselines/{YYYY-MM}）的月份；工作安排只在已發布時列出
 // 同時送「明天摘要」給管理人員：明天誰請假、哪幾診有缺口、還有幾件請假申請待審（明天有人請假才送；不管有沒有定案）
 // 每次呼叫也檢查新的待核准項目（加班審核、耗材確認）並通知審核的醫師；每天早上（config/main.pushDocAt，預設 09:00）送待處理提醒（見 _lib/doctor.js）
+// 送「明天的班」之前先依連貫性調整明天的主櫃／副櫃（見 _lib/continuity.js），有調整就通知被調整的人和管理人員
 // 測試：&force=1&doc=1 立刻送早上的待處理提醒；&force=1 立刻送（不管時間、也不記錄今天已送），&sid=人員id 只送給那個人
 import { setupError, init, fs, once, sendTo, managerSids } from "./_lib/push.js";
 import { watchPending, morning } from "./_lib/doctor.js";
+import { planContinuity, applyContinuity } from "./_lib/continuity.js";
 
 const SHIFTS = [["day", "早班"], ["eve", "午班"], ["night", "晚班"]];
 const POS = ["主櫃", "副櫃", "跟診", "流動", "健保"];
@@ -72,7 +74,22 @@ export default async function handler(req, res) {
   }
   if (!base.exists) return res.json({ skip: `${ym} 還沒定案`, digest, ...ex });
   const onLeave = (id, sh) => lvSnap.docs.some(d => { const l = d.data(); return l.staffId === id && l.status !== "pending" && l.status !== "rejected" && (l.shifts || []).includes(sh); });
-  const du = dutySnap.exists ? dutySnap.data() : {}, duPub = !!du.a && du.pub !== false;
+  // 連貫性自動調整（見 _lib/continuity.js）：先調整明天的主櫃／副櫃，再用調整後的班表送提醒；測試（force=1）時要加 &cont=1 才會真的改
+  if (!force || req.query.cont === "1") {
+    try {
+      const ch = planContinuity({ cells, dow, staff, onLeave, cfg });
+      if (ch.length) {
+        await applyContinuity(db, wk, ch);
+        const moved = {};
+        ch.forEach(x => x.moves.forEach(m => (moved[m.id] = moved[m.id] || []).push(`${x.nm}改為${m.to}（原本${m.from}）`)));
+        for (const [id, L] of Object.entries(moved)) await sendTo([id], { title: `${label}崗位調整`, body: L.join("、") + "（依連貫性自動調整）", url: "/", tag: "adjust" });
+        const sum = ch.map(x => `${x.nm}：` + x.moves.map(m => `${code(m.id)} ${m.from}→${m.to}`).join("、")).join("\n");
+        await sendTo(mgrs, { title: `${label}班表已依連貫性調整`, body: sum, url: "/", tag: "adjust" });
+        ex.continuity = ch.map(x => ({ sh: x.sh, moves: x.moves }));
+      }
+    } catch (e) { console.warn("continuity", e); ex.continuity = String(e.message || e); }
+  }
+  const du =dutySnap.exists ? dutySnap.data() : {}, duPub = !!du.a && du.pub !== false;
   const names = Object.assign({}, DUTY_NAMES, Object.fromEntries((Array.isArray(cfg.dutyTasks) ? cfg.dutyTasks : []).map(x => [x.id, x.name])));
   const order = (Array.isArray(cfg.dutyTasks) ? cfg.dutyTasks.map(x => x.id) : Object.keys(DUTY_NAMES));
   const dutyOf = id => {
