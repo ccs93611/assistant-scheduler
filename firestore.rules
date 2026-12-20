@@ -371,6 +371,10 @@ service cloud.firestore {
       allow create, update: if canView() && mySid() != '' && request.resource.data.sid == mySid()
         && request.resource.data.endpoint is string && request.resource.data.endpoint.size() < 1000;
     }
+    // 通知紀錄（伺服器送通知時寫入）：本人看自己的，排班管理以上可以看全部；前端不能寫
+    match /notifs/{id} {
+      allow read: if canManage() || (signedIn() && mySid() != '' && resource.data.sid == mySid());
+    }
     match /swapOpen/{ym}    { allow read: if canView(); allow write: if canManage(); }
     match /swapOpenWk/{wk}  { allow read: if canView(); allow write: if canManage(); }
     match /swapReqs/{id} {

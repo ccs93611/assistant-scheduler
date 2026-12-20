@@ -2948,7 +2948,7 @@ async function pushDisable(){
 const pushLog=window.__pushLog=[];
 async function pushSend(o){
   if(Array.isArray(o.to)){o.to=[...new Set(o.to.filter(id=>id&&(o.self||id!==myStaffId())))];if(!o.to.length)return;} // 不通知自己（測試通知除外）
-  pushLog.push(o);if(mode==='local'||!db)return;
+  pushLog.push(Object.assign({at:Date.now()},o));if(mode==='local'||!db)return;
   try{const u=firebase.auth().currentUser;if(!u)return;const tk=await u.getIdToken();
     const r=await fetch('/api/push',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+tk},body:JSON.stringify(o)});
     if(!r.ok)console.warn('push',r.status,await r.text().catch(()=>''));}catch(e){console.warn('push',e);}
@@ -2976,18 +2976,52 @@ function pushDialog(){
     ${!pushOk()&&isIOS&&!isStandalone()?`<p>iPhone 要先把系統加入主畫面：</p>${iosHow}`:''}
     ${pushOk()&&!pushSubState&&Notification.permission==='denied'?`<div class="sw-duty" style="margin-bottom:8px"><b>通知目前被封鎖</b>，按「開啟」不會跳出詢問。請先照下面步驟改成允許：${pushDeniedHow()}</div>`:''}
     <p class="hint">開啟後會通知你：有人向你提出換班、你的換班被同意或拒絕、請假審核結果、工作安排因換班或請假改給你、管理者發布班表或工作安排、有適合你的加班空缺，以及每天 ${esc(at)} 提醒明天的班別與工作。每台手機或電腦要各自開啟。</p>
-    <div style="display:flex;gap:8px;flex-wrap:wrap;margin:8px 0">${pushSubState?'<button type="button" class="small" data-pushtest>送一則測試通知</button><button type="button" class="small danger" data-pushoff>關閉這台裝置的通知</button>':'<button type="button" class="small primary" data-pushon>開啟這台裝置的通知</button>'}</div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin:8px 0"><button type="button" class="small" data-nflog>📋 通知紀錄</button>${pushSubState?'<button type="button" class="small" data-pushtest>送一則測試通知</button><button type="button" class="small danger" data-pushoff>關閉這台裝置的通知</button>':'<button type="button" class="small primary" data-pushon>開啟這台裝置的通知</button>'}</div>
     ${mgr?`<div class="card" style="margin-top:10px;padding:10px 12px"><b>每日提醒（排班管理以上設定）</b><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:6px"><label><input type="checkbox" data-pushdaily ${on?'checked':''}> 每天提醒明天的班</label><label>時間 <input type="time" data-pushat value="${esc(at)}"></label></div><p class="hint" style="margin:6px 0 0">只提醒已定案月份的班；工作安排已發布時一併列出。</p></div>`:''}`,()=>{},'關閉');
   const ov=document.querySelector('.overlay:last-of-type');ov.querySelector('[data-x]')?.remove();
   ov.addEventListener('click',async e=>{
     if(e.target.closest('[data-pushon]')){if(await pushEnable())ov.remove();}
     if(e.target.closest('[data-pushoff]')){await pushDisable();ov.remove();}
+    if(e.target.closest('[data-nflog]')){ov.remove();notifDialog();}
     if(e.target.closest('[data-pushtest]')){await pushSend({to:[myStaffId()],self:true,title:'測試通知',body:'收到這則就代表這台裝置的通知正常。',tag:'test'});toast('已送出，幾秒內會收到。');}
   });
   ov.addEventListener('change',e=>{
     if(e.target.matches('[data-pushdaily]'))store.cfg(Object.assign({},cfg,{pushDailyOn:e.target.checked}));
     if(e.target.matches('[data-pushat]')&&/^\d{2}:\d{2}$/.test(e.target.value))store.cfg(Object.assign({},cfg,{pushDailyAt:e.target.value}));
   });
+}
+// 通知紀錄：伺服器每送一則就記一筆 notifs/{id}（sid、title、body、tag、at、dev＝送達幾台、by＝觸發的人）
+// 本人看自己的；排班管理以上可以切換看全部人員或某一位，並看到每個人有沒有送達（沒開通知＝未送達）；紀錄保留 60 天
+const NF_ICON={swap:'🔁',leave:'📝',duty:'📋',pub:'📢',gap:'➕',daily:'⏰',test:'🔔'};
+const nfTime=t=>{const d=new Date(t);return `${md(d)}（${DAYS[(d.getDay()+6)%7]}）${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`;};
+const nfBy=b=>b==='cron'?'每日提醒':b==='admin'?'管理者':byId(b)?codeOf(b):'';
+async function notifLoad(who){
+  if(mode==='local'||!db){ // 本機模式：列出這次開啟後記下的通知（沒有真的送出）
+    return pushLog.flatMap(o=>(Array.isArray(o.to)?o.to:[o.to]).map(sid=>({sid,title:o.title,body:o.body,tag:o.tag,at:o.at,dev:null,by:myStaffId()}))).filter(x=>who==='all'||x.sid===(who==='me'?myStaffId():who));
+  }
+  let q=db.collection('notifs');
+  q=who==='all'?q.orderBy('at','desc').limit(300):q.where('sid','==',who==='me'?myStaffId():who);
+  const snap=await q.get();return snap.docs.map(d=>d.data());
+}
+function notifRender(list,all){
+  if(!list.length)return '<p class="hint">還沒有通知紀錄（保留最近 60 天）。</p>';
+  const g=new Map(); // 同一次送出（時間、標題、內容相同）合併成一則，列出每位收件人
+  list.sort((a,b)=>b.at-a.at).forEach(x=>{const k=x.at+'|'+x.title+'|'+x.body;if(!g.has(k))g.set(k,Object.assign({}, x,{rc:[]}));g.get(k).rc.push(x);});
+  return [...g.values()].slice(0,200).map(x=>{
+    const st=r=>r.dev==null?'<span class="hint">本機測試未送出</span>':r.dev>0?`<span class="att-ok">已送達${r.dev>1?' '+r.dev+' 台':''}</span>`:'<span class="att-bad">未送達（沒有開啟通知）</span>';
+    const rc=all?`<div style="margin-top:3px">給：${x.rc.map(r=>`<b>${esc(codeOf(r.sid))}</b> ${r.dev==null?'':r.dev>0?'<span class="att-ok">✓</span>':'<span class="att-bad">✗</span>'}`).join('　')}${x.rc.length>1&&x.rc[0].dev!=null?`<span class="hint">（${x.rc.filter(r=>r.dev>0).length}/${x.rc.length} 人送達）</span>`:''}</div>`:`<div style="margin-top:3px">${st(x.rc[0])}</div>`;
+    return `<div style="padding:8px 0;border-bottom:1px solid var(--line)"><div style="display:flex;justify-content:space-between;gap:8px"><b>${NF_ICON[x.tag]||'🔔'} ${esc(x.title)}</b><span class="hint" style="white-space:nowrap">${nfTime(x.at)}</span></div><div>${esc(x.body).split(String.fromCharCode(10)).join('<br>')}</div><div class="hint">${nfBy(x.by)?'由 '+esc(nfBy(x.by))+' 觸發':''}</div>${rc}</div>`;
+  }).join('');
+}
+function notifDialog(){
+  const mgr=['manage','super','admin'].includes(effPerm());
+  const opts=mgr?`<select data-nfwho><option value="me">我的通知</option><option value="all">全部人員</option>${activeStaff().map(st=>`<option value="${st.id}">${esc(st.code||'')} ${esc(st.name||'')}</option>`).join('')}</select>`:'';
+  dialog(`<h3 style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">📋 通知紀錄 ${opts}</h3><div data-nflist style="max-height:60vh;overflow:auto"><p class="hint">載入中…</p></div><p class="hint" style="margin-top:8px">「未送達」表示那個人沒有在任何手機或電腦開啟通知。紀錄保留最近 60 天。</p>`,()=>{},'關閉');
+  const ov=document.querySelector('.overlay:last-of-type');ov.querySelector('[data-x]')?.remove();
+  const box=ov.querySelector('[data-nflist]');
+  const load=who=>{box.innerHTML='<p class="hint">載入中…</p>';notifLoad(who).then(l=>{box.innerHTML=notifRender(l,who==='all');}).catch(e=>{console.error(e);box.innerHTML='<p class="att-bad">讀取失敗：'+esc(e.message||String(e))+'</p>';});};
+  ov.addEventListener('change',e=>{if(e.target.matches('[data-nfwho]'))load(e.target.value);});
+  load('me');
 }
 $('pushBtn').addEventListener('click',pushDialog);
 $('banner').addEventListener('click',e=>{

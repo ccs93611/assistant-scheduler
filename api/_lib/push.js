@@ -43,7 +43,8 @@ export async function once(key) {
 }
 
 // 送給指定人員（staff id）所有登記過的裝置；裝置失效（404／410）就刪掉
-export async function sendTo(sids, payload) {
+// 每位收件人寫一筆通知紀錄 notifs/{自動 id}：{sid, title, body, tag, at, dev（送達幾台裝置）, by（觸發的人員 id，系統排程為 "cron"）}
+export async function sendTo(sids, payload, meta = {}) {
   sids = [...new Set((sids || []).filter(Boolean))];
   if (!sids.length) return 0;
   const subs = [];
@@ -53,10 +54,29 @@ export async function sendTo(sids, payload) {
   }
   const body = JSON.stringify(payload);
   let n = 0;
+  const per = {};
   await Promise.all(subs.map(async d => {
     const s = d.data();
-    try { await webpush.sendNotification({ endpoint: s.endpoint, keys: s.keys }, body, { TTL: 86400 }); n++; }
+    try { await webpush.sendNotification({ endpoint: s.endpoint, keys: s.keys }, body, { TTL: 86400 }); n++; per[s.sid] = (per[s.sid] || 0) + 1; }
     catch (e) { if (e.statusCode === 404 || e.statusCode === 410) await d.ref.delete().catch(() => {}); else console.warn("push", e.statusCode, e.body); }
   }));
+  try {
+    const at = Date.now();
+    for (let i = 0; i < sids.length; i += 400) {
+      const b = fs().batch();
+      sids.slice(i, i + 400).forEach(sid => b.set(fs().collection("notifs").doc(), { sid, title: payload.title || "", body: payload.body || "", tag: payload.tag || "", at, dev: per[sid] || 0, by: meta.by || "" }));
+      await b.commit();
+    }
+  } catch (e) { console.warn("notifs", e); }
   return n;
+}
+
+// 清掉舊資料：通知紀錄留 60 天、避免重複的紀錄留 30 天（每天由 cron-daily 呼叫一次）
+export async function cleanup() {
+  const now = Date.now();
+  for (const [col, days] of [["notifs", 60], ["pushLog", 30]]) {
+    const snap = await fs().collection(col).where("at", "<", now - days * 86400e3).limit(400).get();
+    if (!snap.size) continue;
+    const b = fs().batch(); snap.docs.forEach(d => b.delete(d.ref)); await b.commit();
+  }
 }
