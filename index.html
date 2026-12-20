@@ -5774,7 +5774,7 @@ document.getElementById('weeks').addEventListener('click',e=>{
     swapPick=t;renderAll();toast(`已選 ${swSlotTxt(t)}，再點要交換的對象（亮起來的人）。`);return;
   }
   if(!swapPick){toast('請先點自己要換掉的那一診。','warn');return;}
-  const bad=swapTargetProblem(swapPick,t);if(bad){toast(bad,'warn');return;}
+  const bad=swapTargetProblem(swapPick,t)||swapDutyBlock(swapPick,t);if(bad){toast(bad,'warn');return;}
   const a=swapPick;
   dialog(`<h3>提出換班</h3><p>你的 <b>${swSlotTxt(a)}</b><br>⇄ ${esc(fullName(byId(t.id)))} 的 <b>${swSlotTxt(t)}</b></p><p>${esc(codeOf(t.id))} 同意後就會直接換班，你們會接手對方的崗位。</p>${dutySwapNote(a,t,true)}`,()=>{
     store.swapReq({id:uid('sw'),from:me,to:t.id,a,b:t,status:'pending',at:Date.now()});swapPick=null;
@@ -5816,7 +5816,7 @@ $('swapCard').addEventListener('click',e=>{
   const me=myStaffId();
   const ok=e.target.closest('[data-swok]');if(ok){const r=swapReqs.find(x=>x.id===ok.dataset.swok);if(!r||r.to!==me)return;
     const still=getCell(r.a.wk,r.a.ck)[r.a.pi]?.includes(r.a.id)&&getCell(r.b.wk,r.b.ck)[r.b.pi]?.includes(r.b.id);
-    const bad=!still?'班表已經變動，這個換班申請失效了。':!openNow(swapOpen[r.a.date.slice(0,7)])||!openNow(swapOpen[r.b.date.slice(0,7)])?'這個月已經停止開放換班。':shiftTooLate(r.a.date,r.a.sh)||shiftTooLate(r.b.date,r.b.sh)?`換班最遲要在該診開始前 ${SELF_LEAD_MIN} 分鐘，這個換班申請已經過了期限。`:(swapPosProblem(r.a,r.b)||swapProblem(r.a,r.b));
+    const bad=!still?'班表已經變動，這個換班申請失效了。':!openNow(swapOpen[r.a.date.slice(0,7)])||!openNow(swapOpen[r.b.date.slice(0,7)])?'這個月已經停止開放換班。':shiftTooLate(r.a.date,r.a.sh)||shiftTooLate(r.b.date,r.b.sh)?`換班最遲要在該診開始前 ${SELF_LEAD_MIN} 分鐘，這個換班申請已經過了期限。`:(swapPosProblem(r.a,r.b)||swapProblem(r.a,r.b)||swapDutyBlock(r.a,r.b));
     if(bad){store.swapReq(Object.assign({},r,{status:'void',doneAt:Date.now()}));toast(bad,'warn');return;}
     dialog(`<h3>同意換班？</h3><p>${esc(codeOf(r.from))} 的 <b>${swSlotTxt(r.a)}</b><br>⇄ 你的 <b>${swSlotTxt(r.b)}</b></p><p>同意後馬上換班，你會接手對方的崗位。</p>${dutySwapNote(r.a,r.b,true)}`,()=>{
       let mv=null;try{mv=dutySwapCalc(r.a,r.b);}catch(e){console.warn('duty swap',e);}swapItems(r.a,r.b,true);if(mv)dutyWriteS(mv.out);const now=Date.now();store.swapReq(Object.assign({},r,{status:'accepted',doneAt:now}));
@@ -6357,7 +6357,7 @@ function renderDutyRules(){
     ${same.length?'<li>手動修改「排同樣的人」的其中一項，另一項會一起改成同樣的人；「排不同人」的兩項手動選到同一人時會提醒。</li>':diff.length?'<li>「排不同人」的兩項手動選到同一人時會提醒。</li>':''}</ul>
     <h3>四、平均分配</h3>
     <ul>${full.length?`<li>${full.map(q).join('、')}優先給當天上最多班的人。</li>`:''}
-    <li>「倒垃圾」不排兩個新人一起（新人＝教育中，或列在「不參與自動排班」的主櫃或跟診）；人手不夠時才只好排，手動選到兩個新人會提醒；換班後會變成兩個新人時，改給當天其他可以做的非新人。</li><li>每週 1 次的項目：同一項目本月盡量不重複同一人；同一組（開診前、收診後）每週 1 次的項目合計次數盡量人人平均。</li><li>其他項目依序比較：當天已經分到幾件 → 這個項目本月做過幾次 → 本月總件數，最少的優先，輪流平均。</li>
+    <li>「倒垃圾」不排兩個新人一起（新人＝教育中，或列在「不參與自動排班」的主櫃或跟診）；人手不夠時才只好排，手動選到兩個新人會提醒；換班後會變成兩個新人一起倒垃圾時，不允許這次換班。</li><li>每週 1 次的項目：同一項目本月盡量不重複同一人；同一組（開診前、收診後）每週 1 次的項目合計次數盡量人人平均。</li><li>其他項目依序比較：當天已經分到幾件 → 這個項目本月做過幾次 → 本月總件數，最少的優先，輪流平均。</li>
     <li>條件都一樣時用固定規則決定，同樣的班表每次分配的結果相同。</li></ul>
     <h3>五、自動分配</h3>
     <ul><li>「只補空格」：保留已經填好的格子，只分配空的。</li><li>「整月重新分配」：清掉這個月所有格子後重新分配。</li>
@@ -6441,11 +6441,8 @@ function dutySwapCalc(ra,rb){
   const AW={};Object.entries(swapPatchesOf(ra,rb)).forEach(([wk,p])=>{const nw=Object.assign({},weeks[wk]||{});Object.entries(p).forEach(([k,v])=>{if(v==null)delete nw[k];else nw[k]=v;});AW[wk]=nw;}); // 換班後的班表
   const cur={};const get=ym=>{if(!(ym in cur)){const m=dutyGet(ym);cur[ym]=m.a?{a:dutyBase(ym),s:clone(m.s||{}),A:m.a}:null;}return cur[ym];};
   const peopleAt=(W,x)=>{const sv=weeks[x.wk];if(W&&W[x.wk])weeks[x.wk]=W[x.wk];try{return dutyPeople(x);}finally{weeks[x.wk]=sv;}};
-  // 倒垃圾：接手後變成兩個新人時，改給當天其他可以做的非新人（本月做這項最少的優先）；找不到才只好給接手的人
-  const noTwo=(ym,k,ids,X,Y,t,pool)=>{const nv=ids.map(v=>v===X?Y:v);if(!dutyNoTwoNew(t)||nv.filter(isNewbie).length<2)return {nv,to:Y};
-    const c=get(ym),cnt=z=>Object.entries(c.a).filter(([kk,v])=>kk.split('|')[0]===t.id&&(v||[]).includes(z)).length;
-    const R=pool.filter(z=>!isNewbie(z)&&!ids.includes(z)).sort((p,q)=>cnt(p)-cnt(q))[0];
-    return R?{nv:ids.map(v=>v===X?R:v),to:R,alt:true}:{nv,to:Y,two:true};};
+  // 倒垃圾：接手後會變成兩個新人時標記 two（這次換班不允許，見 swapDutyBlock）
+  const noTwo=(ym,k,ids,X,Y,t)=>{const nv=ids.map(v=>v===X?Y:v);return {nv,to:Y,two:dutyNoTwoNew(t)&&nv.filter(isNewbie).length>1};};
   const put=(ym,k,v,X,Y,date,t,flag)=>{const c=get(ym),o=c.s[k]?c.s[k].o:(c.A[k]||[]);
     if(JSON.stringify(v)!==JSON.stringify(c.A[k]||[]))c.s[k]={v,o,at:Date.now(),why:'swap'};else delete c.s[k]; /* 換回原本的人就不用另外記 */
     c.a[k]=v;(out[ym]=out[ym]||{})[k]=c.s[k]||null;list.push(Object.assign({ym,k,date,t,from:X,to:Y},flag||{}));};
@@ -6461,11 +6458,11 @@ function dutySwapCalc(ra,rb){
         const mine=W=>[0,1,2,3,4,5,6].filter(i=>{const z=new Date(parseYmd(slot.wk));z.setDate(z.getDate()+i);return !closedAt(i,S,ymd(z))&&shHas(W,slot.wk,i,S,X);});
         const pre=mine(null),post=mine(AW);if(!pre.length||Math.max(...pre)!==x.dow)return;if(post.some(i=>i>=x.dow))return;
         for(let i=0;i<7;i++){const z=new Date(parseYmd(slot.wk));z.setDate(z.getDate()+i);const zy=ymd(z).slice(0,7),cz=get(zy);if(!cz)continue;const k=t.id+'|'+z.getDate(),ids=cz.a[k]||[];
-          if(ids.includes(X)&&!ids.includes(Y)){const P2=peopleAt(AW,dutyX(ymd(z))),r=noTwo(zy,k,ids,X,Y,t,g==='pre'?P2.pre:P2.post);put(zy,k,r.nv,X,r.to,ymd(z),t,{alt:r.alt,two:r.two});}}
+          if(ids.includes(X)&&!ids.includes(Y)){const r=noTwo(zy,k,ids,X,Y,t);put(zy,k,r.nv,X,r.to,ymd(z),t,{two:r.two,nv:r.nv});}}
         return;}
       const k=t.id+'|'+d,ids=c.a[k]||[];if(!ids.includes(X)||ids.includes(Y))return;
       const pool=P=>g==='pre'?P.pre:P.post;
-      if(pool(B).includes(X)&&!pool(Af).includes(X)&&pool(Af).includes(Y)){const r=noTwo(ym,k,ids,X,Y,t,pool(Af));put(ym,k,r.nv,X,r.to,slot.date,t,{alt:r.alt,two:r.two});}
+      if(pool(B).includes(X)&&!pool(Af).includes(X)&&pool(Af).includes(Y)){const r=noTwo(ym,k,ids,X,Y,t);put(ym,k,r.nv,X,r.to,slot.date,t,{two:r.two,nv:r.nv});}
     });
   });
   return {list,out};
@@ -6480,12 +6477,18 @@ function dutyWriteS(out){
       ref.update(...args).catch(e=>console.warn('duty s',e));}
   });
 }
+// 換班會讓「倒垃圾」變成兩個新人時不允許換班：回傳原因（可以換時回傳空字串）
+function swapDutyBlock(ra,rb){
+  let L;try{L=dutySwapCalc(ra,rb).list.filter(z=>z.two);}catch(e){console.warn(e);return '';}
+  if(!L.length)return '';
+  return `換班後 ${[...new Set(L.map(z=>`${md(parseYmd(z.date))}（${DAYS[(parseYmd(z.date).getDay()+6)%7]}）「${z.t.name}」`))].join('、')} 會變成兩位新人一起（${[...new Set(L.flatMap(z=>(z.nv||[]).filter(isNewbie)))].map(codeOf).join('、')}），這次換班不允許。`;
+}
 // 換班提醒：列出工作會交到誰手上（換班申請、同意換班、換班申請列表共用）；這個月的工作安排還沒發布時，只有排班管理以上看得到
 function dutySwapNote(ra,rb,html){
   let L;try{L=dutySwapCalc(ra,rb).list.filter(z=>canWrite||dutyPub(z.ym));}catch(e){console.warn(e);return '';}
   if(!L.length)return '';
   const by={};L.forEach(z=>{const g=z.from+'>'+z.to;(by[g]=by[g]||[]).push(z);});
-  const txt=Object.values(by).map(G=>{const f=G[0].from,t=G[0].to,items=[...new Set(G.map(z=>`${md(parseYmd(z.date))}（${DAYS[(parseYmd(z.date).getDay()+6)%7]}）${z.t.name}${z.alt?'（避免兩位新人，改給非新人）':z.two?'（當天沒有其他非新人，會變成兩位新人）':''}`))];
+  const txt=Object.values(by).map(G=>{const f=G[0].from,t=G[0].to,items=[...new Set(G.map(z=>`${md(parseYmd(z.date))}（${DAYS[(parseYmd(z.date).getDay()+6)%7]}）${z.t.name}`))];
     return html?`<li><b>${esc(codeOf(f))}</b> 的工作交給 <b>${esc(codeOf(t))}</b>：${items.map(esc).join('、')}</li>`:`${codeOf(f)} → ${codeOf(t)}：${items.join('、')}`;});
   return html?`<div class="sw-duty"><b>📋 工作安排會跟著換</b><ul>${txt.join('')}</ul></div>`:txt.join(String.fromCharCode(10));
 }
