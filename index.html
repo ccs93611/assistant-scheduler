@@ -1072,7 +1072,7 @@ body.gated .shell{display:none;}
     <!-- 相關連結：其他頁面，點了開新視窗；治療計劃單、耗材登記只顯示給有權限的人（治療項目介紹、牙科常見疾病不用登入，所有人都看得到） -->
     <button role="tab" data-tab="invis" id="invTabBtn" hidden>隱適美</button>
     <button role="tab" data-tab="devices" id="devTabBtn" hidden>設備管理</button>
-    <button role="tab" data-tab="notify" id="notifyTabBtn" hidden>通知明細</button>
+    <button role="tab" data-tab="notify" id="notifyTabBtn" hidden>通知設定</button>
     <div class="tab-grp" data-links>
       <button type="button" class="tab-grp-btn" aria-haspopup="menu" aria-expanded="false">相關連結<span class="dd-car">▾</span></button>
       <div class="tab-menu" role="menu" hidden>
@@ -1440,8 +1440,8 @@ body.gated .shell{display:none;}
       </div>
     </section>
 
-    <!-- 通知明細：手機推播有哪些、什麼時候送、送給誰（排班管理以上） -->
-    <section id="tab-notify" hidden><div class="stack"><div class="card"><h2 style="margin:0 0 6px">通知明細</h2><p class="desc">手機推播通知有哪些、什麼時候送、送給誰。</p><div id="notifyRoot"></div></div></div></section>
+    <!-- 通知設定：每日提醒的開關與時間、手機推播有哪些、什麼時候送、送給誰（排班管理以上） -->
+    <section id="tab-notify" hidden><div class="stack"><div class="card"><h2 style="margin:0 0 6px">通知設定</h2><div id="notifyRoot"></div></div></div></section>
     <section id="tab-lottery" hidden><div id="lotRoot"></div><div id="grabRoot" hidden></div></section>
     <section id="tab-devices" hidden>
       <div class="stack">
@@ -2974,7 +2974,21 @@ function pushDeniedHow(){
 }
 const pushDeniedDialog=()=>dialog('<h3>通知被封鎖了</h3><p>這個網站的通知目前被瀏覽器或手機封鎖，所以不會跳出詢問。請照下面步驟改成允許：</p>'+pushDeniedHow(),()=>{},'知道了');
 const iosHow='<ol style="margin:6px 0 0;padding-left:20px"><li>用 <b>Safari</b> 打開本系統</li><li>按下方的「分享」按鈕（方框加向上箭頭）</li><li>選「加入主畫面」</li><li>從主畫面的「新海」圖示打開，再按「🔔 通知」開啟</li></ol><p class="hint">需要 iOS 16.4 以上。</p>';
-// 通知明細頁（排班管理以上）：哪些即時送、哪些一天一次、送給誰（改通知規則時這裡也要一起改）
+// 通知設定頁（排班管理以上）：上方每日提醒的開關與時間，下方通知明細
+let notifyHtml='';
+function renderNotify(){
+  const at=cfg.pushDailyAt||'22:00',on=cfg.pushDailyOn!==false;
+  const h=`<h3 style="margin:4px 0 6px">每日提醒</h3><div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap"><label><input type="checkbox" data-pushdaily ${on?'checked':''}> 每天提醒明天的班別與工作</label><label>時間 <input type="time" data-pushat value="${esc(at)}" ${on?'':'disabled'}></label></div>
+    <p class="hint" style="margin:6px 0 0">改了立刻生效，全診所共用。實際送出可能晚幾分鐘（每 5 分鐘檢查一次）；只提醒已定案月份的班，工作安排已發布才列出。</p>
+    <h3 style="margin:18px 0 6px">通知明細</h3><p class="desc" style="margin:0 0 6px">手機推播通知有哪些、什麼時候送、送給誰。</p>${pushDetail(at,on)}`;
+  if(h!==notifyHtml){notifyHtml=h;$('notifyRoot').innerHTML=h;} /* 內容沒變就不重畫，避免正在選時間時被打斷 */
+}
+$('notifyRoot').addEventListener('change',e=>{
+  if(!canWrite)return;
+  if(e.target.matches('[data-pushdaily]')){store.cfg(Object.assign({},cfg,{pushDailyOn:e.target.checked}));toast(e.target.checked?'已開啟每日提醒。':'已關閉每日提醒。');}
+  if(e.target.matches('[data-pushat]')&&/^\d{2}:\d{2}$/.test(e.target.value)){store.cfg(Object.assign({},cfg,{pushDailyAt:e.target.value}));toast('每日提醒改為每天 '+e.target.value+'。');}
+});
+// 通知明細：哪些即時送、哪些一天一次、送給誰（改通知規則時這裡也要一起改）
 function pushDetail(at,on){
   const R=[
     ['🔁 有人向你提出換班','即時（提出換班時）','被申請換班的人（附上會跟著換的工作）'],
@@ -2989,26 +3003,22 @@ function pushDetail(at,on){
   return `<div class="scroll-x"><table class="list notify-table"><thead><tr><th>通知</th><th>什麼時候送</th><th>送給誰</th></tr></thead><tbody>
     ${R.map(r=>`<tr><td><b>${r[0]}</b></td><td>${r[1]}</td><td>${r[2]}</td></tr>`).join('')}
   </tbody></table></div>
-  <ul class="hint" style="margin:10px 0 0;padding-left:20px"><li>除了「明天的班別與工作」一天一次，其他都是即時通知。</li><li>都只會送到「有開啟通知」的手機或電腦（每台裝置要各自在頁首「🔔 通知」開啟）；自己操作的事不會通知自己。</li><li>每日提醒的時間和開關在頁首「🔔 通知」設定。</li></ul>`;
+  <ul class="hint" style="margin:10px 0 0;padding-left:20px"><li>除了「明天的班別與工作」一天一次，其他都是即時通知。</li><li>都只會送到「有開啟通知」的手機或電腦（每台裝置要各自在頁首「🔔 通知」開啟）；自己操作的事不會通知自己。</li></ul>`;
 }
 function pushDialog(){
-  const mgr=canWrite&&['manage','super','admin'].includes(effPerm()),at=cfg.pushDailyAt||'22:00',on=cfg.pushDailyOn!==false;
+  const at=cfg.pushDailyAt||'22:00';
   const st=pushSubState?'<b class="att-ok">已開啟</b>':'<b class="att-bad">未開啟</b>';
   dialog(`<h3>🔔 手機通知</h3><p>這台裝置：${st}</p>
     ${!pushOk()&&isIOS&&!isStandalone()?`<p>iPhone 要先把系統加入主畫面：</p>${iosHow}`:''}
     ${pushOk()&&!pushSubState&&Notification.permission==='denied'?`<div class="sw-duty" style="margin-bottom:8px"><b>通知目前被封鎖</b>，按「開啟」不會跳出詢問。請先照下面步驟改成允許：${pushDeniedHow()}</div>`:''}
     <p class="hint">開啟後會通知你：有人向你提出換班、你的換班被同意或拒絕、請假審核結果、工作安排因換班或請假改給你、管理者發布班表或工作安排、有適合你的加班空缺，以及每天 ${esc(at)} 提醒明天的班別與工作。每台手機或電腦要各自開啟。</p>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin:8px 0">${pushSubState?'<button type="button" class="small" data-pushtest>送一則測試通知</button><button type="button" class="small danger" data-pushoff>關閉這台裝置的通知</button>':'<button type="button" class="small primary" data-pushon>開啟這台裝置的通知</button>'}</div>
-    ${mgr?`<div class="card" style="margin-top:10px;padding:10px 12px"><b>每日提醒（排班管理以上設定）</b><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:6px"><label><input type="checkbox" data-pushdaily ${on?'checked':''}> 每天提醒明天的班</label><label>時間 <input type="time" data-pushat value="${esc(at)}"></label></div><p class="hint" style="margin:6px 0 0">只提醒已定案月份的班；工作安排已發布時一併列出。</p></div>`:''}`,()=>{},'關閉');
+    `,()=>{},'關閉');
   const ov=document.querySelector('.overlay:last-of-type');ov.querySelector('[data-x]')?.remove();
   ov.addEventListener('click',async e=>{
     if(e.target.closest('[data-pushon]')){if(await pushEnable())ov.remove();}
     if(e.target.closest('[data-pushoff]')){await pushDisable();ov.remove();}
     if(e.target.closest('[data-pushtest]')){await pushSend({to:[myStaffId()],self:true,title:'測試通知',body:'收到這則就代表這台裝置的通知正常。',tag:'test'});toast('已送出，幾秒內會收到。');}
-  });
-  ov.addEventListener('change',e=>{
-    if(e.target.matches('[data-pushdaily]'))store.cfg(Object.assign({},cfg,{pushDailyOn:e.target.checked}));
-    if(e.target.matches('[data-pushat]')&&/^\d{2}:\d{2}$/.test(e.target.value))store.cfg(Object.assign({},cfg,{pushDailyAt:e.target.value}));
   });
 }
 $('pushBtn').addEventListener('click',pushDialog);
@@ -3099,7 +3109,7 @@ function renderAll(){
   if(prefs.tab==='att') renderAtt(mi);
   if(prefs.tab==='attrules') renderAttRules();
   if(prefs.tab==='devices') renderDevices();
-  if(prefs.tab==='notify') $('notifyRoot').innerHTML=pushDetail(cfg.pushDailyAt||'22:00',cfg.pushDailyOn!==false);
+  if(prefs.tab==='notify') renderNotify();
   if(prefs.tab==='otrev'){renderOtRev();renderMeetings();}
   if(prefs.tab==='cscheck') renderCs();
   if(prefs.tab==='implant') renderImplant();
