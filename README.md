@@ -369,4 +369,3 @@ Expo（React Native）外殼，用 WebView 開啟正式網址的 `consumables.ht
 - **事件通知**（`pushSend()` → `api/push`）：換班申請／同意／拒絕、請假與家庭照顧假審核、工作安排因換班或請假改人、定案班表（全體）、發布工作安排（助理）、異動班表新增缺口（開放自行加診的月份，通知可以加診的助理）。同一件事用 `dedupe` 避免多個畫面重複送（`pushLog`）。
 - **每日提醒**（`api/cron-daily`）：cron-job.org 每 5 分鐘呼叫 `https://shinyhi-dental.vercel.app/api/cron-daily?key=<CRON_SECRET>`；到了 `config/main.pushDailyAt`（預設 22:00，台灣時間，在「🔔 通知」由排班管理以上設定）送出明天的班別與工作，一天一次。測試可加 `&force=1`（立刻送）與 `&sid=人員id`。
 - **Vercel 環境變數**：`FIREBASE_SERVICE_ACCOUNT`（Firebase 服務帳戶 JSON 整份）、`VAPID_PUBLIC_KEY`、`VAPID_PRIVATE_KEY`（公鑰也寫在 index.html 的 `VAPID_PUB`，兩者要一致）、`CRON_SECRET`。
-- **通知紀錄**：伺服器每送一則就寫一筆 `notifs/{id}`（`sid`、`title`、`body`、`tag`、`at`、`dev`＝送達幾台裝置、`by`＝觸發的人員，`cron`＝每日提醒）。「🔔 通知 → 📋 通知紀錄」本人看自己的；排班管理以上可看全部人員或某一位，並看到誰沒送達（沒開通知）。`cron-daily` 每天清掉 60 天前的紀錄（`pushLog` 留 30 天）。

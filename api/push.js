@@ -20,6 +20,6 @@ export default async function handler(req, res) {
   }
   if (!Array.isArray(to) || !to.length || to.length > 200) return res.status(400).json({ error: "收件人不正確" });
   if (!(await once(b.dedupe))) return res.json({ sent: 0, dup: true });
-  const sent = await sendTo(to.map(String), { title: clip(b.title, 80), body: clip(b.body, 400), url: clip(b.url || "/", 200), tag: clip(b.tag, 60) || undefined }, { by: me.sid || "admin" });
+  const sent = await sendTo(to.map(String), { title: clip(b.title, 80), body: clip(b.body, 400), url: clip(b.url || "/", 200), tag: clip(b.tag, 60) || undefined });
   res.json({ sent });
 }

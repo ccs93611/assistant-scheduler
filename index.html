@@ -279,6 +279,8 @@ table.nh-table tr.nh-del td{background:var(--warn-soft);}
 .ar-box input{width:24px;height:24px;margin:0;cursor:pointer;accent-color:var(--accent);}
 .ar-field small{font-size:.7rem;color:var(--faint);line-height:1.45;}
 .att-bad{color:var(--warn); font-weight:500;}
+.notify-table td{vertical-align:top; line-height:1.5;} .notify-table td:first-child{white-space:nowrap;}
+@media (max-width:640px){.notify-table td:first-child{white-space:normal; min-width:7em;}}
 .att-ok{color:var(--ok);}
 /* 耗材確認：乳牙套尺寸的 Palmer 角標（左上 ⌊、右上 ⌋、左下 ⌈、右下 ⌉） */
 .pal{display:inline-block;padding:0 3px;line-height:1.15;font-weight:700;border:0 solid currentColor;}
@@ -1070,6 +1072,7 @@ body.gated .shell{display:none;}
     <!-- 相關連結：其他頁面，點了開新視窗；治療計劃單、耗材登記只顯示給有權限的人（治療項目介紹、牙科常見疾病不用登入，所有人都看得到） -->
     <button role="tab" data-tab="invis" id="invTabBtn" hidden>隱適美</button>
     <button role="tab" data-tab="devices" id="devTabBtn" hidden>設備管理</button>
+    <button role="tab" data-tab="notify" id="notifyTabBtn" hidden>通知明細</button>
     <div class="tab-grp" data-links>
       <button type="button" class="tab-grp-btn" aria-haspopup="menu" aria-expanded="false">相關連結<span class="dd-car">▾</span></button>
       <div class="tab-menu" role="menu" hidden>
@@ -1437,6 +1440,8 @@ body.gated .shell{display:none;}
       </div>
     </section>
 
+    <!-- 通知明細：手機推播有哪些、什麼時候送、送給誰（排班管理以上） -->
+    <section id="tab-notify" hidden><div class="stack"><div class="card"><h2 style="margin:0 0 6px">通知明細</h2><p class="desc">手機推播通知有哪些、什麼時候送、送給誰。</p><div id="notifyRoot"></div></div></div></section>
     <section id="tab-lottery" hidden><div id="lotRoot"></div><div id="grabRoot" hidden></div></section>
     <section id="tab-devices" hidden>
       <div class="stack">
@@ -2948,7 +2953,7 @@ async function pushDisable(){
 const pushLog=window.__pushLog=[];
 async function pushSend(o){
   if(Array.isArray(o.to)){o.to=[...new Set(o.to.filter(id=>id&&(o.self||id!==myStaffId())))];if(!o.to.length)return;} // 不通知自己（測試通知除外）
-  pushLog.push(Object.assign({at:Date.now()},o));if(mode==='local'||!db)return;
+  pushLog.push(o);if(mode==='local'||!db)return;
   try{const u=firebase.auth().currentUser;if(!u)return;const tk=await u.getIdToken();
     const r=await fetch('/api/push',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+tk},body:JSON.stringify(o)});
     if(!r.ok)console.warn('push',r.status,await r.text().catch(()=>''));}catch(e){console.warn('push',e);}
@@ -2969,6 +2974,23 @@ function pushDeniedHow(){
 }
 const pushDeniedDialog=()=>dialog('<h3>通知被封鎖了</h3><p>這個網站的通知目前被瀏覽器或手機封鎖，所以不會跳出詢問。請照下面步驟改成允許：</p>'+pushDeniedHow(),()=>{},'知道了');
 const iosHow='<ol style="margin:6px 0 0;padding-left:20px"><li>用 <b>Safari</b> 打開本系統</li><li>按下方的「分享」按鈕（方框加向上箭頭）</li><li>選「加入主畫面」</li><li>從主畫面的「新海」圖示打開，再按「🔔 通知」開啟</li></ol><p class="hint">需要 iOS 16.4 以上。</p>';
+// 通知明細頁（排班管理以上）：哪些即時送、哪些一天一次、送給誰（改通知規則時這裡也要一起改）
+function pushDetail(at,on){
+  const R=[
+    ['🔁 有人向你提出換班','即時（提出換班時）','被申請換班的人（附上會跟著換的工作）'],
+    ['🔁 換班被同意／拒絕','即時（對方按下時）','提出換班的人（同意時附上改由他負責的工作）'],
+    ['📝 請假、家庭照顧假核准／退回','即時（審核時）','請假的本人（退回附上原因）'],
+    ['📋 工作安排因請假改給你','有人打開系統、自動改人時（通常很快）；同一件事只送一次','接手工作的人'],
+    ['📢 班表定案','即時（按「定案」時）','全體在職人員'],
+    ['📢 工作安排發布','即時（按「發布」時）','全體在職助理'],
+    ['➕ 有加班空缺','即時（異動班表新增「缺口」時）；同一缺口 10 分鐘內只送一次','可以自己加診的助理（在職、非教育中、那一診沒排班也沒請假）；限已定案、開放自行加診的月份'],
+    ['⏰ 明天的班別與工作',`一天一次（${on?'每天 '+esc(at):'目前已關閉'}）`,'明天有班或有工作的人；限已定案的月份，工作安排已發布才列出'],
+  ];
+  return `<div class="scroll-x"><table class="list notify-table"><thead><tr><th>通知</th><th>什麼時候送</th><th>送給誰</th></tr></thead><tbody>
+    ${R.map(r=>`<tr><td><b>${r[0]}</b></td><td>${r[1]}</td><td>${r[2]}</td></tr>`).join('')}
+  </tbody></table></div>
+  <ul class="hint" style="margin:10px 0 0;padding-left:20px"><li>除了「明天的班別與工作」一天一次，其他都是即時通知。</li><li>都只會送到「有開啟通知」的手機或電腦（每台裝置要各自在頁首「🔔 通知」開啟）；自己操作的事不會通知自己。</li><li>每日提醒的時間和開關在頁首「🔔 通知」設定。</li></ul>`;
+}
 function pushDialog(){
   const mgr=canWrite&&['manage','super','admin'].includes(effPerm()),at=cfg.pushDailyAt||'22:00',on=cfg.pushDailyOn!==false;
   const st=pushSubState?'<b class="att-ok">已開啟</b>':'<b class="att-bad">未開啟</b>';
@@ -2976,52 +2998,18 @@ function pushDialog(){
     ${!pushOk()&&isIOS&&!isStandalone()?`<p>iPhone 要先把系統加入主畫面：</p>${iosHow}`:''}
     ${pushOk()&&!pushSubState&&Notification.permission==='denied'?`<div class="sw-duty" style="margin-bottom:8px"><b>通知目前被封鎖</b>，按「開啟」不會跳出詢問。請先照下面步驟改成允許：${pushDeniedHow()}</div>`:''}
     <p class="hint">開啟後會通知你：有人向你提出換班、你的換班被同意或拒絕、請假審核結果、工作安排因換班或請假改給你、管理者發布班表或工作安排、有適合你的加班空缺，以及每天 ${esc(at)} 提醒明天的班別與工作。每台手機或電腦要各自開啟。</p>
-    <div style="display:flex;gap:8px;flex-wrap:wrap;margin:8px 0"><button type="button" class="small" data-nflog>📋 通知紀錄</button>${pushSubState?'<button type="button" class="small" data-pushtest>送一則測試通知</button><button type="button" class="small danger" data-pushoff>關閉這台裝置的通知</button>':'<button type="button" class="small primary" data-pushon>開啟這台裝置的通知</button>'}</div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin:8px 0">${pushSubState?'<button type="button" class="small" data-pushtest>送一則測試通知</button><button type="button" class="small danger" data-pushoff>關閉這台裝置的通知</button>':'<button type="button" class="small primary" data-pushon>開啟這台裝置的通知</button>'}</div>
     ${mgr?`<div class="card" style="margin-top:10px;padding:10px 12px"><b>每日提醒（排班管理以上設定）</b><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:6px"><label><input type="checkbox" data-pushdaily ${on?'checked':''}> 每天提醒明天的班</label><label>時間 <input type="time" data-pushat value="${esc(at)}"></label></div><p class="hint" style="margin:6px 0 0">只提醒已定案月份的班；工作安排已發布時一併列出。</p></div>`:''}`,()=>{},'關閉');
   const ov=document.querySelector('.overlay:last-of-type');ov.querySelector('[data-x]')?.remove();
   ov.addEventListener('click',async e=>{
     if(e.target.closest('[data-pushon]')){if(await pushEnable())ov.remove();}
     if(e.target.closest('[data-pushoff]')){await pushDisable();ov.remove();}
-    if(e.target.closest('[data-nflog]')){ov.remove();notifDialog();}
     if(e.target.closest('[data-pushtest]')){await pushSend({to:[myStaffId()],self:true,title:'測試通知',body:'收到這則就代表這台裝置的通知正常。',tag:'test'});toast('已送出，幾秒內會收到。');}
   });
   ov.addEventListener('change',e=>{
     if(e.target.matches('[data-pushdaily]'))store.cfg(Object.assign({},cfg,{pushDailyOn:e.target.checked}));
     if(e.target.matches('[data-pushat]')&&/^\d{2}:\d{2}$/.test(e.target.value))store.cfg(Object.assign({},cfg,{pushDailyAt:e.target.value}));
   });
-}
-// 通知紀錄：伺服器每送一則就記一筆 notifs/{id}（sid、title、body、tag、at、dev＝送達幾台、by＝觸發的人）
-// 本人看自己的；排班管理以上可以切換看全部人員或某一位，並看到每個人有沒有送達（沒開通知＝未送達）；紀錄保留 60 天
-const NF_ICON={swap:'🔁',leave:'📝',duty:'📋',pub:'📢',gap:'➕',daily:'⏰',test:'🔔'};
-const nfTime=t=>{const d=new Date(t);return `${md(d)}（${DAYS[(d.getDay()+6)%7]}）${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`;};
-const nfBy=b=>b==='cron'?'每日提醒':b==='admin'?'管理者':byId(b)?codeOf(b):'';
-async function notifLoad(who){
-  if(mode==='local'||!db){ // 本機模式：列出這次開啟後記下的通知（沒有真的送出）
-    return pushLog.flatMap(o=>(Array.isArray(o.to)?o.to:[o.to]).map(sid=>({sid,title:o.title,body:o.body,tag:o.tag,at:o.at,dev:null,by:myStaffId()}))).filter(x=>who==='all'||x.sid===(who==='me'?myStaffId():who));
-  }
-  let q=db.collection('notifs');
-  q=who==='all'?q.orderBy('at','desc').limit(300):q.where('sid','==',who==='me'?myStaffId():who);
-  const snap=await q.get();return snap.docs.map(d=>d.data());
-}
-function notifRender(list,all){
-  if(!list.length)return '<p class="hint">還沒有通知紀錄（保留最近 60 天）。</p>';
-  const g=new Map(); // 同一次送出（時間、標題、內容相同）合併成一則，列出每位收件人
-  list.sort((a,b)=>b.at-a.at).forEach(x=>{const k=x.at+'|'+x.title+'|'+x.body;if(!g.has(k))g.set(k,Object.assign({}, x,{rc:[]}));g.get(k).rc.push(x);});
-  return [...g.values()].slice(0,200).map(x=>{
-    const st=r=>r.dev==null?'<span class="hint">本機測試未送出</span>':r.dev>0?`<span class="att-ok">已送達${r.dev>1?' '+r.dev+' 台':''}</span>`:'<span class="att-bad">未送達（沒有開啟通知）</span>';
-    const rc=all?`<div style="margin-top:3px">給：${x.rc.map(r=>`<b>${esc(codeOf(r.sid))}</b> ${r.dev==null?'':r.dev>0?'<span class="att-ok">✓</span>':'<span class="att-bad">✗</span>'}`).join('　')}${x.rc.length>1&&x.rc[0].dev!=null?`<span class="hint">（${x.rc.filter(r=>r.dev>0).length}/${x.rc.length} 人送達）</span>`:''}</div>`:`<div style="margin-top:3px">${st(x.rc[0])}</div>`;
-    return `<div style="padding:8px 0;border-bottom:1px solid var(--line)"><div style="display:flex;justify-content:space-between;gap:8px"><b>${NF_ICON[x.tag]||'🔔'} ${esc(x.title)}</b><span class="hint" style="white-space:nowrap">${nfTime(x.at)}</span></div><div>${esc(x.body).split(String.fromCharCode(10)).join('<br>')}</div><div class="hint">${nfBy(x.by)?'由 '+esc(nfBy(x.by))+' 觸發':''}</div>${rc}</div>`;
-  }).join('');
-}
-function notifDialog(){
-  const mgr=['manage','super','admin'].includes(effPerm());
-  const opts=mgr?`<select data-nfwho><option value="me">我的通知</option><option value="all">全部人員</option>${activeStaff().map(st=>`<option value="${st.id}">${esc(st.code||'')} ${esc(st.name||'')}</option>`).join('')}</select>`:'';
-  dialog(`<h3 style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">📋 通知紀錄 ${opts}</h3><div data-nflist style="max-height:60vh;overflow:auto"><p class="hint">載入中…</p></div><p class="hint" style="margin-top:8px">「未送達」表示那個人沒有在任何手機或電腦開啟通知。紀錄保留最近 60 天。</p>`,()=>{},'關閉');
-  const ov=document.querySelector('.overlay:last-of-type');ov.querySelector('[data-x]')?.remove();
-  const box=ov.querySelector('[data-nflist]');
-  const load=who=>{box.innerHTML='<p class="hint">載入中…</p>';notifLoad(who).then(l=>{box.innerHTML=notifRender(l,who==='all');}).catch(e=>{console.error(e);box.innerHTML='<p class="att-bad">讀取失敗：'+esc(e.message||String(e))+'</p>';});};
-  ov.addEventListener('change',e=>{if(e.target.matches('[data-nfwho]'))load(e.target.value);});
-  load('me');
 }
 $('pushBtn').addEventListener('click',pushDialog);
 $('banner').addEventListener('click',e=>{
@@ -3061,7 +3049,7 @@ function renderAll(){
   $('undoBtn').disabled=!canWrite||!schedHist.length||viewingLocked();
   if(prefs.tab==='pay'&&!canSeePay())prefs.tab='schedule';
   {const n=payAdmin()?perfLog.filter(x=>x.cancelReq?.status==='pending').length:0;$('perfTabBtn').hidden=!canSeePay();$('perfTabBtn').textContent=n?`績效獎金（${n}）`:'績效獎金';if(prefs.tab==='perf'&&!canSeePay())prefs.tab='schedule';}
-  $('attTabBtn').hidden=!(canWrite||viewOnlyAssistant());$('attRulesTabBtn').hidden=!canWrite;if(prefs.tab==='attrules'&&!canWrite)prefs.tab='schedule';$('devTabBtn').hidden=!canWrite;if(prefs.tab==='devices'&&!canWrite)prefs.tab='schedule';
+  $('attTabBtn').hidden=!(canWrite||viewOnlyAssistant());$('attRulesTabBtn').hidden=!canWrite;if(prefs.tab==='attrules'&&!canWrite)prefs.tab='schedule';$('devTabBtn').hidden=!canWrite;if(prefs.tab==='devices'&&!canWrite)prefs.tab='schedule';$('notifyTabBtn').hidden=!canWrite;if(prefs.tab==='notify'&&!canWrite)prefs.tab='schedule';
   [['assistant','leaveTabBtn','助理請假'],['doctor','docleaveTabBtn','醫師請假']].forEach(([role,bid,lb])=>{const n=leaveReqs.filter(r=>r.status==='pending'&&(canWrite||r.staffId===myStaffId())&&byId(r.staffId)?.role===role).length+(role==='assistant'?fcReqs.filter(r=>r.status==='pending'&&(canWrite||r.staffId===myStaffId())).length:0),m=role==='assistant'?missingProofs().length:0;$(bid).textContent=n||m?`${lb}（${[n?n:'',m?`缺證明 ${m}`:''].filter(Boolean).join('・')}）`:lb;});
   {const show=canSeeOtRev(),n=otRevList('pending').length;$('otRevTabBtn').hidden=!show;$('otRevTabBtn').textContent=n?`加班審核（${n}）`:'加班審核';if(prefs.tab==='otrev'&&!show)prefs.tab='schedule';}
   if(prefs.tab==='att'&&!canWrite&&!viewOnlyAssistant())prefs.tab='schedule';
@@ -3072,7 +3060,7 @@ function renderAll(){
   document.querySelectorAll('nav.tabs button').forEach(t=>t.setAttribute('aria-selected',String(t.dataset.tab===prefs.tab)));
   document.body.classList.toggle('view-only',viewOnly());document.body.classList.toggle('low-perm',lowPerm());
   if(lowPerm()){const ok=viewTabs();document.querySelectorAll('nav.tabs button[data-tab]').forEach(b=>{if(!ok.includes(b.dataset.tab))b.hidden=true;});if(!ok.includes(prefs.tab))prefs.tab='schedule';}
-  else document.querySelectorAll('nav.tabs button[data-tab]').forEach(b=>{if(!['pay','payrules','perf','nathol','att','attrules','devices','otrev','cscheck','implant','invis'].includes(b.dataset.tab))b.hidden=false;});
+  else document.querySelectorAll('nav.tabs button[data-tab]').forEach(b=>{if(!['pay','payrules','perf','nathol','att','attrules','devices','notify','otrev','cscheck','implant','invis'].includes(b.dataset.tab))b.hidden=false;});
   // 排休抽籤：暫時只開放給超級管理員（之後要開放時拿掉這段即可）
   {const lb=document.querySelector('nav.tabs button[data-tab="lottery"]');if(!superOK()){lb.hidden=true;if(prefs.tab==='lottery')prefs.tab='schedule';}}
   // 下拉分頁群組：按鈕顯示「群組名・目前分頁」與底下各分頁括號內數字的加總（例如待審、缺證明）；底下分頁都看不到時整組隱藏
@@ -3083,7 +3071,7 @@ function renderAll(){
     // 只有一項看得到時不用下拉：按鈕直接顯示那一頁的名稱（含括號數字），點了就切過去
     g.classList.toggle('single',vis.length===1);btn.setAttribute('aria-haspopup',vis.length===1?'false':'menu');
     btn.innerHTML=vis.length===1?esc(vis[0].textContent):`${esc(g.dataset.grp)}${curName&&curName!==g.dataset.grp?'・'+esc(curName):''}${badge?`（${badge}）`:''}<span class="dd-car">▾</span>`;});
-  ['schedule','docleave','leave','lottery','holidays','stats','duty','att','attrules','otrev','cscheck','implant','invis','devices','pay','payrules','perf','nathol','settings','rules','dutyrules'].forEach(t=>$('tab-'+t).hidden=t!==prefs.tab);
+  ['schedule','docleave','leave','lottery','holidays','stats','duty','att','attrules','otrev','cscheck','implant','invis','devices','notify','pay','payrules','perf','nathol','settings','rules','dutyrules'].forEach(t=>$('tab-'+t).hidden=t!==prefs.tab);
   if(prefs.tab==='leave'&&lastTabShown!=='leave'){pvSid=null;$('ylStaff').value='';} // 每次進入請假頁，個人假統計回到預設（看得到多人的管理者＝全部）
   if(prefs.tab==='stats'&&lastTabShown!=='stats')statViewSel=null; // 重新進入工時頁：原始／異動回到預設
   lastTabShown=prefs.tab;
@@ -3111,6 +3099,7 @@ function renderAll(){
   if(prefs.tab==='att') renderAtt(mi);
   if(prefs.tab==='attrules') renderAttRules();
   if(prefs.tab==='devices') renderDevices();
+  if(prefs.tab==='notify') $('notifyRoot').innerHTML=pushDetail(cfg.pushDailyAt||'22:00',cfg.pushDailyOn!==false);
   if(prefs.tab==='otrev'){renderOtRev();renderMeetings();}
   if(prefs.tab==='cscheck') renderCs();
   if(prefs.tab==='implant') renderImplant();

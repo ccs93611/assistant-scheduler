@@ -3,7 +3,7 @@
 // 到了排班系統設定的時間（config/main.pushDailyAt，預設 22:00，台灣時間）才送，一天只送一次；pushDailyOn === false 時不送
 // 只提醒已經定案（有原始班表 baselines/{YYYY-MM}）的月份；工作安排只在已發布時列出
 // 測試：加上 &force=1 立刻送（不管時間、也不記錄今天已送），&sid=人員id 只送給那個人
-import { setupError, init, fs, once, sendTo, cleanup } from "./_lib/push.js";
+import { setupError, init, fs, once, sendTo } from "./_lib/push.js";
 
 const SHIFTS = [["day", "早班"], ["eve", "午班"], ["night", "晚班"]];
 const POS = ["主櫃", "副櫃", "跟診", "流動", "健保"];
@@ -34,7 +34,6 @@ export default async function handler(req, res) {
     if (cfg.pushDailyOn === false) return res.json({ skip: "已關閉每日提醒" });
     if (hm < at) return res.json({ skip: `還沒到 ${at}（現在 ${hm}）` });
     if (!(await once("daily:" + today))) return res.json({ skip: "今天已經送過" });
-    await cleanup().catch(e => console.warn("cleanup", e)); // 一天一次：清掉 60 天前的通知紀錄
   }
   const t = new Date(now.getTime() + 86400e3), date = ymd(t), ym = date.slice(0, 7), dd = t.getUTCDate();
   const dow = (t.getUTCDay() + 6) % 7, mon = new Date(t.getTime() - dow * 86400e3), wk = ymd(mon);
@@ -80,7 +79,7 @@ export default async function handler(req, res) {
     const duty = dutyOf(id);
     if (!parts.length && !duty.length) continue;
     const body = [parts.length ? parts.join("、") : "沒有排班", duty.length ? "工作：" + duty.join("、") : ""].filter(Boolean).join("\n");
-    sent += await sendTo([id], { title: `${label}的班`, body, url: "/", tag: "daily" }, { by: "cron" });
+    sent += await sendTo([id], { title: `${label}的班`, body, url: "/", tag: "daily" });
   }
   res.json({ date, people: sids.length, sent });
 }
