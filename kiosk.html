@@ -386,12 +386,13 @@ const nameOf=sid=>{const s=staff.find(x=>x.id===sid);return s?[s.code,s.name].fi
 
 // ---------- 狀態 ----------
 let staff=[], faces={}, settings=Object.assign({},DEFAULTS), weekCells={}, todays=[], device={name:'',approved:false};
-// 這個月的工作安排 duty/{YYYY-MM}：a＝{'項目id|日':[人員id…]}，vt＝名稱含「值班」的項目 id（排班系統寫入）
+// 這個月的工作安排 duty/{YYYY-MM}：a＝{'項目id|日':[人員id…]}，s＝換班、請假自動改人 {'項目id|日':{v:[人員id…]}}，vt＝名稱含「值班」的項目 id（排班系統寫入）
 let dutyMonth={};
 // 今天的開會時段 meetings（排班系統「加班審核」設定）：{id,date,from,to,s,e,min}
 let meetToday=[];
 // 這個人當天有沒有被排在「值班」工作項目；有的話回傳項目 id
-function dutyOtTask(sid,date){const a=dutyMonth.a||{},d=Number(String(date).slice(8,10));return (dutyMonth.vt||[]).find(t=>(a[t+'|'+d]||[]).includes(sid))||'';}
+// s＝換班、請假自動改人（還沒併進 a 的）：以 s 為準
+function dutyOtTask(sid,date){const a=dutyMonth.a||{},s=dutyMonth.s||{},d=Number(String(date).slice(8,10));return (dutyMonth.vt||[]).find(t=>{const k=t+'|'+d,v=s[k]&&Array.isArray(s[k].v)?s[k].v:(a[k]||[]);return v.includes(sid);})||'';}
 let src=null; // 資料來源：firebase 或 local
 let human=null, running=false, paused=true;
 

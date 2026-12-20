@@ -653,6 +653,8 @@ table.list{border-collapse:collapse; width:100%; font-size:.85rem;}
 .dialog{background:var(--panel); border-radius:12px; padding:20px 22px; max-width:420px; width:100%; box-shadow:var(--shadow); max-height:calc(100vh - 32px); overflow:auto;}
 .dialog.wide{max-width:960px;}
 /* 工作安排表 */
+.sw-duty{margin-top:10px; padding:8px 12px; border-radius:8px; background:var(--warn-soft); font-size:.9rem;} .sw-duty ul{margin:4px 0 0; padding-left:18px;} .sw-duty-mini{font-size:.72rem; color:var(--warn); cursor:help; white-space:nowrap;}
+.duty-cell.duty-sw{box-shadow:inset 0 0 0 2px #7fb08d;} .duty-sw-key{box-shadow:inset 0 0 0 2px #7fb08d; padding:0 4px; border-radius:3px;}
 table.duty-table{border-collapse:collapse; font-size:.8rem; width:auto;}
 table.duty-table th,table.duty-table td{border:1px solid var(--line); padding:4px 3px; text-align:center; white-space:nowrap;}
 table.duty-table thead th{background:var(--slot); font-weight:700; color:var(--ink);}
@@ -1283,7 +1285,7 @@ body.gated .shell{display:none;}
           <div class="lv-title-row"><button type="button" class="small" id="dutyPrev" aria-label="上個月">◀</button><h2 id="dutyTitle" style="margin:0">工作安排</h2><button type="button" class="small" id="dutyNext" aria-label="下個月">▶</button>
             <button class="primary" id="dutyAutoBtn" style="margin-left:12px">自動分配</button><button id="dutyEditBtn">編輯項目</button><button id="dutyPubBtn">發布</button><button id="dutyExportBtn">匯出</button><span class="lv-range" id="dutyInfo"></span></div>
           <p class="hint" id="dutyPubNote" hidden style="margin:6px 0 0"></p>
-          <p class="desc">每天的清潔與開關機工作由誰負責。「自動分配」依班表分配<span class="mgr-only">，規則請看「排班表 ▾ <a href="#" data-gotab="dutyrules">工作安排規則</a>」</span>；點格子可以手動修改。灰色是休診日；<span class="duty-me">粗體底色</span>是你自己。</p>
+          <p class="desc">每天的清潔與開關機工作由誰負責。「自動分配」依班表分配<span class="mgr-only">，規則請看「排班表 ▾ <a href="#" data-gotab="dutyrules">工作安排規則</a>」</span>；點格子可以手動修改。灰色是休診日；<span class="duty-me">粗體底色</span>是你自己；<span class="duty-sw-key">綠框</span>是因換班或請假自動改的人（滑鼠移上去可看原本是誰）。</p>
           <div class="scroll-x"><table class="duty-table" id="dutyTable"></table></div>
         </div>
       </div>
@@ -1293,6 +1295,9 @@ body.gated .shell{display:none;}
         <div class="card">
           <h2>工作安排規則</h2>
           <p class="desc">「工作安排」自動分配與手動修改時依照的規則，會跟著「編輯項目」的設定即時更新。</p>
+          <p class="desc"><b>開診後的工作</b>：「值班」（名稱含值班）優先給當天上午班＋晚班（或全天）的人，但整月次數仍盡量人人平均；其他開診後的工作（例如 Call 回診）優先給當天流動人數最多的那一班裡的流動。</p>
+          <p class="desc"><b>換班時自動跟著換</b>（助理同意換班申請時）：開診前、收診後的每日工作，換走那天原負責人不再是當天第一班（開診前）／最後一班（收診後）、接手的人變成是，就改由接手的人負責；每週 1 次的工作，開診前看早診、收診後看晚診，原負責人換走的是這一週最後一個早診（晚診）時，整週的這項工作改由接手的人負責；開診後的工作（含值班、Call 回診），換走的是原負責人那天的午班，就由接手午班的人負責；換走的是別班、但換完那天整天沒班，也由接手的人負責。提出換班與同意換班時，畫面會列出哪些工作會交到誰手上。管理者在班表上手動調整不會自動跟著換。</p>
+          <p class="desc"><b>請假時自動改人</b>：值班的原負責人請假、那天午班和晚班都沒上，改給其他上早＋午班（或全天）的人；其他開診後的工作（Call 回診）的原負責人請假、那天整天沒上，改給當天流動人數最多那一班的流動。同一項目本月次數少的優先；找不到人時維持原本的人。自動改人的格子以綠框標示（滑鼠移上去可看原本是誰）；不需要管理者開著系統，任何人打開系統時都會自動檢查。</p>
           <div class="rules-doc" id="dutyRulesDoc"></div>
         </div>
       </div>
@@ -2879,6 +2884,7 @@ function faceNag(b){
 }
 $('banner').addEventListener('click',e=>{if(e.target.closest('[data-faceself]'))location.href=faceSelfUrl();});
 function renderAll(){
+  clearTimeout(renderAll._dm);renderAll._dm=setTimeout(()=>{try{dutyMaint();}catch(e){console.warn('duty maint',e);}},800); // 工作安排自動維護（換班、請假改人）
   const mi=monthInfo();
   {const p=effPerm();canWrite=platformWrite&&(p==='admin'||p==='super'||p==='manage');}
   // 標題下方改顯示目前日期時間（clockTick）
@@ -4957,6 +4963,12 @@ function gapSwap(a,b){
 function swapItems(a,b,bySwapReq){ // bySwapReq：助理同意換班申請時執行（不需排班權限）
   if(!bySwapReq&&(!canWrite||origBlocked()))return;
   const bad=swapProblem(a,b);if(bad){toast(bad,'warn');return;}
+  Object.entries(swapPatchesOf(a,b)).forEach(([wk,patch])=>store.cells(wk,patch));
+  selectedId=null;
+  toast(`已交換 ${codeOf(a.id)} 和 ${codeOf(b.id)}。`);
+}
+// 換班要改的格子（不寫入）：swapItems 與工作安排的換班預估共用
+function swapPatchesOf(a,b){
   const same=a.wk===b.wk&&a.ck===b.ck;
   const exA=getExtra(a.wk,a.ck).includes(a.id),exB=getExtra(b.wk,b.ck).includes(b.id);
   const sub=(v,map)=>map[v]||v;
@@ -4972,9 +4984,7 @@ function swapItems(a,b,bySwapReq){ // bySwapReq：助理同意換班申請時執
     edit(a.wk,a.ck,{[a.id]:b.id},[a.id],exB?[b.id]:[]);
     edit(b.wk,b.ck,{[b.id]:a.id},[b.id],exA?[a.id]:[]);
   }
-  Object.entries(patches).forEach(([wk,patch])=>store.cells(wk,patch));
-  selectedId=null;
-  toast(`已交換 ${codeOf(a.id)} 和 ${codeOf(b.id)}。`);
+  return patches;
 }
 function removeFrom(id,wk,ck,pi){
   if(!canWrite||origBlocked())return;
@@ -5766,7 +5776,7 @@ document.getElementById('weeks').addEventListener('click',e=>{
   if(!swapPick){toast('請先點自己要換掉的那一診。','warn');return;}
   const bad=swapTargetProblem(swapPick,t);if(bad){toast(bad,'warn');return;}
   const a=swapPick;
-  dialog(`<h3>提出換班</h3><p>你的 <b>${swSlotTxt(a)}</b><br>⇄ ${esc(fullName(byId(t.id)))} 的 <b>${swSlotTxt(t)}</b></p><p>${esc(codeOf(t.id))} 同意後就會直接換班，你們會接手對方的崗位。</p>`,()=>{
+  dialog(`<h3>提出換班</h3><p>你的 <b>${swSlotTxt(a)}</b><br>⇄ ${esc(fullName(byId(t.id)))} 的 <b>${swSlotTxt(t)}</b></p><p>${esc(codeOf(t.id))} 同意後就會直接換班，你們會接手對方的崗位。</p>${dutySwapNote(a,t,true)}`,()=>{
     store.swapReq({id:uid('sw'),from:me,to:t.id,a,b:t,status:'pending',at:Date.now()});swapPick=null;
     toast(`已向 ${codeOf(t.id)} 提出換班，等對方同意。`);
   },'送出換班申請');
@@ -5798,7 +5808,7 @@ function renderSwapCard(){
   box.innerHTML=`<div class="lv-title-row"><h2 style="margin:0;cursor:pointer" data-swfold>換班申請</h2>${badge}<button type="button" class="small" data-swfold style="margin-left:auto" aria-expanded="${!fold}">${fold?'▸ 展開':'▾ 收起'}</button></div>${fold?'':`<div class="hol-scroll"><table class="list"><tbody>${list.map(r=>{const [c,t]=ST[r.status]||['',r.status];
     const acts=r.status==='pending'?(r.to===me?`<button class="small primary" data-swok="${r.id}">同意</button> <button class="small danger" data-swno="${r.id}">拒絕</button>`:r.from===me||canWrite?`<button class="small" data-swdel="${r.id}">撤回</button>`:'')
       :(r.from===me||r.to===me||canWrite?`<button class="small" data-swdel="${r.id}">刪除</button>`:'');
-    return `<tr><td><b>${esc(codeOf(r.from))}</b> ${swSlotTxt(r.a)}</td><td>⇄</td><td><b>${esc(codeOf(r.to))}</b> ${swSlotTxt(r.b)}</td><td><span class="pill ${c}">${t}</span><div class="att-mute" style="font-size:.72rem">${fmtAt(r.doneAt||r.at)}</div></td><td class="lr-acts">${acts}</td></tr>`;}).join('')}</tbody></table></div>`}`;
+    return `<tr><td><b>${esc(codeOf(r.from))}</b> ${swSlotTxt(r.a)}</td><td>⇄</td><td><b>${esc(codeOf(r.to))}</b> ${swSlotTxt(r.b)}</td><td><span class="pill ${c}">${t}</span><div class="att-mute" style="font-size:.72rem">${fmtAt(r.doneAt||r.at)}</div>${r.status==='pending'?(n=>n?`<div class="sw-duty-mini" title="${esc(n)}">📋 工作會跟著換</div>`:'')(dutySwapNote(r.a,r.b,false)):''}</td><td class="lr-acts">${acts}</td></tr>`;}).join('')}</tbody></table></div>`}`;
   box.querySelectorAll('.hol-scroll').forEach(w=>{w.style.overflowY='auto';limitRows(w,5);});
 }
 $('swapCard').addEventListener('click',e=>{
@@ -5808,8 +5818,8 @@ $('swapCard').addEventListener('click',e=>{
     const still=getCell(r.a.wk,r.a.ck)[r.a.pi]?.includes(r.a.id)&&getCell(r.b.wk,r.b.ck)[r.b.pi]?.includes(r.b.id);
     const bad=!still?'班表已經變動，這個換班申請失效了。':!openNow(swapOpen[r.a.date.slice(0,7)])||!openNow(swapOpen[r.b.date.slice(0,7)])?'這個月已經停止開放換班。':shiftTooLate(r.a.date,r.a.sh)||shiftTooLate(r.b.date,r.b.sh)?`換班最遲要在該診開始前 ${SELF_LEAD_MIN} 分鐘，這個換班申請已經過了期限。`:(swapPosProblem(r.a,r.b)||swapProblem(r.a,r.b));
     if(bad){store.swapReq(Object.assign({},r,{status:'void',doneAt:Date.now()}));toast(bad,'warn');return;}
-    dialog(`<h3>同意換班？</h3><p>${esc(codeOf(r.from))} 的 <b>${swSlotTxt(r.a)}</b><br>⇄ 你的 <b>${swSlotTxt(r.b)}</b></p><p>同意後馬上換班，你會接手對方的崗位。</p>`,()=>{
-      swapItems(r.a,r.b,true);const now=Date.now();store.swapReq(Object.assign({},r,{status:'accepted',doneAt:now}));
+    dialog(`<h3>同意換班？</h3><p>${esc(codeOf(r.from))} 的 <b>${swSlotTxt(r.a)}</b><br>⇄ 你的 <b>${swSlotTxt(r.b)}</b></p><p>同意後馬上換班，你會接手對方的崗位。</p>${dutySwapNote(r.a,r.b,true)}`,()=>{
+      let mv=null;try{mv=dutySwapCalc(r.a,r.b);}catch(e){console.warn('duty swap',e);}swapItems(r.a,r.b,true);if(mv)dutyWriteS(mv.out);const now=Date.now();store.swapReq(Object.assign({},r,{status:'accepted',doneAt:now}));
       store.logShift({id:uid('lg'),kind:'swap',at:now,from:r.from,to:r.to,who:[r.from,r.to],a:r.a,b:r.b,reqAt:r.at});
     },'同意換班');return;}
   const no=e.target.closest('[data-swno]');if(no){const r=swapReqs.find(x=>x.id===no.dataset.swno);if(!r||r.to!==me)return;store.swapReq(Object.assign({},r,{status:'rejected',doneAt:Date.now()}));toast('已拒絕換班。');return;}
@@ -6221,20 +6231,38 @@ const DUTY_LOCAL=LOCAL_KEY+'_duty';
 const dutyGet=ym=>{if(mode==='local'){try{return (JSON.parse(localStorage.getItem(DUTY_LOCAL)||'{}')[ym])||{};}catch(e){return {};}}return dutyData[ym]||{};};
 // 發布：pub true＝所有人都看得到；false＝只有排班管理以上看得到。舊資料沒有 pub 欄位，視為已發布；新的月份第一次存檔時是未發布
 const dutyPub=ym=>{const m=dutyGet(ym);return !!m.a&&m.pub!==false;};
+// 換班自動跟著換（同意換班申請時寫入，助理也能寫，firestore.rules 只允許改 s 欄位）：s＝{'項目id|日':{v:[接手後的人],o:[原本的人],at}}
+// a＋s＝目前生效的分配。排班管理以上開著系統時，會自動把 s 併進 a（打卡機的值班判斷只看 a），並在 h 留下標記（綠框，滑鼠移上去看原本是誰）
+// h＝{'項目id|日':{o:[原本的人],why:'swap'|'leave',at}}：自動改人的紀錄，只用來顯示；管理者改那一格或重新全部分配時清掉
+const dutyBase=ym=>{const m=dutyGet(ym),a=clone(m.a||{});Object.entries(m.s||{}).forEach(([k,x])=>{if(x&&Array.isArray(x.v)){if(x.v.length)a[k]=x.v;else delete a[k];}});return a;};
 async function dutySave(ym,a,patch){
-  const o=dutyGet(ym),v=Object.assign({a,vt:dutyVt(),updatedAt:Date.now(),updatedBy:myDisplayName(),pub:o.a?o.pub!==false:false},o.pubAt?{pubAt:o.pubAt,pubBy:o.pubBy||''}:{},patch||{});
+  patch=Object.assign({},patch||{});const dropH=patch._dropH;delete patch._dropH;
+  const o=dutyGet(ym),keepH=dropH===true?{}:Object.fromEntries(Object.entries(o.h||{}).filter(([k])=>!(dropH||[]).includes(k)));
+  const v=Object.assign({a,vt:dutyVt(),updatedAt:Date.now(),updatedBy:myDisplayName(),pub:o.a?o.pub!==false:false},o.pubAt?{pubAt:o.pubAt,pubBy:o.pubBy||''}:{},Object.keys(keepH).length?{h:keepH}:{},patch);
+  if(v.h&&!Object.keys(v.h).length)delete v.h;
   if(mode==='local'){let m={};try{m=JSON.parse(localStorage.getItem(DUTY_LOCAL)||'{}');}catch(e){}m[ym]=v;localStorage.setItem(DUTY_LOCAL,JSON.stringify(m));renderAll();return;}
   dutyData[ym]=v;renderAll();await db.doc('duty/'+ym).set(v);
 }
 const dutyOff=x=>SHIFTS.every(sh=>closedAt(x.dow,sh.id,x.key)); // 整天休診
-// 當天的助理：all 有上班的、pre 早班的（早班休診時用第一個開診班別）、post 晚班的（晚班休診時用最後一個開診班別，例如週六）、cnt 每人當天班數
+// 當天的助理（當班請假的不算）：all 有上班的、pre 早班的（早班休診時用第一個開診班別）、post 晚班的（晚班休診時用最後一個開診班別，例如週六）、cnt 每人當天班數
+// sh[班別]＝那一班有上的人、flo[班別]＝那一班排在「流動」的人
+const FLO_PI=POS.findIndex(p=>p.label==='流動');
 function dutyPeople(x){
-  const per=SHIFTS.map(sh=>{if(closedAt(x.dow,sh.id,x.key))return null;const c=(weeks[x.wk]||{})[x.dow+'_'+sh.id];
-    return Array.isArray(c)?[...new Set(c.flatMap(a=>Array.isArray(a)?a:[]).filter(id=>byId(id)?.role==='assistant'))]:[];});
+  const sh={},flo={};
+  const per=SHIFTS.map(S=>{if(closedAt(x.dow,S.id,x.key))return null;const c=(weeks[x.wk]||{})[x.dow+'_'+S.id];
+    const ok=id=>byId(id)?.role==='assistant'&&!onLeave(id,x.key,S.id);
+    const L=Array.isArray(c)?[...new Set(c.flatMap(a=>Array.isArray(a)?a:[]).filter(ok))]:[];
+    sh[S.id]=L;flo[S.id]=Array.isArray(c)&&FLO_PI>=0&&Array.isArray(c[FLO_PI])?[...new Set(c[FLO_PI].filter(ok))]:[];return L;});
   const open=per.map((p,i)=>p?i:-1).filter(i=>i>=0),cnt={};
   open.forEach(i=>per[i].forEach(id=>cnt[id]=(cnt[id]||0)+1));
-  return {all:Object.keys(cnt),pre:open.length?per[open[0]]:[],post:open.length?per[open[open.length-1]]:[],cnt};
+  SHIFTS.forEach(S=>{sh[S.id]=sh[S.id]||[];flo[S.id]=flo[S.id]||[];});
+  return {all:Object.keys(cnt),pre:open.length?per[open[0]]:[],post:open.length?per[open[open.length-1]]:[],cnt,sh,flo};
 }
+// 開診後的工作：值班（名稱含「值班」）優先給當天上午班＋晚班（或全天）的人；其他（例如 Call 回診）優先給當天流動人數最多的那一班的流動
+// tier：0 最優先；值班的 tier 只差 1.5 次的權重（整月次數仍要盡量平均），流動規則找得到流動時只從流動裡挑
+const dutyIsVt=t=>/值班/.test(t.name||'');
+const dutyFloPick=P=>{let best=null;SHIFTS.forEach(S=>{const L=P.flo[S.id];if(L.length&&(!best||L.length>best.length))best=L;});return best||[];};
+const dutyVtTier=(P,id,leave)=>{const h=S=>P.sh[S].includes(id);return leave?(h('day')&&h('eve')?0:h('eve')||h('night')?1:2):(h('eve')&&h('night')?0:h('eve')||h('night')?1:2);};
 // 每週 k 次的項目：在那一週有開診的日子裡平均挑 k 天
 function dutyDays(t,mi){
   let days=mi.dates.filter(x=>!dutyOff(x));if(t.firstN>0)days=days.slice(0,t.firstN); // 只排月初：當月前幾個開診日
@@ -6245,7 +6273,7 @@ function dutyDays(t,mi){
 // 自動分配：開診前給當天第一班、收診後給當天最後一班、開診後給當天有上班的；「優先全天」的項目先給當天上最多班的人；
 // 其餘依「當天已經分到幾件 → 這個項目本月做過幾次 → 本月總件數」最少的優先，輪流平均
 function dutyAuto(all){
-  const mi=monthInfo(),tasks=dutyTasks(),a=all?{}:clone(dutyGet(mi.ym).a||{});
+  const mi=monthInfo(),tasks=dutyTasks(),a=all?{}:dutyBase(mi.ym);
   const total={},per={},day={};
   const add=(tid,d,id)=>{total[id]=(total[id]||0)+1;per[tid+'|'+id]=(per[tid+'|'+id]||0)+1;day[d+'|'+id]=(day[d+'|'+id]||0)+1;};
   Object.entries(a).forEach(([k,ids])=>{const [tid,d]=k.split('|');(ids||[]).forEach(id=>add(tid,d,id));});
@@ -6253,7 +6281,8 @@ function dutyAuto(all){
   let filled=0,short=0,clash=0;const rel=dutyRel(tasks);
   tasks.forEach(t=>dutyDays(t,mi).forEach(x=>{
     const d=x.d.getDate(),k=t.id+'|'+d;if((a[k]||[]).length)return;
-    const P=dutyPeople(x),pool=t.g==='pre'?P.pre:t.g==='post'?P.post:P.all;
+    const P=dutyPeople(x),open=(t.g||'pre')==='open',flo=open&&!dutyIsVt(t)?dutyFloPick(P):[];
+    const pool=t.g==='pre'?P.pre:t.g==='post'?P.post:(flo.length?flo:P.all);
     if(!pool.length){short++;return;}
     const R=rel(t.id),n=Math.max(1,t.n||1);
     // 排同樣的人：搭配的項目當天已經有人，就直接沿用（限這個項目可以排的人）
@@ -6262,14 +6291,15 @@ function dutyAuto(all){
     // 排不同人：避開搭配的項目當天已經排的人；當天人數不夠時才只好排同一人
     const bad=new Set(R.diff.flatMap(id=>a[id+'|'+d]||[]));
     let cand=pool.filter(id=>!bad.has(id));if(cand.length<Math.min(n,pool.length)){if(bad.size)clash++;cand=pool;}
-    const score=id=>(bad.has(id)?1e6:0)+(t.full?-(P.cnt[id]||0)*10000:0)+(day[d+'|'+id]||0)*100+(per[t.id+'|'+id]||0)*10+(total[id]||0)+h(id+k);
+    const vtW=open&&dutyIsVt(t); // 值班：本月次數最重要（每次 100），午＋晚／全天的人優先（tier 每級 150）
+    const score=id=>(bad.has(id)?1e6:0)+(t.full?-(P.cnt[id]||0)*10000:0)+(vtW?dutyVtTier(P,id)*150+(per[t.id+'|'+id]||0)*100+(day[d+'|'+id]||0)*10:(day[d+'|'+id]||0)*100+(per[t.id+'|'+id]||0)*10)+(total[id]||0)+h(id+k);
     const pick=[...cand].sort((p,q)=>score(p)-score(q)).slice(0,n);
     a[k]=pick;pick.forEach(id=>add(t.id,d,id));filled++;
   }));
-  dutySave(mi.ym,a).then(()=>toast(`已自動分配 ${filled} 格${short?`（${short} 格當天沒有符合的助理，留空）`:''}${clash?`（${clash} 格當天人數不夠，要排不同人的項目只能排同一人）`:''}。`)).catch(e=>{console.error(e);toast('儲存失敗：'+(e.code==='permission-denied'?'沒有權限（只有排班管理以上可以修改，或安全規則尚未更新）':e.message),'warn');});
+  dutySave(mi.ym,a,all?{_dropH:true}:null).then(()=>toast(`已自動分配 ${filled} 格${short?`（${short} 格當天沒有符合的助理，留空）`:''}${clash?`（${clash} 格當天人數不夠，要排不同人的項目只能排同一人）`:''}。`)).catch(e=>{console.error(e);toast('儲存失敗：'+(e.code==='permission-denied'?'沒有權限（只有排班管理以上可以修改，或安全規則尚未更新）':e.message),'warn');});
 }
 function renderDuty(mi){
-  const tasks=dutyTasks(),a=dutyGet(mi.ym).a||{},me=myStaffId(),ed=canWrite;
+  const tasks=dutyTasks(),a=dutyBase(mi.ym),me=myStaffId(),ed=canWrite,SW=dutyGet(mi.ym).s||{},HI=dutyGet(mi.ym).h||{};
   $('dutyTitle').textContent=`${mi.label} 工作安排`;
   $('dutyAutoBtn').hidden=$('dutyEditBtn').hidden=$('dutyPubBtn').hidden=!ed;
   const meta=dutyGet(mi.ym),pub=dutyPub(mi.ym);$('dutyInfo').textContent=meta.updatedAt?`最後修改：${meta.updatedBy||''} ${fmtAt(meta.updatedAt)}`:'';
@@ -6280,7 +6310,8 @@ function renderDuty(mi){
   $('dutyExportBtn').hidden=!ed&&!pub; // 看得到工作安排的人都能匯出
   if(!ed&&!pub){$('dutyInfo').textContent='';$('dutyTable').innerHTML=`<tbody><tr><td class="att-mute" style="padding:12px">${mi.label}工作安排尚未發布，管理者發布後就能看到。</td></tr></tbody>`;return;}
   const head=`<thead><tr><th colspan="2" class="duty-item">項目</th>${mi.dates.map(x=>`<th class="duty-d${dutyOff(x)?' duty-off':''}${x.dow===5?' duty-sat':''}">${x.d.getDate()}<small>${DAYS[x.dow]}</small></th>`).join('')}</tr></thead>`;
-  const cell=(t,x,ids,span,note)=>`<td class="duty-cell${ed?' duty-ed':''}" data-duty="${esc(t.id)}|${x.d.getDate()}" data-date="${x.key}"${span>1?` colspan="${span}"`:''}${note?` title="${note}"`:''}>${ids.map(id=>`<span class="${id===me?'duty-me':''}">${esc(byId(id)?.code||'?')}</span>`).join('.')}</td>`;
+  const swNote=k=>{const x=SW[k]||HI[k];if(!x)return '';const o=(x.o||[]).map(codeOf).join('、')||'—';return x.why==='leave'?`原本 ${o} 請假，自動改人`:`因換班改人（原本 ${o}）`;};
+  const cell=(t,x,ids,span,note)=>{const k=`${t.id}|${x.d.getDate()}`,sn=swNote(k);note=[note,sn].filter(Boolean).join('；');return `<td class="duty-cell${ed?' duty-ed':''}${SW[k]||HI[k]?' duty-sw':''}" data-duty="${esc(t.id)}|${x.d.getDate()}" data-date="${x.key}"${span>1?` colspan="${span}"`:''}${note?` title="${note}"`:''}>${ids.map(id=>`<span class="${id===me?'duty-me':''}">${esc(byId(id)?.code||'?')}</span>`).join('.')}</td>`;};
   // 每週 1 次的項目：同一週週一到週六合併成一格（週日休診時另外一格灰色）；格子裡是那一週負責的人
   const weekly=t=>{const pick=new Map(dutyDays(t,mi).map(x=>[x.wk,x]));let h='';const W=[];
     mi.dates.forEach(x=>{const last=W[W.length-1];if(x.dow===6&&dutyOff(x)){W.push({off:true,L:[x]});return;}if(last&&!last.off&&last.wk===x.wk)last.L.push(x);else W.push({wk:x.wk,L:[x]});});
@@ -6304,7 +6335,7 @@ function renderDutyRules(){
   $('dutyRulesDoc').innerHTML=`
     <h3>一、誰可以做</h3>
     <ul><li><b>開診前</b>：當天有早班的助理（早班不營業時，用當天第一個營業的班）。手動修改也只能選有早班的人。</li>
-    <li><b>開診後</b>：當天有上班的助理。</li>
+    <li><b>開診後</b>：當天有上班的助理；「值班」優先給上午班＋晚班（或全天）的人，整月次數仍盡量平均；其他項目（例如 Call 回診）優先給當天流動人數最多那一班的流動。</li>
     <li><b>收診後工作</b>：當天有晚班的助理（那天沒有晚班時，例如週六，用最後一個營業的班）。手動修改時當天有上班就能選。</li>
     <li>休診日與整天非營業的日子（表格灰色）不排。</li></ul>
     <h3>二、哪幾天要排</h3>
@@ -6327,7 +6358,7 @@ function renderDutyRules(){
 function dutyCellEdit(td){
   if(!canWrite)return;
   const [tid,d]=td.dataset.duty.split('|'),t=dutyTasks().find(x=>x.id===tid);if(!t)return;
-  const mi=monthInfo(),x=mi.dates.find(z=>z.key===td.dataset.date),P=dutyPeople(x),cur=new Set((dutyGet(mi.ym).a||{})[td.dataset.duty]||[]);
+  const mi=monthInfo(),x=mi.dates.find(z=>z.key===td.dataset.date),P=dutyPeople(x),cur=new Set(dutyBase(mi.ym)[td.dataset.duty]||[]);
   const pool=t.g==='pre'?P.pre:t.g==='post'?P.post:P.all;
   dialog(`<h3>${esc(t.name)}・${x.d.getMonth()+1}/${x.d.getDate()}（${DAYS[x.dow]}）</h3>
     <p class="hint" style="margin:0 0 10px">點選負責的助理（可以多選，再點一次取消）。<span class="duty-key">綠框</span>是建議人選（${t.g==='pre'?'當天有早班':t.g==='post'?'當天有晚班':'當天有上班'}）；<span class="duty-offkey">灰色</span>不能選（${t.g==='pre'?'開診前的工作要有早班':'當天沒有上班'}）。</p>
@@ -6335,7 +6366,7 @@ function dutyCellEdit(td){
       return `<button type="button" class="duty-pk${on?' on':''}${pool.includes(s.id)?' sug':''}${work?'':' off'}" data-pk="${esc(s.id)}"${!work&&!on?' disabled':''}${work?'':` title="${why}"`}><b>${esc(s.code||'')}</b> ${esc(s.name||'')}${work?'':`<small>${why}</small>`}</button>`;}).join('')}</div>`,ov=>{
     const ids=[...ov.querySelectorAll('.duty-pk.on')].map(b=>b.dataset.pk);
     if(ov.querySelector('.duty-pk.on.off')){toast(t.g==='pre'?'有選到當天沒有早班的人，請先取消。':'有選到當天沒有上班的人，請先取消。','warn');return false;}
-    const a=clone(dutyGet(mi.ym).a||{});if(ids.length)a[td.dataset.duty]=ids;else delete a[td.dataset.duty];
+    const a=dutyBase(mi.ym);if(ids.length)a[td.dataset.duty]=ids;else delete a[td.dataset.duty];
     // 搭配規則：「排同樣的人」的項目當天一起改成同樣的人；「排不同人」的項目選到同一人時提醒
     const tasks=dutyTasks(),R=dutyRel(tasks)(tid),nm=id=>tasks.find(z=>z.id===id)?.name||'';const synced=[];
     R.same.forEach(id=>{const m=tasks.find(z=>z.id===id),ok=(m.g==='pre'?P.pre:P.all),v=ids.filter(z=>ok.includes(z)),k=id+'|'+d;
@@ -6343,7 +6374,7 @@ function dutyCellEdit(td){
     const dup=R.diff.filter(id=>(a[id+'|'+d]||[]).some(z=>ids.includes(z)));
     if(synced.length)toast(`「${synced.join('」「')}」也一起改成同樣的人。`);
     if(dup.length)toast(`提醒：「${t.name}」和「${dup.map(nm).join('」「')}」排到同一人，規則是要排不同人。`,'warn');
-    dutySave(mi.ym,a).catch(e=>{console.error(e);toast('儲存失敗：'+(e.code==='permission-denied'?'沒有權限':e.message),'warn');});
+    dutySave(mi.ym,a,{_dropH:[td.dataset.duty]}).catch(e=>{console.error(e);toast('儲存失敗：'+(e.code==='permission-denied'?'沒有權限':e.message),'warn');});
   },'儲存');
   const ov=document.querySelector('.overlay:last-of-type');
   ov.addEventListener('click',e=>{const b=e.target.closest('[data-pk]');if(!b||b.disabled)return;b.classList.toggle('on');if(b.classList.contains('off')&&!b.classList.contains('on'))b.disabled=true;});
@@ -6388,9 +6419,93 @@ function dutyEditTasks(){
 }
 document.addEventListener('click',e=>{const a=e.target.closest('[data-gotab]');if(!a)return;e.preventDefault();prefs.tab=a.dataset.gotab;savePrefs();renderAll();window.scrollTo(0,0);});
 $('dutyTable').addEventListener('click',e=>{const td=e.target.closest('td.duty-ed');if(td)dutyCellEdit(td);});
+// ---- 換班時工作安排跟著換（同意換班申請時執行，結果寫進 s，直接生效）----
+// 開診前／收診後、每天或每週數次的工作：換走的那一天，原負責人不再是當天第一班（開診前）／最後一班（收診後）的人、接手的人變成是，就改由接手的人負責
+// 每週 1 次的工作：開診前看早診、收診後看晚診；換走的是原負責人這一週最後一個早診（晚診），而且換完這一週沒有更晚的早診（晚診），整週的這項工作改由接手的人負責
+// 開診後的工作（Call 回診、值班…）：換走的是原負責人那天的午班，就由接手午班的人負責；換走別班但換完那天整天沒班，也由接手的人負責
+const dutyX=date=>{const d=parseYmd(date);return {d,key:date,wk:ymd(mondayOf(d)),dow:(d.getDay()+6)%7};};
+// 預估換班後工作安排要改哪些格子（不寫入）：回傳 {list:[{ym,k,date,t,from,to}], out:{ym:{k:s 的內容}}}
+function dutySwapCalc(ra,rb){
+  const tasks=dutyTasks(),out={},list=[];
+  const AW={};Object.entries(swapPatchesOf(ra,rb)).forEach(([wk,p])=>{const nw=Object.assign({},weeks[wk]||{});Object.entries(p).forEach(([k,v])=>{if(v==null)delete nw[k];else nw[k]=v;});AW[wk]=nw;}); // 換班後的班表
+  const cur={};const get=ym=>{if(!(ym in cur)){const m=dutyGet(ym);cur[ym]=m.a?{a:dutyBase(ym),s:clone(m.s||{}),A:m.a}:null;}return cur[ym];};
+  const peopleAt=(W,x)=>{const sv=weeks[x.wk];if(W&&W[x.wk])weeks[x.wk]=W[x.wk];try{return dutyPeople(x);}finally{weeks[x.wk]=sv;}};
+  const put=(ym,k,v,X,Y,date,t)=>{const c=get(ym),o=c.s[k]?c.s[k].o:(c.A[k]||[]);
+    if(JSON.stringify(v)!==JSON.stringify(c.A[k]||[]))c.s[k]={v,o,at:Date.now(),why:'swap'};else delete c.s[k]; /* 換回原本的人就不用另外記 */
+    c.a[k]=v;(out[ym]=out[ym]||{})[k]=c.s[k]||null;list.push({ym,k,date,t,from:X,to:Y});};
+  const shHas=(W,wk,dow,sh,id)=>{const c=((W&&W[wk])||weeks[wk])?.[dow+'_'+sh];return Array.isArray(c)&&c.some(p=>Array.isArray(p)&&p.includes(id));};
+  [[ra,ra.id,rb.id],[rb,rb.id,ra.id]].forEach(([slot,X,Y])=>{
+    const x=dutyX(slot.date),ym=slot.date.slice(0,7),c=get(ym);if(!c||dutyOff(x))return;
+    const B=peopleAt(null,x),Af=peopleAt(AW,x),d=x.d.getDate();
+    tasks.forEach(t=>{
+      const g=t.g||'pre';
+      if(g==='open'){const k=t.id+'|'+d,ids=c.a[k]||[];if(!ids.includes(X)||ids.includes(Y))return;if(slot.sh==='eve'||(B.all.includes(X)&&!Af.all.includes(X)))put(ym,k,ids.map(v=>v===X?Y:v),X,Y,slot.date,t);return;} // 換走午班；或換完那天整天沒班，也由接手的人負責
+      if(t.freq===1){ // 每週 1 次
+        const S=g==='pre'?'day':'night';if(slot.sh!==S)return;
+        const mine=W=>[0,1,2,3,4,5,6].filter(i=>{const z=new Date(parseYmd(slot.wk));z.setDate(z.getDate()+i);return !closedAt(i,S,ymd(z))&&shHas(W,slot.wk,i,S,X);});
+        const pre=mine(null),post=mine(AW);if(!pre.length||Math.max(...pre)!==x.dow)return;if(post.some(i=>i>=x.dow))return;
+        for(let i=0;i<7;i++){const z=new Date(parseYmd(slot.wk));z.setDate(z.getDate()+i);const zy=ymd(z).slice(0,7),cz=get(zy);if(!cz)continue;const k=t.id+'|'+z.getDate(),ids=cz.a[k]||[];
+          if(ids.includes(X)&&!ids.includes(Y))put(zy,k,ids.map(v=>v===X?Y:v),X,Y,ymd(z),t);}
+        return;}
+      const k=t.id+'|'+d,ids=c.a[k]||[];if(!ids.includes(X)||ids.includes(Y))return;
+      const pool=P=>g==='pre'?P.pre:P.post;
+      if(pool(B).includes(X)&&!pool(Af).includes(X)&&pool(Af).includes(Y))put(ym,k,ids.map(v=>v===X?Y:v),X,Y,slot.date,t);
+    });
+  });
+  return {list,out};
+}
+// 寫入 s（看得到班表的人都能寫；firestore.rules 只允許改 s 欄位）
+function dutyWriteS(out){
+  Object.entries(out).forEach(([ym,o])=>{
+    if(mode==='local'){let m={};try{m=JSON.parse(localStorage.getItem(DUTY_LOCAL)||'{}');}catch(e){}const r=m[ym]||{};r.s=Object.assign({},r.s||{});Object.entries(o).forEach(([k,v])=>{if(v)r.s[k]=v;else delete r.s[k];});if(!Object.keys(r.s).length)delete r.s;m[ym]=r;localStorage.setItem(DUTY_LOCAL,JSON.stringify(m));return;}
+    const FP=firebase.firestore.FieldPath,FV=firebase.firestore.FieldValue,args=[];
+    Object.entries(o).forEach(([k,v])=>args.push(new FP('s',k),v||FV.delete()));
+    if(args.length){const ref=db.doc('duty/'+ym),dd=dutyData[ym];if(dd){const ns=Object.assign({},dd.s||{});Object.entries(o).forEach(([k,v])=>{if(v)ns[k]=v;else delete ns[k];});dutyData[ym]=Object.assign({},dd,{s:ns});}
+      ref.update(...args).catch(e=>console.warn('duty s',e));}
+  });
+}
+// 換班提醒：列出工作會交到誰手上（換班申請、同意換班、換班申請列表共用）；這個月的工作安排還沒發布時，只有排班管理以上看得到
+function dutySwapNote(ra,rb,html){
+  let L;try{L=dutySwapCalc(ra,rb).list.filter(z=>canWrite||dutyPub(z.ym));}catch(e){console.warn(e);return '';}
+  if(!L.length)return '';
+  const by={};L.forEach(z=>{const g=z.from+'>'+z.to;(by[g]=by[g]||[]).push(z);});
+  const txt=Object.values(by).map(G=>{const f=G[0].from,t=G[0].to,items=[...new Set(G.map(z=>`${md(parseYmd(z.date))}（${DAYS[(parseYmd(z.date).getDay()+6)%7]}）${z.t.name}`))];
+    return html?`<li><b>${esc(codeOf(f))}</b> 的工作交給 <b>${esc(codeOf(t))}</b>：${items.map(esc).join('、')}</li>`:`${codeOf(f)} → ${codeOf(t)}：${items.join('、')}`;});
+  return html?`<div class="sw-duty"><b>📋 工作安排會跟著換</b><ul>${txt.join('')}</ul></div>`:txt.join(String.fromCharCode(10));
+}
+// ---- 工作安排自動維護（本月與之後的月份；每個人的畫面都會檢查，不需要管理者開著系統）----
+// 1. 請假改人（任何看得到班表的人的畫面都會做，寫進 s）：值班——原負責人請假、那天午班和晚班都沒上，改給其他上早＋午班（或全天）的人；
+//    開診後其他工作（Call 回診）——原負責人請假、那天整天沒上，改給當天流動最多那一班的流動。都找不到人時維持原本的人；同一項目本月次數最少的優先
+// 2. 排班管理以上的畫面另外把 s 併進 a（整理資料），並在 h 留下標記
+let dutyMaintBusy=false;
+function dutyMaint(){
+  if(dutyMaintBusy)return;
+  const P0=effPerm(),canS=mode==='local'||(!!db&&['view','self','manage','super','admin'].includes(P0)),mgr=canWrite&&(mode==='local'||(platformWrite&&['admin','super','manage'].includes(P0)));
+  if(!canS&&!mgr)return;
+  const curYm=ymd(new Date()).slice(0,7),tasks=dutyTasks().filter(t=>(t.g||'pre')==='open');
+  let yms=[];if(mode==='local'){try{yms=Object.keys(JSON.parse(localStorage.getItem(DUTY_LOCAL)||'{}'));}catch(e){}}else yms=Object.keys(dutyData);
+  yms.filter(ym=>ym>=curYm).forEach(ym=>{
+    const m=dutyGet(ym);if(!m.a)return;const a=dutyBase(ym),now=Date.now(),fix={};
+    if(tasks.length&&canS){const [y,mo]=ym.split('-').map(Number),n=new Date(y,mo,0).getDate(),cntOf={};
+      Object.entries(a).forEach(([k,ids])=>(ids||[]).forEach(id=>{const t=k.split('|')[0];cntOf[t+'|'+id]=(cntOf[t+'|'+id]||0)+1;}));
+      for(let d=1;d<=n;d++){const key=ym+'-'+String(d).padStart(2,'0'),x=dutyX(key);if(dutyOff(x))continue;let P=null;
+        tasks.forEach(t=>{const k=t.id+'|'+d,ids=a[k]||[];if(!ids.length)return;P=P||dutyPeople(x);const vt=dutyIsVt(t);
+          const out=ids.filter(id=>leaves.some(l=>l.staffId===id&&l.date===key)&&(vt?!P.sh.eve.includes(id)&&!P.sh.night.includes(id):!P.all.includes(id)));
+          if(!out.length)return;let nv=ids.slice();
+          out.forEach(id=>{const flo=vt?[]:dutyFloPick(P),cand=(vt?P.all:(flo.length?flo:P.all)).filter(z=>!nv.includes(z));if(!cand.length)return;
+            const sc=z=>(vt?dutyVtTier(P,z,true)*1000:0)+(cntOf[t.id+'|'+z]||0)*10+(P.cnt[z]?0:5);const pick=cand.sort((p,q)=>sc(p)-sc(q))[0];
+            nv=nv.map(v=>v===id?pick:v);cntOf[t.id+'|'+pick]=(cntOf[t.id+'|'+pick]||0)+1;cntOf[t.id+'|'+id]--;});
+          if(JSON.stringify(nv)!==JSON.stringify(ids)){a[k]=nv;fix[k]={v:nv,o:(m.s&&m.s[k]&&m.s[k].o)||(m.a[k]||[]),at:now,why:'leave'};}});}}
+    if(mgr){ // 管理者：s（含這次的請假改人）併進 a
+      const S=Object.assign({},m.s||{},fix);if(!Object.keys(S).length)return;
+      const h=Object.assign({},m.h||{});Object.entries(S).forEach(([k,x])=>{h[k]={o:(h[k]&&h[k].o)||x.o||[],why:x.why||'swap',at:x.at||now};});
+      dutyMaintBusy=true;dutySave(ym,a,{h,updatedAt:m.updatedAt||now,updatedBy:m.updatedBy||''}).catch(e=>console.warn('duty maint',e)).finally(()=>{dutyMaintBusy=false;});return;}
+    if(Object.keys(fix).length)dutyWriteS({[ym]:fix});
+  });
+}
 $('dutyEditBtn').addEventListener('click',dutyEditTasks);
 $('dutyPubBtn').addEventListener('click',()=>{
-  if(!canWrite)return;const mi=monthInfo(),pub=dutyPub(mi.ym),a=dutyGet(mi.ym).a||{};
+  if(!canWrite)return;const mi=monthInfo(),pub=dutyPub(mi.ym),a=dutyBase(mi.ym);
   if(!pub&&!Object.keys(a).length){toast('這個月還沒有分配任何工作，請先分配再發布。','warn');return;}
   dialog(pub?`<h3>取消發布・${mi.label}工作安排</h3><p>取消後，排班管理以下的人就看不到這個月的工作安排，直到再次發布。</p>`
     :`<h3>發布・${mi.label}工作安排</h3><p>發布後所有人都看得到這個月的工作安排；之後的修改也會直接更新給大家看。</p>`,()=>{
@@ -6399,7 +6514,7 @@ $('dutyPubBtn').addEventListener('click',()=>{
 });
 $('dutyAutoBtn').addEventListener('click',()=>{
   if(!canWrite)return;const mi=monthInfo();
-  dialog(`<h3>自動分配・${mi.label}</h3><p>依班表分配：開診前的工作給當天有早班的助理、收診後給當天有晚班的助理（那天沒有晚班時給最後一班）、開診後給當天有上班的助理；「優先全天」的項目先給當天上最多班的人；其餘輪流平均分配。</p>
+  dialog(`<h3>自動分配・${mi.label}</h3><p>依班表分配：開診前的工作給當天有早班的助理、收診後給當天有晚班的助理（那天沒有晚班時給最後一班）、開診後給當天有上班的助理（值班優先給上午班＋晚班或全天的人、Call 回診等其他項目優先給流動人數最多那一班的流動）；「優先全天」的項目先給當天上最多班的人；其餘輪流平均分配。</p>
     <div class="opts"><label><input type="radio" name="dutyMode" value="fill" checked><span>只補空格<small>保留已經填好的格子，只分配空的</small></span></label>
     <label><input type="radio" name="dutyMode" value="all"><span>整月重新分配<small>清掉這個月所有格子後重新分配</small></span></label></div>`,ov=>{
     dutyAuto(ov.querySelector('input[name=dutyMode]:checked').value==='all');
