@@ -2954,7 +2954,7 @@ async function pushSend(o){
     if(!r.ok)console.warn('push',r.status,await r.text().catch(()=>''));}catch(e){console.warn('push',e);}
 }
 function pushNag(b){
-  if(mode==='local'||!db||!myStaffId()||!['view','self','manage','super'].includes(effPerm()))return;
+  if(mode==='local'||!db||!myStaffId()||!['view','self','manage','super','admin'].includes(effPerm()))return;
   if(pushSubState!==false||localStorage.getItem('pushNagOff'))return;
   if(!pushOk()&&!(isIOS&&!isStandalone()))return; // 不支援的瀏覽器就不提醒
   const txt=isIOS&&!isStandalone()?'iPhone 要先把系統「加入主畫面」，從主畫面打開後才能收到換班、請假結果和明天班表的通知。':'開啟手機通知：換班、請假結果、工作安排和明天的班會直接通知你。';
@@ -2970,7 +2970,7 @@ function pushDeniedHow(){
 const pushDeniedDialog=()=>dialog('<h3>通知被封鎖了</h3><p>這個網站的通知目前被瀏覽器或手機封鎖，所以不會跳出詢問。請照下面步驟改成允許：</p>'+pushDeniedHow(),()=>{},'知道了');
 const iosHow='<ol style="margin:6px 0 0;padding-left:20px"><li>用 <b>Safari</b> 打開本系統</li><li>按下方的「分享」按鈕（方框加向上箭頭）</li><li>選「加入主畫面」</li><li>從主畫面的「新海」圖示打開，再按「🔔 通知」開啟</li></ol><p class="hint">需要 iOS 16.4 以上。</p>';
 function pushDialog(){
-  const mgr=canWrite&&['manage','super'].includes(effPerm()),at=cfg.pushDailyAt||'22:00',on=cfg.pushDailyOn!==false;
+  const mgr=canWrite&&['manage','super','admin'].includes(effPerm()),at=cfg.pushDailyAt||'22:00',on=cfg.pushDailyOn!==false;
   const st=pushSubState?'<b class="att-ok">已開啟</b>':'<b class="att-bad">未開啟</b>';
   dialog(`<h3>🔔 手機通知</h3><p>這台裝置：${st}</p>
     ${!pushOk()&&isIOS&&!isStandalone()?`<p>iPhone 要先把系統加入主畫面：</p>${iosHow}`:''}
