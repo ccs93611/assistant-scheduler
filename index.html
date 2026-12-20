@@ -7,6 +7,9 @@
 <link rel="icon" href="icons/icon.svg?v=2" type="image/svg+xml">
 <link rel="icon" href="icons/icon-512.png?v=2" type="image/png" sizes="512x512">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=2">
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="新海">
 <meta property="og:title" content="新海美學牙醫診所">
 <meta property="og:description" content="新海美學牙醫診所員工系統">
 <meta property="og:image" content="https://shinyhi-dental.vercel.app/icons/og-image.png?v=2">
@@ -1013,6 +1016,7 @@ body.gated .shell{display:none;}
     </div></div>
     <div class="ctrl">
       <span class="me" id="me" hidden><span id="meEmail"></span><button class="small" id="signOut">登出</button></span>
+      <button class="small" id="pushBtn" hidden title="手機通知設定">🔔 通知</button>
       <span class="sync" id="sync"><i></i><span>連線中…</span></span>
       <span class="zoomctl" role="group" aria-label="頁面縮放（只影響這台裝置）"><button class="small" id="zoomOut" aria-label="縮小頁面" title="縮小頁面">－</button><button class="small" id="zoomReset" title="恢復 100%">100%</button><button class="small" id="zoomIn" aria-label="放大頁面" title="放大頁面">＋</button></span>
     </div>
@@ -2262,6 +2266,7 @@ const store={
     const prev=weeks[wk]||{};
     patch=Object.fromEntries(Object.entries(patch).filter(([k,v])=>JSON.stringify(v??null)!==JSON.stringify(prev[k]??null)));
     if(!Object.keys(patch).length)return;
+    try{gapPushCheck(wk,prev,patch);}catch(e){console.warn('gap push',e);}
     histPush(wk,patch);
     const nw=Object.assign({},prev);Object.entries(patch).forEach(([k,v])=>{if(v==null)delete nw[k];else nw[k]=v;});
     weeks[wk]=nw;weekMeta[wk]={by:myId||'本機',name:myName(),at:Date.now()};
@@ -2427,6 +2432,8 @@ const store={
   // 核准：取消→刪掉原本的請假；新增／修改→換掉當天原本的請假（申請內容已含原本的班次）
   async reviewLeave(id,ok,reason){
     const r=leaveReqs.find(x=>x.id===id);if(!r)return;
+    {const w=byId(r.staffId)?.role==='doctor'?'休假':'請假',sh=(r.shifts||[]).length===3?'全天':SHIFTS.filter(z=>(r.shifts||[]).includes(z.id)).map(z=>z.short).join('');
+      pushSend({to:[r.staffId],title:`${w}${r.kind==='cancel'?'取消':''}申請${ok?'已核准':'被退回'}`,body:`${md(parseYmd(r.date))}（${DAYS[(parseYmd(r.date).getDay()+6)%7]}）${r.type||''}${sh?' '+sh:''}${ok?'':reason?'：'+reason:''}`,url:'/',tag:'leave'});}
     const me=byId(myStaffId()),rv={reviewer:myId||'本機',reviewerName:me?fullName(me):(myId||'管理者'),reviewedAt:Date.now()};
     if(!ok){
       const nr=Object.assign({},r,rv,{status:'rejected',reason:reason||''});
@@ -2555,6 +2562,7 @@ const store={
   // 核准：新增／變更→申請改成正式紀錄（沿用申請的 id，變更時刪掉原本的）；取消→刪掉原本的紀錄與申請
   async reviewFc(id,ok,reason){
     const r=fcReqs.find(x=>x.id===id);if(!r)return;
+    pushSend({to:[r.staffId],title:`家庭照顧假${r.kind==='cancel'?'取消':''}申請${ok?'已核准':'被退回'}`,body:`${md(parseYmd(r.date))}（${DAYS[(parseYmd(r.date).getDay()+6)%7]}）${ok?'':reason?'：'+reason:''}`,url:'/',tag:'leave'});
     const me=byId(myStaffId()),rv={reviewer:myId||'本機',reviewerName:me?fullName(me):(myId||'管理者'),reviewedAt:Date.now()};
     if(!ok)return this.fcReq(Object.assign({},r,rv,{status:'rejected',reason:reason||''}));
     fcReqs=fcReqs.filter(x=>x.id!==id);
@@ -2883,6 +2891,100 @@ function faceNag(b){
     <p style="color:var(--sub);font-size:.9rem">現在不方便的話可以按「稍後」，頁面上方會保留提醒。</p>`,()=>{location.href=faceSelfUrl();},'現在登錄',false,'稍後'),300);
 }
 $('banner').addEventListener('click',e=>{if(e.target.closest('[data-faceself]'))location.href=faceSelfUrl();});
+// 加班空缺通知：異動班表（已定案、開放自行加診的月份）新增「缺口」時，通知可以自己加診的助理
+// 可以加診＝在職助理、不是教育中、那一診還沒排、那一診沒有請假、還沒過加診期限（與「我要加診」相同的基本條件）
+function gapPushCheck(wk,prev,patch){
+  const cnt=v=>Array.isArray(v)?v.map(p=>Array.isArray(p)?p.filter(x=>x===GAP).length:0):[];
+  Object.entries(patch).forEach(([ck,v])=>{
+    const m=/^(\d)_(\w+)$/.exec(ck);if(!m)return;
+    const dow=+m[1],sh=m[2],d=parseYmd(wk);d.setDate(d.getDate()+dow);const date=ymd(d),ym=date.slice(0,7);
+    if(!baselines[ym]||!openNow(extraOpen[ym])||date<ymd(new Date())||shiftTooLate(date,sh))return;
+    const a=cnt(prev[ck]),b=cnt(v);
+    b.forEach((n,pi)=>{if(n<=(a[pi]||0)||POS[pi]?.role!=='assistant'&&pi!==FOLLOW)return;
+      const inCell=new Set((v||[]).flat());
+      const who=activeStaff('assistant').filter(st=>!isTraining(st.id)&&!inCell.has(st.id)&&!onLeave(st.id,date,sh)).map(st=>st.id);
+      if(!who.length)return;
+      const S=SHIFTS.find(z=>z.id===sh);
+      pushSend({to:who,title:'有加班空缺',body:`${md(d)}（${DAYS[dow]}）${S?.name||''} ${POS[pi]?.label||''} 有空缺，想加診可以到排班表按「我要加診」登記。`,url:'/',tag:'gap',dedupe:`gap:${wk}:${ck}:${pi}:${n}:${Math.floor(Date.now()/600000)}`});});
+  });
+}
+// ---- 手機推播通知 ----
+// 每台裝置的訂閱存在 pushSubs/{endpoint 雜湊}：{sid, email, endpoint, keys, ua, at}；伺服器（api/push、api/cron-daily）用它送通知
+// 推播事件：換班申請／同意／拒絕、請假審核、工作安排自動改人、發布班表／工作安排、加班空缺；每天晚上提醒明天的班（cron-job.org 觸發 api/cron-daily）
+const VAPID_PUB='BDXd7m5RY4d_RTATBwS5evIwvZw7BE9JhyXQVxpLwgZzDvYbV6B9QtUtDTQIf7oLK1JvtXOPRCVhqiNvr8TDlN0';
+const pushOk=()=>'serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window;
+const isIOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+const isStandalone=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+let pushSubState=null,pushSaved=false; // null＝還沒檢查
+const b64u=s=>{const p='='.repeat((4-s.length%4)%4),b=atob((s+p).replace(/-/g,'+').replace(/_/g,'/'));return Uint8Array.from(b,c=>c.charCodeAt(0));};
+const pushDocId=async ep=>{const h=await crypto.subtle.digest('SHA-1',new TextEncoder().encode(ep));return [...new Uint8Array(h)].map(x=>x.toString(16).padStart(2,'0')).join('');};
+async function pushSave(sub){
+  if(!db||!myStaffId())return;const j=sub.toJSON();
+  await db.doc('pushSubs/'+await pushDocId(j.endpoint)).set({sid:myStaffId(),email:myId||'',endpoint:j.endpoint,keys:j.keys,ua:navigator.userAgent.slice(0,200),at:Date.now()});
+}
+async function pushCheck(){
+  if(!pushOk()){pushSubState=false;return;}
+  try{const reg=await navigator.serviceWorker.getRegistration('/');const sub=reg&&await reg.pushManager.getSubscription();
+    pushSubState=!!sub&&Notification.permission==='granted';
+    if(pushSubState&&!pushSaved&&db&&myStaffId()){pushSaved=true;pushSave(sub).catch(e=>console.warn('push save',e));} // 每次開啟確認一次（換了帳號或資料被刪時補回）
+  }catch(e){pushSubState=false;}
+}
+async function pushEnable(){
+  if(!pushOk()){toast(isIOS&&!isStandalone()?'iPhone 要先把系統「加入主畫面」，從主畫面開啟後才能開啟通知。':'這個瀏覽器不支援通知，請改用 Chrome 或 Safari。','warn');return false;}
+  if(!myStaffId()){toast('你的帳號還沒綁定人員，無法接收通知。','warn');return false;}
+  try{
+    const reg=await navigator.serviceWorker.register('/sw.js');await navigator.serviceWorker.ready;
+    const p=await Notification.requestPermission();if(p!=='granted'){toast('沒有允許通知。要開啟請到手機或瀏覽器的設定，允許這個網站傳送通知。','warn');return false;}
+    const sub=(await reg.pushManager.getSubscription())||await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64u(VAPID_PUB)});
+    await pushSave(sub);pushSubState=true;pushSaved=true;renderAll();toast('已開啟這台裝置的通知。');return true;
+  }catch(e){console.error(e);toast('開啟通知失敗：'+(e.message||e),'warn');return false;}
+}
+async function pushDisable(){
+  try{const reg=await navigator.serviceWorker.getRegistration('/');const sub=reg&&await reg.pushManager.getSubscription();
+    if(sub){if(db)await db.doc('pushSubs/'+await pushDocId(sub.endpoint)).delete().catch(()=>{});await sub.unsubscribe();}
+    pushSubState=false;renderAll();toast('已關閉這台裝置的通知。');}catch(e){toast('關閉失敗：'+(e.message||e),'warn');}
+}
+// 送通知（呼叫 api/push）；to：人員 id 陣列、'all'（所有在職人員）或 'assistants'；本機模式只記在 window.__pushLog 方便測試
+const pushLog=window.__pushLog=[];
+async function pushSend(o){
+  if(Array.isArray(o.to)){o.to=[...new Set(o.to.filter(id=>id&&(o.self||id!==myStaffId())))];if(!o.to.length)return;} // 不通知自己（測試通知除外）
+  pushLog.push(o);if(mode==='local'||!db)return;
+  try{const u=firebase.auth().currentUser;if(!u)return;const tk=await u.getIdToken();
+    const r=await fetch('/api/push',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+tk},body:JSON.stringify(o)});
+    if(!r.ok)console.warn('push',r.status,await r.text().catch(()=>''));}catch(e){console.warn('push',e);}
+}
+function pushNag(b){
+  if(mode==='local'||!db||!myStaffId()||!['view','self','manage','super'].includes(effPerm()))return;
+  if(pushSubState!==false||localStorage.getItem('pushNagOff'))return;
+  if(!pushOk()&&!(isIOS&&!isStandalone()))return; // 不支援的瀏覽器就不提醒
+  const txt=isIOS&&!isStandalone()?'iPhone 要先把系統「加入主畫面」，從主畫面打開後才能收到換班、請假結果和明天班表的通知。':'開啟手機通知：換班、請假結果、工作安排和明天的班會直接通知你。';
+  b.insertAdjacentHTML('beforeend',`<div class="banner" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">🔔 ${txt}<button class="small primary" data-pushon>${isIOS&&!isStandalone()?'怎麼加入主畫面':'開啟通知'}</button><button class="small" data-pushnag>不要再提醒</button></div>`);
+}
+const iosHow='<ol style="margin:6px 0 0;padding-left:20px"><li>用 <b>Safari</b> 打開本系統</li><li>按下方的「分享」按鈕（方框加向上箭頭）</li><li>選「加入主畫面」</li><li>從主畫面的「新海」圖示打開，再按「🔔 通知」開啟</li></ol><p class="hint">需要 iOS 16.4 以上。</p>';
+function pushDialog(){
+  const mgr=canWrite&&['manage','super'].includes(effPerm()),at=cfg.pushDailyAt||'22:00',on=cfg.pushDailyOn!==false;
+  const st=pushSubState?'<b class="att-ok">已開啟</b>':'<b class="att-bad">未開啟</b>';
+  dialog(`<h3>🔔 手機通知</h3><p>這台裝置：${st}</p>
+    ${!pushOk()&&isIOS&&!isStandalone()?`<p>iPhone 要先把系統加入主畫面：</p>${iosHow}`:''}
+    <p class="hint">開啟後會通知你：有人向你提出換班、你的換班被同意或拒絕、請假審核結果、工作安排因換班或請假改給你、管理者發布班表或工作安排、有適合你的加班空缺，以及每天 ${esc(at)} 提醒明天的班別與工作。每台手機或電腦要各自開啟。</p>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin:8px 0">${pushSubState?'<button type="button" class="small" data-pushtest>送一則測試通知</button><button type="button" class="small danger" data-pushoff>關閉這台裝置的通知</button>':'<button type="button" class="small primary" data-pushon>開啟這台裝置的通知</button>'}</div>
+    ${mgr?`<div class="card" style="margin-top:10px;padding:10px 12px"><b>每日提醒（排班管理以上設定）</b><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:6px"><label><input type="checkbox" data-pushdaily ${on?'checked':''}> 每天提醒明天的班</label><label>時間 <input type="time" data-pushat value="${esc(at)}"></label></div><p class="hint" style="margin:6px 0 0">只提醒已定案月份的班；工作安排已發布時一併列出。</p></div>`:''}`,()=>{},'關閉');
+  const ov=document.querySelector('.overlay:last-of-type');ov.querySelector('[data-x]')?.remove();
+  ov.addEventListener('click',async e=>{
+    if(e.target.closest('[data-pushon]')){if(await pushEnable())ov.remove();}
+    if(e.target.closest('[data-pushoff]')){await pushDisable();ov.remove();}
+    if(e.target.closest('[data-pushtest]')){await pushSend({to:[myStaffId()],self:true,title:'測試通知',body:'收到這則就代表這台裝置的通知正常。',tag:'test'});toast('已送出，幾秒內會收到。');}
+  });
+  ov.addEventListener('change',e=>{
+    if(e.target.matches('[data-pushdaily]'))store.cfg(Object.assign({},cfg,{pushDailyOn:e.target.checked}));
+    if(e.target.matches('[data-pushat]')&&/^\d{2}:\d{2}$/.test(e.target.value))store.cfg(Object.assign({},cfg,{pushDailyAt:e.target.value}));
+  });
+}
+$('pushBtn').addEventListener('click',pushDialog);
+$('banner').addEventListener('click',e=>{
+  if(e.target.closest('[data-pushon]')){if(isIOS&&!isStandalone())dialog('<h3>加入主畫面</h3>'+iosHow,()=>{},'知道了');else pushEnable();}
+  if(e.target.closest('[data-pushnag]')){localStorage.setItem('pushNagOff','1');renderAll();}
+});
 function renderAll(){
   clearTimeout(renderAll._dm);renderAll._dm=setTimeout(()=>{try{dutyMaint();}catch(e){console.warn('duty maint',e);}},800); // 工作安排自動維護（換班、請假改人）
   const mi=monthInfo();
@@ -2897,7 +2999,8 @@ function renderAll(){
   else if(viewOnly()) b.innerHTML=`<div class="banner">你的權限：${PERMS.view}${myStaffId()?'':'（尚未綁定人員）'}。${byId(myStaffId())?.role==='doctor'?'可以查看班表、自己的請假，以及待你審核的加班。':byId(myStaffId())?.role==='assistant'?'可以查看班表、自己的請假與自己的薪資；開放換班時可以換自己的班。':'可以查看班表。'}如需修改，請洽診所管理者。</div>`;
   else if(mode==='local') b.innerHTML='<div class="banner">目前無法連到共用資料庫，資料只會存在這台裝置的瀏覽器裡。</div>';
   else b.innerHTML='';
-  faceNag(b);
+  faceNag(b);pushNag(b);
+  $('pushBtn').hidden=mode==='local'||!db||!myStaffId();if(pushSubState===null){pushSubState=undefined;pushCheck().then(()=>renderAll());}
   document.querySelectorAll('[data-w]').forEach(el=>el.disabled=!canWrite);
   // 沒有排班權限：定案按鈕直接隱藏（不只是停用）；其他排班按鈕在下方依分頁一起處理
   ['baselineBtn','baselineHint'].forEach(id=>$(id).style.display=canWrite?'':'none');
@@ -5778,6 +5881,7 @@ document.getElementById('weeks').addEventListener('click',e=>{
   const a=swapPick;
   dialog(`<h3>提出換班</h3><p>你的 <b>${swSlotTxt(a)}</b><br>⇄ ${esc(fullName(byId(t.id)))} 的 <b>${swSlotTxt(t)}</b></p><p>${esc(codeOf(t.id))} 同意後就會直接換班，你們會接手對方的崗位。</p>${dutySwapNote(a,t,true)}`,()=>{
     store.swapReq({id:uid('sw'),from:me,to:t.id,a,b:t,status:'pending',at:Date.now()});swapPick=null;
+    {const dn=dutySwapNote(a,t,false);pushSend({to:[t.id],title:'換班申請',body:`${codeOf(me)} 想用 ${swSlotTxt(a)} 換你的 ${swSlotTxt(t)}`+(dn?String.fromCharCode(10)+'工作安排會跟著換：'+dn:''),url:'/',tag:'swap'});}
     toast(`已向 ${codeOf(t.id)} 提出換班，等對方同意。`);
   },'送出換班申請');
 },true);
@@ -5821,8 +5925,10 @@ $('swapCard').addEventListener('click',e=>{
     dialog(`<h3>同意換班？</h3><p>${esc(codeOf(r.from))} 的 <b>${swSlotTxt(r.a)}</b><br>⇄ 你的 <b>${swSlotTxt(r.b)}</b></p><p>同意後馬上換班，你會接手對方的崗位。</p>${dutySwapNote(r.a,r.b,true)}`,()=>{
       let mv=null;try{mv=dutySwapCalc(r.a,r.b);}catch(e){console.warn('duty swap',e);}swapItems(r.a,r.b,true);if(mv)dutyWriteS(mv.out);const now=Date.now();store.swapReq(Object.assign({},r,{status:'accepted',doneAt:now}));
       store.logShift({id:uid('lg'),kind:'swap',at:now,from:r.from,to:r.to,who:[r.from,r.to],a:r.a,b:r.b,reqAt:r.at});
+      {const got=mv?[...new Set(mv.list.filter(z=>z.to===r.from).map(z=>`${md(parseYmd(z.date))} ${z.t.name}`))]:[];
+        pushSend({to:[r.from],title:'換班已同意',body:`${codeOf(r.to)} 同意了換班：你的 ${swSlotTxt(r.a)} ⇄ ${swSlotTxt(r.b)}`+(got.length?String.fromCharCode(10)+'工作改由你負責：'+got.join('、'):''),url:'/',tag:'swap'});}
     },'同意換班');return;}
-  const no=e.target.closest('[data-swno]');if(no){const r=swapReqs.find(x=>x.id===no.dataset.swno);if(!r||r.to!==me)return;store.swapReq(Object.assign({},r,{status:'rejected',doneAt:Date.now()}));toast('已拒絕換班。');return;}
+  const no=e.target.closest('[data-swno]');if(no){const r=swapReqs.find(x=>x.id===no.dataset.swno);if(!r||r.to!==me)return;store.swapReq(Object.assign({},r,{status:'rejected',doneAt:Date.now()}));pushSend({to:[r.from],title:'換班被拒絕',body:`${codeOf(r.to)} 拒絕了換班：你的 ${swSlotTxt(r.a)} ⇄ ${swSlotTxt(r.b)}`,url:'/',tag:'swap'});toast('已拒絕換班。');return;}
   const del=e.target.closest('[data-swdel]');if(del){const r=swapReqs.find(x=>x.id===del.dataset.swdel);if(!r||!(canWrite||r.from===me||r.to===me))return;store.delSwapReq(r.id);toast(r.status==='pending'?'已撤回換班申請。':'已刪除。');}
 });
 document.getElementById('weeks').addEventListener('click',e=>{const g=e.target.closest('.gap.why');if(!g||selectedId)return;e.stopPropagation();const [wk,ck,pi]=g.dataset.why.split('|');gapWhy(wk,ck,Number(pi));},true);
@@ -6515,6 +6621,10 @@ function dutyMaint(){
             const sc=z=>(vt?dutyVtTier(P,z,true)*1000:0)+(cntOf[t.id+'|'+z]||0)*10+(P.cnt[z]?0:5);const pick=cand.sort((p,q)=>sc(p)-sc(q))[0];
             nv=nv.map(v=>v===id?pick:v);cntOf[t.id+'|'+pick]=(cntOf[t.id+'|'+pick]||0)+1;cntOf[t.id+'|'+id]--;});
           if(JSON.stringify(nv)!==JSON.stringify(ids)){a[k]=nv;fix[k]={v:nv,o:(m.s&&m.s[k]&&m.s[k].o)||(m.a[k]||[]),at:now,why:'leave'};}});}}
+    { // 通知接手的人（同一件事只送一次，見 api/push 的 dedupe）
+      const today=ymd(new Date()),tk=Object.fromEntries(dutyTasks().map(t=>[t.id,t.name]));
+      Object.entries(fix).forEach(([k,x])=>{const [tid,d]=k.split('|'),date=ym+'-'+String(d).padStart(2,'0');if(date<today)return;
+        (x.v||[]).filter(id=>!(x.o||[]).includes(id)).forEach(id=>pushSend({to:[id],self:true,title:'工作安排改由你負責',body:`${md(parseYmd(date))}（${DAYS[(parseYmd(date).getDay()+6)%7]}）${tk[tid]||''}：原本 ${(x.o||[]).map(codeOf).join('、')} 請假`,url:'/',tag:'duty',dedupe:`dutyleave:${ym}:${k}:${id}`}));});}
     if(mgr){ // 管理者：s（含這次的請假改人）併進 a
       const S=Object.assign({},m.s||{},fix);if(!Object.keys(S).length)return;
       const h=Object.assign({},m.h||{});Object.entries(S).forEach(([k,x])=>{h[k]={o:(h[k]&&h[k].o)||x.o||[],why:x.why||'swap',at:x.at||now};});
@@ -6528,7 +6638,7 @@ $('dutyPubBtn').addEventListener('click',()=>{
   if(!pub&&!Object.keys(a).length){toast('這個月還沒有分配任何工作，請先分配再發布。','warn');return;}
   dialog(pub?`<h3>取消發布・${mi.label}工作安排</h3><p>取消後，排班管理以下的人就看不到這個月的工作安排，直到再次發布。</p>`
     :`<h3>發布・${mi.label}工作安排</h3><p>發布後所有人都看得到這個月的工作安排；之後的修改也會直接更新給大家看。</p>`,()=>{
-    dutySave(mi.ym,a,pub?{pub:false}:{pub:true,pubAt:Date.now(),pubBy:myDisplayName()}).then(()=>toast(pub?'已取消發布。':'已發布工作安排。')).catch(e=>{console.error(e);toast('儲存失敗：'+(e.code==='permission-denied'?'沒有權限':e.message),'warn');});
+    dutySave(mi.ym,a,pub?{pub:false}:{pub:true,pubAt:Date.now(),pubBy:myDisplayName()}).then(()=>{toast(pub?'已取消發布。':'已發布工作安排。');if(!pub)pushSend({to:'assistants',title:`${mi.label}工作安排已發布`,body:'打開系統看看你負責的工作。',url:'/',tag:'pub',dedupe:`dutypub:${mi.ym}:${Date.now()}`});}).catch(e=>{console.error(e);toast('儲存失敗：'+(e.code==='permission-denied'?'沒有權限':e.message),'warn');});
   },pub?'取消發布':'發布');
 });
 $('dutyAutoBtn').addEventListener('click',()=>{
@@ -7862,7 +7972,8 @@ $('baselineBtn').onclick=()=>{
   if(baselines[mi.ym])return; // 已定案：要修改原始班表請先「取消定案」
   dialog(`<h3>定案・${mi.label}</h3><p>${mi.label}原始班表將鎖定，並複製一份到「異動班表」；之後的排班修改都在異動班表進行。</p>`,()=>{
     const w={};mi.mondays.forEach(m=>{const wk=ymd(m);w[wk]=clone(weeks[wk]||{});});
-    store.baseline(mi.ym,{ym:mi.ym,at:Date.now(),by:myId||'',weeks:w});
+    const bat=Date.now();store.baseline(mi.ym,{ym:mi.ym,at:bat,by:myId||'',weeks:w});
+    pushSend({to:'all',title:`${mi.label}班表已發布`,body:'管理者已定案這個月的班表，打開系統看看你的班。',url:'/',tag:'pub',dedupe:`baseline:${mi.ym}:${bat}`});
     schedHist=[]; // 定案後從異動班表重新開始記錄
     prefs.schedView='live';savePrefs();selectedId=null;renderAll();
     toast(`已定案 ${mi.label} 班表，接下來請在「異動班表」修改。`);

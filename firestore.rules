@@ -364,6 +364,13 @@ service cloud.firestore {
       allow create: if canManage() || (signedIn() && mySid() in request.resource.data.who);
       allow update, delete: if canManage();
     }
+    // 手機推播：每台裝置的訂閱（pushSubs/{endpoint 雜湊}）；本人只能新增、更新、刪除自己的，伺服器（Vercel api/push、api/cron-daily）用管理金鑰讀取
+    // pushLog（避免重複送）只有伺服器能寫，前端不能讀寫
+    match /pushSubs/{id} {
+      allow read, delete: if signedIn() && resource.data.sid == mySid() && mySid() != '';
+      allow create, update: if canView() && mySid() != '' && request.resource.data.sid == mySid()
+        && request.resource.data.endpoint is string && request.resource.data.endpoint.size() < 1000;
+    }
     match /swapOpen/{ym}    { allow read: if canView(); allow write: if canManage(); }
     match /swapOpenWk/{wk}  { allow read: if canView(); allow write: if canManage(); }
     match /swapReqs/{id} {

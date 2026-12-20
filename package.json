@@ -2,8 +2,10 @@
   "name": "shinyhi-dental",
   "private": true,
   "type": "module",
-  "description": "新海美學牙醫診所網站；api/ 為 Vercel 伺服器函式（治療計劃單 AI 分析）",
+  "description": "新海美學牙醫診所網站；api/ 為 Vercel 伺服器函式（治療計劃單 AI 分析、手機推播）",
   "dependencies": {
-    "@anthropic-ai/sdk": "^1.10.0"
+    "@anthropic-ai/sdk": "^1.10.0",
+    "firebase-admin": "^12.7.0",
+    "web-push": "^3.6.7"
   }
 }
