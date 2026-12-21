@@ -677,6 +677,13 @@ table.duty-table tr.duty-c-orange td:not(.duty-off),table.duty-table tr.duty-c-o
 table.duty-table tr.duty-c-yellow td:not(.duty-off),table.duty-table tr.duty-c-yellow th.duty-name{background:color-mix(in srgb,#f5d020 32%,var(--panel));}
 table.duty-table td.duty-cell{font-weight:600; min-width:38px;}
 table.duty-table td.duty-ed{cursor:pointer;} table.duty-table td.duty-ed:hover{outline:2px solid var(--accent); outline-offset:-2px;}
+/* 今天那一欄：不同底色（排在各項目底色之後，蓋過項目底色） */
+table.duty-table th.duty-today,table.duty-table tr td.duty-today:not(.duty-off){background:color-mix(in srgb,#3bb273 26%,var(--panel));}
+table.duty-table td.duty-off.duty-today{background:color-mix(in srgb,#3bb273 18%,#808080 30%);}
+table.duty-table th.duty-today{color:var(--ink); box-shadow:inset 0 -3px 0 #2e9460;}
+.duty-today-key{background:color-mix(in srgb,#3bb273 26%,var(--panel)); padding:0 4px; border-radius:3px;}
+/* 請假、沒有被自動遞補的人 */
+.duty-lv{text-decoration:line-through; text-decoration-thickness:2px; text-decoration-color:#d04040; opacity:.75;}
 .duty-me{background:var(--accent); color:var(--accent-ink); border-radius:3px; padding:0 2px; font-weight:700;}
 .duty-pick{display:grid; grid-template-columns:repeat(auto-fill,minmax(120px,1fr)); gap:6px;}
 .duty-pk{text-align:left;} .duty-pk.sug{border:2px solid var(--ok);} .duty-pk.on{background:var(--accent); color:var(--accent-ink); border-color:var(--accent);}
@@ -1293,7 +1300,7 @@ body.gated .shell{display:none;}
           <div class="lv-title-row"><button type="button" class="small" id="dutyPrev" aria-label="上個月">◀</button><h2 id="dutyTitle" style="margin:0">工作安排</h2><button type="button" class="small" id="dutyNext" aria-label="下個月">▶</button>
             <button class="primary" id="dutyAutoBtn" style="margin-left:12px">自動分配</button><button id="dutyEditBtn">編輯項目</button><button id="dutyPubBtn">發布</button><button id="dutyExportBtn">匯出</button><span class="lv-range" id="dutyInfo"></span></div>
           <p class="hint" id="dutyPubNote" hidden style="margin:6px 0 0"></p>
-          <p class="desc">每天的清潔與開關機工作由誰負責。「自動分配」依班表分配<span class="mgr-only">，規則請看「排班表 ▾ <a href="#" data-gotab="dutyrules">工作安排規則</a>」</span>；點格子可以手動修改。灰色是休診日；<span class="duty-me">粗體底色</span>是你自己；<span class="duty-sw-key">綠框</span>是因換班或請假自動改的人（滑鼠移上去可看原本是誰）。</p>
+          <p class="desc">每天的清潔與開關機工作由誰負責。「自動分配」依班表分配<span class="mgr-only">，規則請看「排班表 ▾ <a href="#" data-gotab="dutyrules">工作安排規則</a>」</span>；點格子可以手動修改。灰色是休診日；<span class="duty-me">粗體底色</span>是你自己；<span class="duty-sw-key">綠框</span>是因換班或請假自動改的人（滑鼠移上去可看原本是誰）；<span class="duty-lv">劃線</span>是請假、沒有自動遞補的人；<span class="duty-today-key">綠底</span>是今天。</p>
           <div class="scroll-x"><table class="duty-table" id="dutyTable"></table></div>
         </div>
       </div>
@@ -6511,7 +6518,7 @@ function dutyAuto(all){
   dutySave(mi.ym,a,all?{_dropH:true}:null).then(()=>toast(`已自動分配 ${filled} 格${short?`（${short} 格當天沒有符合的助理，留空）`:''}${clash?`（${clash} 格當天人數不夠，要排不同人的項目只能排同一人）`:''}。`)).catch(e=>{console.error(e);toast('儲存失敗：'+(e.code==='permission-denied'?'沒有權限（只有排班管理以上可以修改，或安全規則尚未更新）':e.message),'warn');});
 }
 function renderDuty(mi){
-  const tasks=dutyTasks(),a=dutyBase(mi.ym),me=myStaffId(),ed=canWrite,SW=dutyGet(mi.ym).s||{},HI=dutyGet(mi.ym).h||{};
+  const tasks=dutyTasks(),a=dutyBase(mi.ym),me=myStaffId(),ed=canWrite,SW=dutyGet(mi.ym).s||{},HI=dutyGet(mi.ym).h||{},todayK=ymd(new Date());
   $('dutyTitle').textContent=`${mi.label} 工作安排`;
   $('dutyAutoBtn').hidden=$('dutyEditBtn').hidden=$('dutyPubBtn').hidden=!ed;
   const meta=dutyGet(mi.ym),pub=dutyPub(mi.ym);$('dutyInfo').textContent=meta.updatedAt?`最後修改：${meta.updatedBy||''} ${fmtAt(meta.updatedAt)}`:'';
@@ -6521,9 +6528,11 @@ function renderDuty(mi){
   // 還沒發布的月份：其他人只看到提示
   $('dutyExportBtn').hidden=!ed&&!pub; // 看得到工作安排的人都能匯出
   if(!ed&&!pub){$('dutyInfo').textContent='';$('dutyTable').innerHTML=`<tbody><tr><td class="att-mute" style="padding:12px">${mi.label}工作安排尚未發布，管理者發布後就能看到。</td></tr></tbody>`;return;}
-  const head=`<thead><tr><th colspan="2" class="duty-item">項目</th>${mi.dates.map(x=>`<th class="duty-d${dutyOff(x)?' duty-off':''}${x.dow===5?' duty-sat':''}">${x.d.getDate()}<small>${DAYS[x.dow]}</small></th>`).join('')}</tr></thead>`;
+  const head=`<thead><tr><th colspan="2" class="duty-item">項目</th>${mi.dates.map(x=>`<th class="duty-d${dutyOff(x)?' duty-off':''}${x.dow===5?' duty-sat':''}${x.key===todayK?' duty-today':''}"${x.key===todayK?' title="今天"':''}>${x.d.getDate()}<small>${DAYS[x.dow]}</small></th>`).join('')}</tr></thead>`;
   const swNote=k=>{const x=SW[k]||HI[k];if(!x)return '';const o=(x.o||[]).map(codeOf).join('、')||'—';return x.why==='leave'?`原本 ${o} 請假，自動改人`:x.why==='fill'?`原本 ${o}，當天不在早班，自動遞補`:`因換班改人（原本 ${o}）`;};
-  const cell=(t,x,ids,span,note)=>{const k=`${t.id}|${x.d.getDate()}`,sn=swNote(k);note=[note,sn].filter(Boolean).join('；');return `<td class="duty-cell${ed?' duty-ed':''}${SW[k]||HI[k]?' duty-sw':''}" data-duty="${esc(t.id)}|${x.d.getDate()}" data-date="${x.key}"${span>1?` colspan="${span}"`:''}${note?` title="${note}"`:''}>${ids.map(id=>`<span class="${id===me?'duty-me':''}">${esc(byId(id)?.code||'?')}</span>`).join('.')}</td>`;};
+  // 請假、而且沒有被自動遞補的人：代號劃線（開診前看早班、收診後看晚班、開診後看整天有沒有上）
+  const PP={},absent=(t,x,id)=>{if(!leaves.some(l=>l.staffId===id&&l.date===x.key))return false;const P=PP[x.key]||(PP[x.key]=dutyPeople(x)),g=t.g||'pre';return !(g==='pre'?P.pre:g==='post'?P.post:P.all).includes(id);};
+  const cell=(t,x,ids,span,note)=>{const k=`${t.id}|${x.d.getDate()}`,sn=swNote(k),lv=ids.filter(id=>absent(t,x,id));note=[note,sn,lv.length?lv.map(codeOf).join('、')+' 請假':''].filter(Boolean).join('；');const today=!(span>1)&&x.key===todayK;return `<td class="duty-cell${ed?' duty-ed':''}${SW[k]||HI[k]?' duty-sw':''}${today?' duty-today':''}" data-duty="${esc(t.id)}|${x.d.getDate()}" data-date="${x.key}"${span>1?` colspan="${span}"`:''}${note?` title="${note}"`:''}>${ids.map(id=>`<span class="${[id===me?'duty-me':'',lv.includes(id)?'duty-lv':''].filter(Boolean).join(' ')}">${esc(byId(id)?.code||'?')}</span>`).join('.')}</td>`;};
   // 每週 1 次的項目：同一週週一到週六合併成一格（週日休診時另外一格灰色）；格子裡是那一週負責的人
   const weekly=t=>{const pick=new Map(dutyDays(t,mi).map(x=>[x.wk,x]));let h='';const W=[];
     mi.dates.forEach(x=>{const last=W[W.length-1];if(x.dow===6&&dutyOff(x)){W.push({off:true,L:[x]});return;}if(last&&!last.off&&last.wk===x.wk)last.L.push(x);else W.push({wk:x.wk,L:[x]});});
@@ -6535,7 +6544,7 @@ function renderDuty(mi){
     return h;};
   const body=DUTY_GROUPS.map(([g,gl])=>{const L=tasks.filter(t=>(t.g||'pre')===g);if(!L.length)return '';
     return L.map((t,i)=>`<tr class="duty-row${t.color?' duty-c-'+t.color:''}${i===L.length-1?' duty-last':''}">${i?'':`<th rowspan="${L.length}" class="duty-grp"><span>${esc(gl)}</span></th>`}<th class="duty-name">${esc(t.name)}${t.freq||t.firstN>0?`<small>${[t.firstN>0?`月初 ${t.firstN} 天`:'',t.freq?`每週 ${t.freq} 次`:''].filter(Boolean).join('・')}</small>`:''}</th>`+
-      (t.freq===1?weekly(t):mi.dates.map(x=>dutyOff(x)?'<td class="duty-off"></td>':cell(t,x,a[t.id+'|'+x.d.getDate()]||[])).join(''))+'</tr>').join('');}).join('');
+      (t.freq===1?weekly(t):mi.dates.map(x=>dutyOff(x)?`<td class="duty-off${x.key===todayK?' duty-today':''}"></td>`:cell(t,x,a[t.id+'|'+x.d.getDate()]||[])).join(''))+'</tr>').join('');}).join('');
   $('dutyTable').innerHTML=head+'<tbody>'+(body||`<tr><td class="att-mute" colspan="${mi.dates.length+2}">還沒有工作項目${ed?'，按「編輯項目」新增':''}</td></tr>`)+'</tbody>';
 }
 // 工作安排規則頁（排班表 ▾ 工作安排規則）：依目前的工作項目即時產生
