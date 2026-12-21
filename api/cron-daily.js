@@ -6,7 +6,7 @@
 // 每次呼叫也檢查新的待核准項目（加班審核、耗材確認）並通知審核的醫師；每天早上（config/main.pushDocAt，預設 09:00）送待處理提醒（見 _lib/doctor.js）
 // 送「明天的班」之前先依連貫性調整明天的主櫃／副櫃（見 _lib/continuity.js），有調整就通知被調整的人和管理人員
 // 測試：&force=1&doc=1 立刻送早上的待處理提醒；&force=1 立刻送（不管時間、也不記錄今天已送），&sid=人員id 只送給那個人
-import { setupError, init, fs, once, sendTo, managerSids } from "./_lib/push.js";
+import { setupError, init, fs, once, sendTo, managerSids, logRef } from "./_lib/push.js";
 import { watchPending, morning } from "./_lib/doctor.js";
 import { planContinuity, applyContinuity } from "./_lib/continuity.js";
 
@@ -40,8 +40,11 @@ export default async function handler(req, res) {
   // 醫師：新的待核准項目（每次都檢查）、早上的待處理提醒（一天一次）
   if (!force) { try { ex.watch = await watchPending(db); } catch (e) { console.warn("watch", e); ex.watch = String(e.message || e); } }
   if (force && req.query.doc === "1") return res.json({ morning: await morning(db, req.query.sid) });
-  if (!force && cfg.pushDocOn !== false && hm >= docAt && (await once("morning:" + today))) {
-    try { ex.morning = await morning(db); } catch (e) { console.warn("morning", e); ex.morning = String(e.message || e); }
+  if (req.query.status === "1") { const s = await logRef("morning-result:" + (req.query.date || today)).get(); return res.json({ morning: s.exists ? s.data() : null }); }
+  // 早上的提醒：到時間後每次都檢查，沒送成功的人下一次再送，直到中午 12:00；全部完成就不再檢查
+  if (!force && cfg.pushDocOn !== false && hm >= docAt && hm < "12:00" && !(await logRef("morning:" + today).get()).exists) {
+    try { ex.morning = await morning(db, null, today); if (!ex.morning.left) await logRef("morning:" + today).set({ key: "morning:" + today, at: Date.now() }); }
+    catch (e) { console.warn("morning", e); ex.morning = String(e.message || e); }
   }
   if (!force) {
     if (cfg.pushDailyOn === false) return res.json({ skip: "已關閉每日提醒", ...ex });

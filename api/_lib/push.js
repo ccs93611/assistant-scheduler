@@ -42,6 +42,7 @@ export async function managerSids() {
 }
 
 // 同一件事只送一次（多個人的畫面同時觸發時避免重複）：pushLog/{雜湊} 已存在就不送
+export const logRef = key => fs().doc("pushLog/" + crypto.createHash("sha1").update(String(key)).digest("hex"));
 export async function once(key) {
   if (!key) return true;
   const id = crypto.createHash("sha1").update(String(key)).digest("hex");
@@ -50,7 +51,8 @@ export async function once(key) {
 }
 
 // 送給指定人員（staff id）所有登記過的裝置；裝置失效（404／410）就刪掉
-export async function sendTo(sids, payload) {
+// info（可省略）：回填 subs（找到幾台裝置）、err（送失敗的錯誤碼）
+export async function sendTo(sids, payload, info) {
   sids = [...new Set((sids || []).filter(Boolean))];
   if (!sids.length) return 0;
   const subs = [];
@@ -58,12 +60,14 @@ export async function sendTo(sids, payload) {
     const snap = await fs().collection("pushSubs").where("sid", "in", sids.slice(i, i + 30)).get();
     snap.docs.forEach(d => subs.push(d));
   }
+  if (info) { info.subs = subs.length; info.err = []; }
   const body = JSON.stringify(payload);
   let n = 0;
   await Promise.all(subs.map(async d => {
     const s = d.data();
     try { await webpush.sendNotification({ endpoint: s.endpoint, keys: s.keys }, body, { TTL: 86400 }); n++; }
-    catch (e) { if (e.statusCode === 404 || e.statusCode === 410) await d.ref.delete().catch(() => {}); else console.warn("push", e.statusCode, e.body); }
+    catch (e) { if (e.statusCode === 404 || e.statusCode === 410) await d.ref.delete().catch(() => {}); else console.warn("push", e.statusCode, e.body);
+      if (info) info.err.push(String(e.statusCode || e.code || e.message || e).slice(0, 80)); }
   }));
   return n;
 }
