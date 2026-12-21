@@ -2077,9 +2077,9 @@ function renderFcReqs(box,basePend,fcP,fcR){
   const role=cid==='dcReqCard'?'doctor':'assistant';
   const wb=e.target.closest('[data-rqwhen]');if(wb){reqWhen=wb.dataset.rqwhen;renderLeaveReqs(role);return;}
   // 家庭照顧假申請：核准、退回、全部核准、撤回／刪除
-  const fo=e.target.closest('[data-fcok]');if(fo&&canWrite){const r=fcReqs.find(x=>x.id===fo.dataset.fcok);if(r){store.reviewFc(r.id,true);toast(`已核准 ${codeOf(r.staffId)} ${r.date.slice(5).replace('-','/')} 的家庭照顧假申請。`);}return;}
+  const fo=e.target.closest('[data-fcok]');if(fo&&canWrite){const r=fcReqs.find(x=>x.id===fo.dataset.fcok);if(r){store.reviewFc(r.id,true);toast(`已核准 ${codeOf(r.staffId)} ${r.date.slice(5).replace('-','/')} 的家庭照顧假申請。`);fcGapAsk([r]);}return;}
   const fn=e.target.closest('[data-fcno]');if(fn&&canWrite){const r=fcReqs.find(x=>x.id===fn.dataset.fcno);if(r)dialog(`<h3>退回家庭照顧假申請</h3><p>${esc(fullName(byId(r.staffId)))} ${r.date.slice(5).replace('-','/')} ${r.start||''}–${r.end||''}</p><label class="lb" for="lrReason">退回原因（選填）</label><input id="lrReason" type="text" maxlength="100" style="width:100%">`,()=>{store.reviewFc(r.id,false,(document.getElementById('lrReason')?.value||'').trim());toast('已退回。');},'退回',true);return;}
-  if(e.target.closest('[data-fcall]')&&canWrite){const ps=fcReqs.filter(r=>r.status==='pending'&&byId(r.staffId)?.role==='assistant');dialog(`<h3>全部核准</h3><p>核准 ${ps.length} 筆待審核的家庭照顧假申請？</p>`,async()=>{for(const r of ps)await store.reviewFc(r.id,true);toast(`已核准 ${ps.length} 筆家庭照顧假申請。`);},'全部核准');return;}
+  if(e.target.closest('[data-fcall]')&&canWrite){const ps=fcReqs.filter(r=>r.status==='pending'&&byId(r.staffId)?.role==='assistant');dialog(`<h3>全部核准</h3><p>核准 ${ps.length} 筆待審核的家庭照顧假申請？</p>`,async()=>{for(const r of ps)await store.reviewFc(r.id,true);toast(`已核准 ${ps.length} 筆家庭照顧假申請。`);fcGapAsk(ps);},'全部核准');return;}
   const fw=e.target.closest('[data-fcwd]');if(fw&&!viewOnly()){const r=fcReqs.find(x=>x.id===fw.dataset.fcwd);if(r&&(canWrite||r.staffId===myStaffId())){store.delFcReq(r.id);toast(r.status==='pending'?'已撤回家庭照顧假申請。':'已刪除。');}return;}
   if(e.target.closest('[data-rqclear]')){reqFilter[role]={};renderLeaveReqs(role);return;}
   if(e.target.closest('[data-lrmonth]')&&canWrite){openMonthReview(role);return;}
@@ -2103,7 +2103,7 @@ function leaveGapAsk(rs){
     SHIFTS.filter(sh=>(r.shifts||[]).includes(sh.id)).forEach(sh=>{const ck=dow+'_'+sh.id,pi=getCell(wk,ck).findIndex(a=>a.includes(r.staffId));if(pi>=0)hits.push({id:r.staffId,wk,ck,pi,date:r.date,d,dow,sh});});});
   if(!hits.length)return;
   const li=hits.map(h=>`<li>${md(h.d)}（${DAYS[h.dow]}）${esc(h.sh.name)}・${esc(POS[h.pi].label)}：${esc(fullName(byId(h.id)))}</li>`).join('');
-  setTimeout(()=>dialog(`<h3>要在班表新增缺口嗎？</h3><p>這是後請，請假的人已經排在班表上：</p><ul>${li}</ul><p class="hint">新增缺口會在同一個崗位多一個待補的缺口（異動班表），方便找人補班；原本的助理保留，以斜線劃掉表示請假。</p>`,()=>{
+  setTimeout(()=>dialog(`<h3>要在班表新增缺口嗎？</h3><p>這是定案後才請的假，請假的人已經排在班表上：</p><ul>${li}</ul><p class="hint">新增缺口會在同一個崗位多一個待補的缺口（異動班表），方便找人補班；原本的助理保留，以斜線劃掉表示請假。</p>`,()=>{
     const P={};
     hits.forEach(h=>{const p=P[h.wk]=P[h.wk]||{},id=h.id;
       const a=p[h.ck]||getCell(h.wk,h.ck),pi=a.findIndex(z=>z.includes(id));if(pi<0)return;
@@ -2117,6 +2117,15 @@ function leaveGapDiff(before){
   const had=(sid,date)=>new Set(before.filter(l=>l.staffId===sid&&l.date===date&&whenOf(l)==='after').flatMap(l=>l.shifts||[]));
   const rs=leaves.filter(l=>whenOf(l)==='after'&&!needReview(l.staffId)).map(l=>{const h=had(l.staffId,l.date);return {staffId:l.staffId,date:l.date,when:'after',shifts:(l.shifts||[]).filter(s=>!h.has(s))};}).filter(r=>r.shifts.length);
   leaveGapAsk(rs);
+}
+// 家庭照顧假：班表定案後才請（登記／送出申請時當月已定案），而且請滿一整個診（時間段涵蓋那一班整段看診時間）時，一樣詢問要不要新增缺口
+function fcFullShifts(f){
+  if(f.start&&f.end)return SHIFTS.filter(sh=>{const [a,b]=sh.time.split('-').map(hm);return hm(f.start)<=a&&hm(f.end)>=b;}).map(s=>s.id);
+  return f.shift?[f.shift]:[];
+}
+function fcGapAsk(fs){
+  const post=f=>{const b=baselines[f.date.slice(0,7)];const t=f.reqAt||f.createdAt;return !!b&&!(b.at&&t&&t<b.at);};
+  leaveGapAsk(fs.filter(f=>f.kind!=='cancel'&&post(f)).map(f=>({staffId:f.staffId,date:f.date,when:'after',shifts:fcFullShifts(f)})).filter(r=>r.shifts.length));
 }
 // 退回一筆申請；須連續的假同一段整段一起退回
 function reqReject(r){
@@ -8603,7 +8612,8 @@ $('fcForm').addEventListener('submit',e=>{
   if(c.mid){const sh=SHIFTS.find(x=>x.id===$('fcShift').value);if(!sh||$('fcEnd').value!==sh.time.split('-')[1]){toast('中途請到當診結束時，結束時間需為當診結束時間。','warn');return;}}
   {const clash=fcVsLeave(sid,date,{start:$('fcStart').value,end:$('fcEnd').value,shift:$('fcShift').value||null});if(clash){toast(clash,'warn');return;}}
   const apply=()=>{
-    store.fc({id:uid('f'),staffId:sid,date,shift:$('fcShift').value||null,start:$('fcStart').value,end:$('fcEnd').value,hours:c.hours,...(c.mid?{mid:true}:{}),note:$('fcNote').value.trim(),createdAt:Date.now()});
+    const rec={id:uid('f'),staffId:sid,date,shift:$('fcShift').value||null,start:$('fcStart').value,end:$('fcEnd').value,hours:c.hours,...(c.mid?{mid:true}:{}),note:$('fcNote').value.trim(),createdAt:Date.now()};
+    store.fc(rec);if(!needReview(sid))fcGapAsk([rec]); // 管理人員直接登記：定案後請滿一整診就詢問要不要新增缺口
     $('fcNote').value='';toast(needReview(sid)?`已送出 ${codeOf(sid)} 家庭照顧假 ${c.hours} 小時的申請，等待管理者審核。`:`已登記 ${codeOf(sid)} 家庭照顧假 ${c.hours} 小時。`);
     setTimeout(()=>askProof(sid,date,'家庭照顧假'),0);
   };
