@@ -9333,6 +9333,8 @@ function loadLib(src){return libs[src]||(libs[src]=new Promise((res,rej)=>{const
 const H2C='https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js';
 const JSPDF='https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js';
 // 把本月班表複製到畫面外的白底區塊（固定寬度、不橫向捲動），再逐週截圖
+// html2canvas 不支援 CSS zoom：頁面有縮放（右上角縮小／放大）時，截圖期間先恢復 100%，不然文字位置會錯開、疊在一起
+async function noZoom(fn){const el=document.documentElement,z=el.style.zoom;if(z)el.style.zoom='';try{return await fn();}finally{if(z)el.style.zoom=z;}}
 async function scheduleCanvases(){
   await loadLib(H2C);
   const mi=monthInfo();
@@ -9367,7 +9369,7 @@ async function exportImage(kind){
   const mi=monthInfo();const name=`班表_${mi.ym}.${kind}`;
   toast(kind==='pdf'?'正在產生 PDF…':'正在產生圖片…');
   try{
-    const page=a4Page(await scheduleCanvases());
+    const page=a4Page(await noZoom(scheduleCanvases));
     if(kind==='jpg'){
       page.toBlob(b=>{const u=URL.createObjectURL(b);saveBlobUrl(u,name);setTimeout(()=>URL.revokeObjectURL(u),10000);toast('已匯出 JPG 圖檔（A4 橫式）。');},'image/jpeg',0.92);
     }else{
@@ -9399,7 +9401,7 @@ async function exportDuty(kind){
     box.querySelectorAll('.duty-ed').forEach(x=>x.classList.remove('duty-ed'));
     document.body.appendChild(box);
     if(document.fonts&&document.fonts.ready)await document.fonts.ready;
-    const page=a4Page([await html2canvas(box,{scale:2,backgroundColor:'#ffffff',logging:false})]);
+    const page=a4Page([await noZoom(()=>html2canvas(box,{scale:2,backgroundColor:'#ffffff',logging:false}))]);
     if(kind==='jpg'){
       page.toBlob(b=>{const u=URL.createObjectURL(b);saveBlobUrl(u,name);setTimeout(()=>URL.revokeObjectURL(u),10000);toast('已匯出 JPG 圖檔（A4 橫式）。');},'image/jpeg',0.92);
     }else{
