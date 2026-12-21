@@ -1305,7 +1305,7 @@ body.gated .shell{display:none;}
           <p class="desc">「工作安排」自動分配與手動修改時依照的規則，會跟著「編輯項目」的設定即時更新。</p>
           <p class="desc"><b>開診後的工作</b>：「值班」（名稱含值班）優先給當天上午班＋晚班（或全天）的人，但整月次數仍盡量人人平均；其他開診後的工作（例如 Call 回診）優先給當天流動人數最多的那一班裡的流動。</p>
           <p class="desc"><b>換班時自動跟著換</b>（助理同意換班申請時）：開診前、收診後的每日工作，換走那天原負責人不再是當天第一班（開診前）／最後一班（收診後）、接手的人變成是，就改由接手的人負責；每週 1 次的工作，開診前看早診、收診後看晚診，原負責人換走的是這一週最後一個早診（晚診）時，整週的這項工作改由接手的人負責；開診後的工作（含值班、Call 回診），換走的是原負責人那天的午班，就由接手午班的人負責；換走的是別班、但換完那天整天沒班，也由接手的人負責。提出換班與同意換班時，畫面會列出哪些工作會交到誰手上。管理者在班表上手動調整不會自動跟著換。</p>
-          <p class="desc"><b>請假時自動改人</b>：值班的原負責人請假、那天午班和晚班都沒上，改給其他上早＋午班（或全天）的人；其他開診後的工作（Call 回診）的原負責人請假、那天整天沒上，改給當天流動人數最多那一班的流動。同一項目本月次數少的優先；找不到人時維持原本的人。自動改人的格子以綠框標示（滑鼠移上去可看原本是誰）；不需要管理者開著系統，任何人打開系統時都會自動檢查。</p>
+          <p class="desc"><b>請假時自動改人</b>：值班的原負責人請假、那天午班和晚班都沒上，改給其他上早＋午班（或全天）的人；其他開診後的工作（Call 回診）的原負責人請假、那天整天沒上，改給當天流動人數最多那一班的流動。「二樓整理」的原負責人請假、那天午班和晚班都沒上（工作安排已發布後），改給當天晚班二樓整理次數最少的人，不限時間（當天才請假也會改）；請假但午班或晚班還有上，維持由他負責。同一項目本月次數少的優先；找不到人時維持原本的人。自動改人的格子以綠框標示（滑鼠移上去可看原本是誰）；不需要管理者開著系統，任何人打開系統時都會自動檢查。</p>
           <div class="rules-doc" id="dutyRulesDoc"></div>
         </div>
       </div>
@@ -6466,6 +6466,7 @@ function dutyPeople(x){
 const dutyIsVt=t=>/值班/.test(t.name||'');
 // 新人：教育中，或列在「不參與自動排班」的主櫃或跟診；「倒垃圾」不排兩個新人一起
 const isNewbie=id=>isTraining(id)||exclOnly(0,id)||exclOnly(FOLLOW,id);
+const dutyIs2F=t=>t.id==='dt14'||/二樓整理/.test(t.name||''); // 二樓整理：請假且午晚班都沒上時從晚班遞補（見 dutyMaint）
 const dutyNoTwoNew=t=>t.id==='dt3'||/倒垃圾/.test(t.name||'');
 const dutyFloPick=P=>{let best=null;SHIFTS.forEach(S=>{const L=P.flo[S.id];if(L.length&&(!best||L.length>best.length))best=L;});return best||[];};
 const dutyVtTier=(P,id,leave)=>{const h=S=>P.sh[S].includes(id);return leave?(h('day')&&h('eve')?0:h('eve')||h('night')?1:2):(h('eve')&&h('night')?0:h('eve')||h('night')?1:2);};
@@ -6738,6 +6739,20 @@ function dutyMaint(){
           ids.filter(id=>!keep.includes(id)).forEach(id=>{cnt[t.id+'|'+id]--;});
           const o=(m.s&&m.s[k]&&m.s[k].o)||(m.a[k]||[]),lv=ids.some(id=>!keep.includes(id)&&leaves.some(l=>l.staffId===id&&l.date===key));
           a[k]=nv;fix[k]={v:nv,o,at:now,why:lv?'leave':'fill'};});}}
+    // 二樓整理遞補（工作安排已發布）：排的人請假、當天午班和晚班都沒上時，從當天晚班（晚班休診時用最後一班）的助理裡，
+    // 挑這個月二樓整理次數最少的人補上；不限時間（當天才請假也補）；請假但午班或晚班還有上的，維持由他負責
+    const up2=dutyTasks().filter(dutyIs2F);
+    if(up2.length&&canS&&dutyPub(ym)){const [y,mo]=ym.split('-').map(Number),n=new Date(y,mo,0).getDate(),cnt={},todayK=ymd(new Date());
+      Object.entries(a).forEach(([k,ids])=>(ids||[]).forEach(id=>{const t=k.split('|')[0];cnt[t+'|'+id]=(cnt[t+'|'+id]||0)+1;}));
+      for(let d=1;d<=n;d++){const key=ym+'-'+String(d).padStart(2,'0');if(key<todayK)continue;const x=dutyX(key);if(dutyOff(x))continue;let P=null;
+        up2.forEach(t=>{const k=t.id+'|'+d,ids=a[k]||[];if(!ids.length)return;P=P||dutyPeople(x);
+          const out=ids.filter(id=>leaves.some(l=>l.staffId===id&&l.date===key)&&!P.sh.eve.includes(id)&&!P.sh.night.includes(id));if(!out.length)return;
+          const eve=P.sh.night.length?P.sh.night:P.post;let nv=ids.slice();
+          out.forEach(id=>{const cand=eve.filter(z=>!nv.includes(z));if(!cand.length)return;
+            const pick=cand.sort((p,q)=>(cnt[t.id+'|'+p]||0)-(cnt[t.id+'|'+q]||0)||(P.cnt[q]||0)-(P.cnt[p]||0))[0];
+            nv=nv.map(v=>v===id?pick:v);cnt[t.id+'|'+pick]=(cnt[t.id+'|'+pick]||0)+1;cnt[t.id+'|'+id]--;});
+          if(JSON.stringify(nv)===JSON.stringify(ids))return;
+          a[k]=nv;fix[k]={v:nv,o:(m.s&&m.s[k]&&m.s[k].o)||(m.a[k]||[]),at:now,why:'leave'};});}}
     { // 通知接手的人（同一件事只送一次，見 api/push 的 dedupe）
       const today=ymd(new Date()),tk=Object.fromEntries(dutyTasks().map(t=>[t.id,t.name]));
       Object.entries(fix).forEach(([k,x])=>{const [tid,d]=k.split('|'),date=ym+'-'+String(d).padStart(2,'0');if(date<today)return;
