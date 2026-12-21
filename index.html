@@ -23,6 +23,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="js/read-counter.js"></script>
 <script src="js/device-modal.js"></script>
+<script type="module">import { planContinuity } from "./js/continuity.js"; window.planContinuity = planContinuity; // 連貫性調整（和晚上 10 點的自動調整共用）</script>
 <script>
 // Firebase 專案設定（Firebase 主控台 → 專案設定 → 你的應用程式）。設為 null 時改用本機 localStorage 模式。
 window.FIREBASE_CONFIG = {
@@ -4990,7 +4991,7 @@ function renderRulesDoc(){
       <li>條件都一樣時用固定規則決定，同樣資料每次排出的結果相同。</li>
     </ol>
     <h3>四、排完後的檢驗</h3>
-    <ul><li>同一班裡，如果流動的助理當天其他班也跟著同一位醫師，就和目前的跟診助理對調，讓跟診更連貫（前提是雙方都沒被排除在該崗位）。</li><li>同一班裡，如果流動的助理當天其他班擔任主櫃，就和目前的主櫃助理對調，讓主櫃更連貫（前提同上）。</li><li>跟診優先於主櫃：先檢查跟診，再檢查主櫃，最後再檢查一次跟診；兩者衝突時以跟診連貫為準。</li><li>最後檢查全天班醫師：若醫師早、午、晚都有跟診，但跟診助理不是同一人，而當天有全天班助理在流動，就讓這位助理整天跟這位醫師，原本的跟診助理改到流動。</li><li>接著檢查主櫃：若當天早、午、晚的主櫃不是同一人，而當天有全天班助理在流動，就讓這位助理整天擔任主櫃，原本的主櫃改到流動。</li><li>若主櫃早午不同人、午晚也不同人，就找流動的助理互換，至少讓早午或午晚的主櫃是同一人（找換動最少的方式）。</li><li>最後再次檢查跟診：醫師當天的跟診助理若不連貫，就從流動、副櫃或主櫃找一位助理互換，讓這位醫師盡量整天（至少連續兩班）由同一人跟診；被換下的跟診助理改到對方原本的崗位。</li><li>最後，若某班流動缺人而副櫃有人，就把副櫃的助理調到流動（被排除在流動的人不調）。</li></ul>
+    <ul><li>同一班裡，如果流動的助理當天其他班也跟著同一位醫師，就和目前的跟診助理對調，讓跟診更連貫（前提是雙方都沒被排除在該崗位）。</li><li>同一班裡，如果流動的助理當天其他班擔任主櫃，就和目前的主櫃助理對調，讓主櫃更連貫（前提同上）。</li><li>跟診優先於主櫃：先檢查跟診，再檢查主櫃，最後再檢查一次跟診；兩者衝突時以跟診連貫為準。</li><li>最後檢查全天班醫師：若醫師早、午、晚都有跟診，但跟診助理不是同一人，而當天有全天班助理在流動，就讓這位助理整天跟這位醫師，原本的跟診助理改到流動。</li><li>接著檢查主櫃：若當天早、午、晚的主櫃不是同一人，而當天有全天班助理在流動，就讓這位助理整天擔任主櫃，原本的主櫃改到流動。</li><li>若主櫃早午不同人、午晚也不同人，就找流動的助理互換，至少讓早午或午晚的主櫃是同一人（找換動最少的方式）。</li><li>最後再次檢查跟診：醫師當天的跟診助理若不連貫，就從流動、副櫃或主櫃找一位助理互換，讓這位醫師盡量整天（至少連續兩班）由同一人跟診；被換下的跟診助理改到對方原本的崗位。</li><li>若某班流動缺人而副櫃有人，就把副櫃的助理調到流動（被排除在流動的人不調）。</li><li>最後，用和「五、前一天晚上的連貫性調整」完全相同的邏輯，每天早、午、晚三班一起看，找整天最連貫的排法再調整一次（跟診 ＞ 主櫃 ＞ 副櫃 ＞ 流動）。</li></ul>
     <h3>五、前一天晚上的連貫性調整 <span class="pill">自動</span></h3>
     <ul><li>已定案的月份，每天晚上送「明天的班」通知之前，系統會檢查明天<b>早班、午班、晚班</b>是否連貫：三班一起看，找出整天最連貫的排法（例如全天班的助理整天跟同一位醫師、另一位全天班的助理整天坐主櫃），必要時只在同一班的助理之間互換主櫃、副櫃、跟診、流動（不增減人）。</li><li>連貫性優先順序：<b>跟診 ＞ 主櫃 ＞ 副櫃 ＞ 流動</b>；<b>健保不動</b>。</li><li>跟診：同一位醫師相鄰兩班盡量由同一位助理跟診。</li><li>主櫃、副櫃：前後班坐這個崗位的人繼續坐；不然給前後班也在的人，只上這一班的人改去流動。</li><li>請假空出來的主櫃、副櫃，或跟診助理都請假的醫師，可以由同一班的人移過去補（跟診 ＞ 主櫃 ＞ 副櫃；這個崗位已經開了缺口就不補）。</li><li>流動：前後班在流動的人盡量繼續流動。</li><li>以上都一樣時，盡量維持原本的位置（越少變動越好），再讓當天上越多班的人坐櫃台（例如全天班的人優先坐主櫃）。</li><li>被排除在該崗位的人不排上去；請假、教育中、有教育配對的人和缺口留在原位。定案後，排在班表上的助理如果有預請（排休等）的假，視為決定來上班，不算請假；只有後請的假才算。原本的安排已經符合時不會改；有調整時通知被調整的人和管理人員。</li></ul>`;
 }
@@ -5816,6 +5817,20 @@ function autoSchedule(fillOnly){
     if(changed)cks.forEach((ck,i)=>{work[wk][ck]=cells[i];});
   });
 
+  // ---- 最後：依連貫性調整（和前一天晚上 10 點的自動調整同一套邏輯，見 js/continuity.js）----
+  // 每天早、午、晚三班一起看，找整天最連貫的排法（跟診 > 主櫃 > 副櫃 > 流動），只在同一班的助理之間互換位置
+  let contDays=0,contMoves=0;
+  if(window.planContinuity){
+    const stMap=Object.fromEntries(staff.map(x=>[x.id,x]));
+    const cfgC={autoExclude:cfg.autoExclude||{},training:cfg.training||[]};
+    mi.dates.forEach(({wk,dow,key})=>{
+      if(!work[wk])return;
+      try{
+        const ch=window.planContinuity({cells:work[wk],dow,staff:stMap,onLeave:(id,sh)=>onLeave(id,key,sh),cfg:cfgC});
+        if(ch.length){contDays++;contMoves+=new Set(ch.flatMap(x=>x.moves.map(m=>m.id))).size;}
+      }catch(e){console.warn('continuity',key,e);}
+    });
+  }
   lastUndo=before;
   Object.entries(work).forEach(([wk,cells])=>store.week(wk,cells));
   // 結果以彈窗呈現：排了什麼、做了哪些調整、需要注意的地方；「復原」可還原
@@ -5829,7 +5844,8 @@ function autoSchedule(fillOnly){
     docKeep?`${docKeep} 組跟診助理互換醫師，讓同一位助理同一天盡量跟同一位醫師`:'',
     subToFlow?`${subToFlow} 位副櫃助理調到缺人的流動`:'',
     ratioSwaps?`${ratioSwaps} 組跟診和其他位置的助理互換，讓每個人的跟診比例更接近`:'',
-    posKeep?`${posKeep} 組助理互換位置，讓同一位助理同一天盡量待在同一個位置`:''].filter(Boolean);
+    posKeep?`${posKeep} 組助理互換位置，讓同一位助理同一天盡量待在同一個位置`:'',
+    contDays?`最後依連貫性調整 ${contDays} 天（早、午、晚三班一起看，共移動 ${contMoves} 人次）`:''].filter(Boolean);
   const warns=[shortage?`還有 ${shortage} 個缺口找不到符合規則的人員`:'',
     forcedDays.length?`為了每天至少一班而超過合理工時：${forcedDays.slice(0,6).join('、')}${forcedDays.length>6?` 等 ${forcedDays.length} 天`:''}`:'',
     missDay.length?`無法排入當天任何一班：${missDay.slice(0,8).join('、')}${missDay.length>8?` 等 ${missDay.length} 天`:''}`:'',
