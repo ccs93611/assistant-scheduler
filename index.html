@@ -2112,6 +2112,12 @@ function leaveGapAsk(rs){
     toast(`已新增 ${hits.length} 個缺口。`);
   },'新增缺口',false,'不用'),0);
 }
+// 管理人員直接登記（不用審核）的後請：和登記前比較，新增的班次已排在班表上時一樣詢問要不要新增缺口
+function leaveGapDiff(before){
+  const had=(sid,date)=>new Set(before.filter(l=>l.staffId===sid&&l.date===date&&whenOf(l)==='after').flatMap(l=>l.shifts||[]));
+  const rs=leaves.filter(l=>whenOf(l)==='after'&&!needReview(l.staffId)).map(l=>{const h=had(l.staffId,l.date);return {staffId:l.staffId,date:l.date,when:'after',shifts:(l.shifts||[]).filter(s=>!h.has(s))};}).filter(r=>r.shifts.length);
+  leaveGapAsk(rs);
+}
 // 退回一筆申請；須連續的假同一段整段一起退回
 function reqReject(r){
     if(contLeave(r)&&reqSiblings(r).length){const all=[r,...reqSiblings(r)];
@@ -8373,6 +8379,7 @@ document.querySelectorAll('.leave-form').forEach(form=>form.addEventListener('su
   const mergedOf=key=>{const dup=leaves.find(l=>l.staffId===sid&&l.date===key);return SHIFTS.map(s=>s.id).filter(s=>shifts.includes(s)||(dup?.shifts||[]).includes(s));};
   const chk=role==='assistant'?leaveLimitIssues(sid,dates.map(date=>({date,type,shifts:mergedOf(date),when:form.dataset.when||'before'}))):{over:[],info:[],consent:[]};
   const apply=()=>{
+    const before=leaves.slice();
     dates.forEach(key=>{
       const dup=leaves.find(l=>l.staffId===sid&&l.date===key);
       if(dup&&!needReview(sid))store.delLeave(dup.id);
@@ -8387,6 +8394,7 @@ document.querySelectorAll('.leave-form').forEach(form=>form.addEventListener('su
     toast(`${needReview(sid)?'已送出申請':'已登記'} ${codeOf(sid)} ${dates.length} 天${word}${needReview(sid)?'，等待管理者審核':''}${skip?`（已略過 ${skip}）`:''}。${shifts.length<SHIFTS.length&&role==='assistant'&&(form.dataset.when||'before')==='before'?'預請以日為單位，已登記為全天。':''}${chk.info.join('')}`);
     // 需要檢附證明的假別：送出後直接詢問要不要現在上傳
     if(pfAct)setTimeout(()=>askProof(sid,dates[0],type),0);
+    if(!lvDraft)leaveGapDiff(before); // 整月排假視窗裡的登記，等按「登記」時再一起詢問
   };
   const go=chk.consent?.length?()=>dialog(`<h3>需經公司同意</h3><p>${chk.consent.map(esc).join('<br>')}</p><p>婚假須於結婚登記日前 10 日起、3 個月內請畢；經公司同意可延至 1 年內。確定要登記嗎？</p>`,apply,needReview(sid)?'送出申請':'仍要登記'):apply;
   if(!chk.over.length)return go();
@@ -8418,7 +8426,7 @@ function openMonthLeave(when,role='assistant'){
   const q=s=>ov.querySelector(s);
   lvDraftStart();
   const close=()=>{ov.remove();document.removeEventListener('keydown',onKey);monthLeavePaint=null;renderAll();};
-  const save=async()=>{const n=lvDraft?.ops.length||0;close();await lvDraftCommit();renderAll();
+  const save=async()=>{const n=lvDraft?.ops.length||0,before=lvDraft?.snap.leaves||[];close();await lvDraftCommit();renderAll();if(n)leaveGapDiff(before);
     toast(n?(activeStaff(role).some(s=>needReview(s.id)&&(canWrite||s.id===myStaffId()))&&!canWrite?`已送出${word}申請，等待管理者審核。`:`已登記整月排${doc?'休':'假'}的變更。`):'沒有變更。');};
   const cancel=()=>{const n=lvDraft?.ops.length||0;const go=()=>{lvDraftCancel();close();if(n)toast('已取消，這次的變更都沒有儲存。');};
     if(!n){go();return;}dialog(`<h3>放棄這次的變更？</h3><p>這個視窗裡還有尚未登記的變更，取消後都不會儲存${doc?'':'或送出'}。</p>`,()=>setTimeout(go,0),'放棄變更',true);};
