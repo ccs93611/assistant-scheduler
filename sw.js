@@ -7,7 +7,7 @@ self.addEventListener('push', e => {
   e.waitUntil(self.registration.showNotification(d.title || '新海美學牙醫診所', {
     body: d.body || '',
     icon: '/icons/icon-512.png',
-    badge: '/icons/icon-512.png',
+    badge: '/icons/badge-192.png', // Android 狀態列小圖示：透明背景的單色牙齒剪影（只看不透明的形狀）
     tag: d.tag || undefined,
     renotify: !!d.tag,
     data: { url: d.url || '/' },
