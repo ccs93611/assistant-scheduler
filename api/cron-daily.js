@@ -2,9 +2,9 @@
 //   https://shinyhi-dental.vercel.app/api/cron-daily?key=<CRON_SECRET>
 // 到了排班系統設定的時間（config/main.pushDailyAt，預設 22:00，台灣時間）才送，一天只送一次；pushDailyOn === false 時不送
 // 只提醒已經定案（有原始班表 baselines/{YYYY-MM}）的月份；工作安排只在已發布時列出
-// 同時送「明天摘要」給管理人員：明天誰請假、哪幾診有缺口、還有幾件請假申請待審（明天有人請假才送；不管有沒有定案）
+// 同時送「明天摘要」給管理人員：明天誰請假（後請、預請、醫師休假分開列）、哪幾診有缺口、還有幾件請假申請待審（明天有人請假才送；不管有沒有定案）
 // 每次呼叫也檢查新的待核准項目（加班審核、耗材確認）並通知審核的醫師；每天早上（config/main.pushDocAt，預設 09:00）送待處理提醒（見 _lib/doctor.js）
-// 送「明天的班」之前先依連貫性調整明天的主櫃／副櫃（見 _lib/continuity.js），有調整就通知被調整的人和管理人員
+// 送「明天的班」之前先依連貫性調整明天的崗位（見 _lib/continuity.js），有調整就通知被調整的人和管理人員
 // 測試：&force=1&doc=1 立刻送早上的待處理提醒；&force=1 立刻送（不管時間、也不記錄今天已送），&sid=人員id 只送給那個人
 import { setupError, init, fs, once, sendTo, managerSids, logRef } from "./_lib/push.js";
 import { watchPending, morning } from "./_lib/doctor.js";
@@ -63,21 +63,31 @@ export default async function handler(req, res) {
   const staff = Object.fromEntries(staffSnap.docs.map(d => [d.id, d.data()]));
   const code = id => (staff[id] && (staff[id].code || staff[id].name)) || "?";
   // 管理人員的明天摘要
+  // 請假是否算數：定案後，助理預請（排休等）的假不算——預請只是定案前不排這個人，定案後仍排在班表上就是決定來上班；後請、醫師的假照算
+  const inCells = (id, sh) => { const c = cells[`${dow}_${sh}`]; return Array.isArray(c) && c.some(p => Array.isArray(p) && p.includes(id)); };
+  const lvCounts = (l, sh) => l.status !== "pending" && l.status !== "rejected" && (l.shifts || []).includes(sh)
+    && !(base.exists && l.when !== "after" && staff[l.staffId] && staff[l.staffId].role === "assistant" && inCells(l.staffId, sh));
   let digest = 0;
   {
-    const lv = {};
-    lvSnap.docs.forEach(d => { const l = d.data(); if (l.status === "pending" || l.status === "rejected" || !l.staffId) return; const x = lv[l.staffId] || (lv[l.staffId] = { sh: new Set(), type: l.type || "" }); (l.shifts || []).forEach(s => x.sh.add(s)); });
-    const lvTxt = Object.entries(lv).map(([id, x]) => `${code(id)} ${x.sh.size >= 3 ? "全天" : SHIFTS.filter(([s]) => x.sh.has(s)).map(([, n]) => n[0]).join("")}${x.type ? "（" + x.type + "）" : ""}`);
+    // 請假分成三組列出：助理預請、助理後請、醫師休假（同一人同一組的多筆合併）
+    const lv = { before: {}, after: {}, doc: {} };
+    lvSnap.docs.forEach(d => {
+      const l = d.data(); if (l.status === "pending" || l.status === "rejected" || !l.staffId) return;
+      const g = staff[l.staffId] && staff[l.staffId].role === "doctor" ? lv.doc : l.when === "after" ? lv.after : lv.before;
+      const x = g[l.staffId] || (g[l.staffId] = { sh: new Set(), type: l.type || "" }); (l.shifts || []).forEach(s => x.sh.add(s));
+    });
+    const lvTxt = g => Object.entries(g).map(([id, x]) => `${code(id)} ${x.sh.size >= 3 ? "全天" : SHIFTS.filter(([s]) => x.sh.has(s)).map(([, n]) => n[0]).join("")}${x.type ? "（" + x.type + "）" : ""}`).join("、");
+    const lvLines = [["後請", lv.after], ["預請", lv.before], ["醫師休假", lv.doc]].filter(([, g]) => Object.keys(g).length).map(([t, g]) => `${t}：${lvTxt(g)}`);
     const gaps = [];
     SHIFTS.forEach(([sh, nm]) => { const c = cells[`${dow}_${sh}`]; if (Array.isArray(c)) c.forEach((p, pi) => { const n = Array.isArray(p) ? p.filter(x => x === "_gap").length : 0; if (n) gaps.push(`${nm} ${POS[pi] || ""}${n > 1 ? " ×" + n : ""}`); }); });
     const pend = pendLv.size + pendFc.size;
-    const body = ["請假：" + lvTxt.join("、"), gaps.length ? "缺口：" + gaps.join("、") : "", pend ? `待審核的請假申請：${pend} 件` : ""].filter(Boolean).join("\n");
+    const body = [pend ? `待審核的請假申請：${pend} 件` : "", ...lvLines, gaps.length ? "缺口：" + gaps.join("、") : ""].filter(Boolean).join("\n");
     const to = req.query.sid ? mgrs.filter(s => s === req.query.sid) : mgrs;
-    if (to.length && lvTxt.length) digest = await sendTo(to, { title: `${label}摘要`, body, url: "/", tag: "digest" });
+    if (to.length && lvLines.length) digest = await sendTo(to, { title: `${label}摘要`, body, url: "/", tag: "digest" });
   }
   if (!base.exists) return res.json({ skip: `${ym} 還沒定案`, digest, ...ex });
-  const onLeave = (id, sh) => lvSnap.docs.some(d => { const l = d.data(); return l.staffId === id && l.status !== "pending" && l.status !== "rejected" && (l.shifts || []).includes(sh); });
-  // 連貫性自動調整（見 _lib/continuity.js）：先調整明天的主櫃／副櫃，再用調整後的班表送提醒；測試（force=1）時要加 &cont=1 才會真的改
+  const onLeave = (id, sh) => lvSnap.docs.some(d => { const l = d.data(); return l.staffId === id && lvCounts(l, sh); });
+  // 連貫性自動調整（見 _lib/continuity.js）：先調整明天的崗位，再用調整後的班表送提醒；測試（force=1）時要加 &cont=1 才會真的改
   if (!force || req.query.cont === "1") {
     try {
       const ch = planContinuity({ cells, dow, staff, onLeave, cfg });

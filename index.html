@@ -2227,7 +2227,9 @@ function buildLeaveIdx(){
   leaveIdx=new Map();
   leaves.forEach(l=>(l.shifts||[]).forEach(sh=>{const k=l.date+'|'+sh;if(!leaveIdx.has(k))leaveIdx.set(k,new Set());leaveIdx.get(k).add(l.staffId);}));
 }
-const onLeave=(id,date,sh)=>!!leaveIdx.get(date+'|'+sh)?.has(id);
+const onLeaveAny=(id,date,sh)=>!!leaveIdx.get(date+'|'+sh)?.has(id); // 有任何請假（含預請）
+// 當班請假：定案後，助理預請（排休等）的假不算——預請只是定案前不排這個人，定案後仍排在班表上就是決定來上班；後請、醫師的假照算
+const onLeave=(id,date,sh)=>onLeaveAny(id,date,sh)&&(byId(id)?.role!=='assistant'||!baselines[date.slice(0,7)]||leaves.some(l=>l.staffId===id&&l.date===date&&l.when==='after'&&(l.shifts||[]).includes(sh)));
 function dayCount(wk,dow,id){let n=0;SHIFTS.forEach(sh=>{if(getCell(wk,dow+'_'+sh.id).some(a=>a.includes(id)))n++;});return n;}
 function weekCount(wk,id){let n=0;for(let dow=0;dow<7;dow++)n+=dayCount(wk,dow,id);return n;}
 
@@ -2934,7 +2936,7 @@ function gapPushCheck(wk,prev,patch){
     const a=cnt(prev[ck]),b=cnt(v);
     b.forEach((n,pi)=>{if(n<=(a[pi]||0)||POS[pi]?.role!=='assistant'&&pi!==FOLLOW)return;
       const inCell=new Set((v||[]).flat());
-      const who=activeStaff('assistant').filter(st=>!isTraining(st.id)&&!inCell.has(st.id)&&!onLeave(st.id,date,sh)).map(st=>st.id);
+      const who=activeStaff('assistant').filter(st=>!isTraining(st.id)&&!inCell.has(st.id)&&!onLeaveAny(st.id,date,sh)).map(st=>st.id); // 預請的人也不通知
       if(!who.length)return;
       const S=SHIFTS.find(z=>z.id===sh);
       pushSend({to:who,title:'有加班空缺',body:`${md(d)}（${DAYS[dow]}）${S?.name||''} ${POS[pi]?.label||''} 有空缺，想加診可以到排班表按「我要加診」登記。`,url:'/',tag:'gap',dedupe:`gap:${wk}:${ck}:${pi}:${n}:${Math.floor(Date.now()/600000)}`});});
@@ -3014,7 +3016,7 @@ function renderNotify(){
   const at=cfg.pushDailyAt||'22:00',on=cfg.pushDailyOn!==false;
   const dAt=cfg.pushDocAt||'09:00',dOn=cfg.pushDocOn!==false;
   const h=`<h3 style="margin:4px 0 6px">晚上：明天的班</h3><div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap"><label><input type="checkbox" data-pushdaily ${on?'checked':''}> 每天提醒明天的班別與工作（含管理人員的明天摘要）</label><label>時間 <input type="time" data-pushat value="${esc(at)}" ${on?'':'disabled'}></label></div>
-    <p class="hint" style="margin:6px 0 0">改了立刻生效，全診所共用。實際送出可能晚幾分鐘（每 5 分鐘檢查一次）；只提醒已定案月份的班，工作安排已發布才列出。送出之前會先依連貫性調整明天晚班。</p>
+    <p class="hint" style="margin:6px 0 0">改了立刻生效，全診所共用。實際送出可能晚幾分鐘（每 5 分鐘檢查一次）；只提醒已定案月份的班，工作安排已發布才列出。送出之前會先依連貫性調整明天的班。</p>
     <h3 style="margin:18px 0 6px">早上：醫師的待處理提醒</h3><div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap"><label><input type="checkbox" data-pushdoc ${dOn?"checked":""}> 每天提醒還沒處理的加班審核、耗材確認、隱適美</label><label>時間 <input type="time" data-pushdocat value="${esc(dAt)}" ${dOn?"":"disabled"}></label></div>
     <p class="hint" style="margin:6px 0 0">都處理完就不送。新的待核准項目另外即時通知（約 5 分鐘內），不受這個開關影響。送失敗的人每 5 分鐘重送，直到中午 12:00。</p>
     <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:10px"><b>送出紀錄</b><input type="date" data-doclogdate value="${esc(ymd(new Date()))}" aria-label="查詢日期"><button class="small" data-doclog>查看</button></div><div id="docLogBox" class="hint" style="margin-top:6px"></div>
@@ -3051,8 +3053,8 @@ function pushDetail(at,on,dAt,dOn){
   const G=[
     ['管理人員收到的通知','排班管理以上的帳號（要在人員名單綁定人員）',[
       ['📝 新的請假申請待審核','即時（送出申請時）','助理請假、醫師休假、家庭照顧假（含取消申請）送出時，提醒去審核；自己送的申請不會通知自己'],
-      ['🔄 班表已依連貫性調整',daily+'，明天的班之前','明天晚班依連貫性自動調整時，列出誰從哪個崗位改到哪裡（優先順序：跟診＞主櫃＞副櫃＞流動，健保不動）'],
-      ['🗓 明天摘要',daily,'明天有人請假時才送：誰請假、哪幾診還有缺口、目前有幾件請假申請待審核；和「明天的班」同一時間送'],
+      ['🔄 班表已依連貫性調整',daily+'，明天的班之前','明天的班依連貫性自動調整時，列出誰從哪個崗位改到哪裡（優先順序：跟診＞主櫃＞副櫃＞流動，健保不動）'],
+      ['🗓 明天摘要',daily,'明天有人請假時才送：最上面是待審核的請假申請件數（沒有就不列），再來是誰請假（後請、預請、醫師休假分開列）、哪幾診還有缺口；和「明天的班」同一時間送'],
       pub]],
     ['醫師收到的通知','',[
       ['📝 休假申請核准／退回','即時（審核時）','含取消休假的申請；退回時附上原因'],
@@ -3069,7 +3071,7 @@ function pushDetail(at,on,dAt,dOn){
       pub,
       ['📢 工作安排發布','即時（按「發布」時）','送給全體在職助理'],
       ['➕ 有加班空缺','即時（異動班表新增「缺口」時）','送給可以自己加診的助理（在職、非教育中、那一診沒排班也沒請假）；限已定案、開放自行加診的月份；同一缺口 10 分鐘內只送一次'],
-      ['🔄 崗位調整',daily+'，明天的班之前','明天晚班依連貫性自動調整、你的崗位有變時通知（跟診＞主櫃＞副櫃＞流動，健保不動；規則見「排班規則」第五節）'],
+      ['🔄 崗位調整',daily+'，明天的班之前','明天的班依連貫性自動調整、你的崗位有變時通知（跟診＞主櫃＞副櫃＞流動，健保不動；規則見「排班規則」第五節）'],
       ['⏰ 明天的班別與工作',daily,'明天有班或有工作的助理；只提醒已定案月份的班，工作安排已發布才列出']]],
   ];
   return G.map(([h,sub,R])=>`<h4 style="margin:16px 0 4px">${h}${sub?`<span class="hint" style="font-weight:400;margin-left:8px">${sub}</span>`:''}</h4><div class="scroll-x"><table class="list notify-table"><thead><tr><th>通知</th><th>什麼時候送</th><th>說明</th></tr></thead><tbody>
@@ -4990,7 +4992,7 @@ function renderRulesDoc(){
     <h3>四、排完後的檢驗</h3>
     <ul><li>同一班裡，如果流動的助理當天其他班也跟著同一位醫師，就和目前的跟診助理對調，讓跟診更連貫（前提是雙方都沒被排除在該崗位）。</li><li>同一班裡，如果流動的助理當天其他班擔任主櫃，就和目前的主櫃助理對調，讓主櫃更連貫（前提同上）。</li><li>跟診優先於主櫃：先檢查跟診，再檢查主櫃，最後再檢查一次跟診；兩者衝突時以跟診連貫為準。</li><li>最後檢查全天班醫師：若醫師早、午、晚都有跟診，但跟診助理不是同一人，而當天有全天班助理在流動，就讓這位助理整天跟這位醫師，原本的跟診助理改到流動。</li><li>接著檢查主櫃：若當天早、午、晚的主櫃不是同一人，而當天有全天班助理在流動，就讓這位助理整天擔任主櫃，原本的主櫃改到流動。</li><li>若主櫃早午不同人、午晚也不同人，就找流動的助理互換，至少讓早午或午晚的主櫃是同一人（找換動最少的方式）。</li><li>最後再次檢查跟診：醫師當天的跟診助理若不連貫，就從流動、副櫃或主櫃找一位助理互換，讓這位醫師盡量整天（至少連續兩班）由同一人跟診；被換下的跟診助理改到對方原本的崗位。</li><li>最後，若某班流動缺人而副櫃有人，就把副櫃的助理調到流動（被排除在流動的人不調）。</li></ul>
     <h3>五、前一天晚上的連貫性調整 <span class="pill">自動</span></h3>
-    <ul><li>已定案的月份，每天晚上送「明天的班」通知之前，系統會檢查明天<b>晚班</b>和午班是否連貫，必要時只在晚班的助理之間互換主櫃、副櫃、跟診、流動（不增減人）。早班和午班之間有午休，不調整。</li><li>連貫性優先順序：<b>跟診 ＞ 主櫃 ＞ 副櫃 ＞ 流動</b>；<b>健保不動</b>。</li><li>跟診：午班也在的醫師，晚班盡量由午班跟他的同一位助理跟診。</li><li>主櫃、副櫃：午班坐這個崗位、晚班也在的人繼續坐；不然給午班也在的人，晚班才來的人改去流動。</li><li>流動：午班在流動的人晚班盡量繼續流動。</li><li>以上都一樣時，盡量維持原本的位置（越少變動越好），再讓當天上越多班的人坐櫃台（例如全天班的人優先坐主櫃）。</li><li>被排除在該崗位的人不排上去；請假、教育中、有教育配對的人和缺口留在原位。原本的安排已經符合時不會改；有調整時通知被調整的人和管理人員。</li></ul>`;
+    <ul><li>已定案的月份，每天晚上送「明天的班」通知之前，系統會檢查明天<b>早班、午班、晚班</b>是否連貫：三班一起看，找出整天最連貫的排法（例如全天班的助理整天跟同一位醫師、另一位全天班的助理整天坐主櫃），必要時只在同一班的助理之間互換主櫃、副櫃、跟診、流動（不增減人）。</li><li>連貫性優先順序：<b>跟診 ＞ 主櫃 ＞ 副櫃 ＞ 流動</b>；<b>健保不動</b>。</li><li>跟診：同一位醫師相鄰兩班盡量由同一位助理跟診。</li><li>主櫃、副櫃：前後班坐這個崗位的人繼續坐；不然給前後班也在的人，只上這一班的人改去流動。</li><li>請假空出來的主櫃、副櫃，或跟診助理都請假的醫師，可以由同一班的人移過去補（跟診 ＞ 主櫃 ＞ 副櫃；這個崗位已經開了缺口就不補）。</li><li>流動：前後班在流動的人盡量繼續流動。</li><li>以上都一樣時，盡量維持原本的位置（越少變動越好），再讓當天上越多班的人坐櫃台（例如全天班的人優先坐主櫃）。</li><li>被排除在該崗位的人不排上去；請假、教育中、有教育配對的人和缺口留在原位。定案後，排在班表上的助理如果有預請（排休等）的假，視為決定來上班，不算請假；只有後請的假才算。原本的安排已經符合時不會改；有調整時通知被調整的人和管理人員。</li></ul>`;
 }
 function renderRules(){
   const dis=canWrite?'':' disabled';
