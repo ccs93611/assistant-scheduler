@@ -2993,8 +2993,6 @@ function renderNotify(){
   const dAt=cfg.pushDocAt||'09:00',dOn=cfg.pushDocOn!==false;
   const h=`<h3 style="margin:4px 0 6px">晚上：明天的班</h3><div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap"><label><input type="checkbox" data-pushdaily ${on?'checked':''}> 每天提醒明天的班別與工作（含管理人員的明天摘要）</label><label>時間 <input type="time" data-pushat value="${esc(at)}" ${on?'':'disabled'}></label></div>
     <p class="hint" style="margin:6px 0 0">改了立刻生效，全診所共用。實際送出可能晚幾分鐘（每 5 分鐘檢查一次）；只提醒已定案月份的班，工作安排已發布才列出。送出之前會先依連貫性調整明天晚班。</p>
-    <div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin-top:10px"><label>倒垃圾自動遞補截止：前一天 <input type="time" data-trashat value="${esc(trashAt())}"></label>${on&&trashAt()!==at?`<button class="small" data-trashsame>改成和明天的班同時間（${esc(at)}）</button>`:""}</div>
-    <p class="hint" style="margin:6px 0 0">工作安排發布後，倒垃圾排的人請假或不在早班時，在這個時間前知道才會自動從早班找人遞補（見工作安排的「排班規則」）。</p>
     <h3 style="margin:18px 0 6px">早上：醫師的待處理提醒</h3><div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap"><label><input type="checkbox" data-pushdoc ${dOn?"checked":""}> 每天提醒還沒處理的加班審核、耗材確認、隱適美</label><label>時間 <input type="time" data-pushdocat value="${esc(dAt)}" ${dOn?"":"disabled"}></label></div>
     <p class="hint" style="margin:6px 0 0">都處理完就不送。新的待核准項目另外即時通知（約 5 分鐘內），不受這個開關影響。送失敗的人每 5 分鐘重送，直到中午 12:00。</p>
     <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:10px"><b>送出紀錄</b><input type="date" data-doclogdate value="${esc(ymd(new Date()))}" aria-label="查詢日期"><button class="small" data-doclog>查看</button></div><div id="docLogBox" class="hint" style="margin-top:6px"></div>
@@ -3006,12 +3004,10 @@ $('notifyRoot').addEventListener('change',e=>{
   if(e.target.matches('[data-pushdaily]')){store.cfg(Object.assign({},cfg,{pushDailyOn:e.target.checked}));toast(e.target.checked?'已開啟每日提醒。':'已關閉每日提醒。');}
   if(e.target.matches("[data-pushdoc]")){store.cfg(Object.assign({},cfg,{pushDocOn:e.target.checked}));toast(e.target.checked?"已開啟醫師早上提醒。":"已關閉醫師早上提醒。");}
   if(e.target.matches("[data-pushdocat]")&&/^[0-9]{2}:[0-9]{2}$/.test(e.target.value)){store.cfg(Object.assign({},cfg,{pushDocAt:e.target.value}));toast("醫師早上提醒改為每天 "+e.target.value+"。");}
-  if(e.target.matches("[data-trashat]")&&/^[0-9]{2}:[0-9]{2}$/.test(e.target.value)){store.cfg(Object.assign({},cfg,{trashFillAt:e.target.value}));toast("倒垃圾自動遞補截止改為前一天 "+e.target.value+"。");}
   if(e.target.matches('[data-pushat]')&&/^\d{2}:\d{2}$/.test(e.target.value)){store.cfg(Object.assign({},cfg,{pushDailyAt:e.target.value}));toast('每日提醒改為每天 '+e.target.value+'。');}
 });
 // 醫師早上提醒的送出紀錄（伺服器記在 pushLog，經 api/push 查詢；限排班管理以上）
 $('notifyRoot').addEventListener('click',async e=>{
-  if(e.target.matches('[data-trashsame]')&&canWrite){const at=cfg.pushDailyAt||'22:00';store.cfg(Object.assign({},cfg,{trashFillAt:at}));toast('倒垃圾自動遞補截止改為前一天 '+at+'。');return;}
   if(!e.target.matches('[data-doclog]'))return;
   const box=$('docLogBox'),date=($('notifyRoot').querySelector('[data-doclogdate]')||{}).value||'';
   if(mode==='local'||!db){box.textContent='本機模式沒有送出紀錄。';return;}
@@ -6562,7 +6558,7 @@ function renderDutyRules(){
     ${same.length?'<li>手動修改「排同樣的人」的其中一項，另一項會一起改成同樣的人；「排不同人」的兩項手動選到同一人時會提醒。</li>':diff.length?'<li>「排不同人」的兩項手動選到同一人時會提醒。</li>':''}</ul>
     <h3>四、平均分配</h3>
     <ul>${full.length?`<li>${full.map(q).join('、')}優先給當天上最多班的人。</li>`:''}
-    <li>「倒垃圾」不排兩個新人一起（新人＝教育中，或列在「不參與自動排班」的主櫃或跟診）；人手不夠時才只好排，手動選到兩個新人會提醒；工作安排已發布的月份，換班後會變成兩個新人一起倒垃圾時，不允許這次換班（還沒發布時不限制）。</li><li>「倒垃圾」週三不自動排（要排可以手動加）。工作安排發布後，當天排的人有人請假或不在早班、只剩一人時，如果在前一天 ${esc(trashAt())} 前就知道，系統會立刻從當天早班的助理裡，挑這個月倒垃圾次數最少的人補上（一樣不排兩個新人一起）；過了前一天 ${esc(trashAt())} 才發生的就不補（時間在「通知設定」調整）。</li><li>每週 1 次的項目：同一項目本月盡量不重複同一人；同一組（開診前、收診後）每週 1 次的項目合計次數盡量人人平均。</li><li>其他項目依序比較：當天已經分到幾件 → 這個項目本月做過幾次 → 本月總件數，最少的優先，輪流平均。</li>
+    <li>「倒垃圾」不排兩個新人一起（新人＝教育中，或列在「不參與自動排班」的主櫃或跟診）；人手不夠時才只好排，手動選到兩個新人會提醒；工作安排已發布的月份，換班後會變成兩個新人一起倒垃圾時，不允許這次換班（還沒發布時不限制）。</li><li>「倒垃圾」週三不自動排（要排可以手動加）。工作安排發布後，當天排的人有人請假或不在早班、只剩一人時，如果在前一天 ${esc(trashAt())} 前就知道，系統會立刻從當天早班的助理裡，挑這個月倒垃圾次數最少的人補上（一樣不排兩個新人一起）；過了前一天 ${esc(trashAt())} 才發生的就不補（時間在「編輯項目」調整）。</li><li>每週 1 次的項目：同一項目本月盡量不重複同一人；同一組（開診前、收診後）每週 1 次的項目合計次數盡量人人平均。</li><li>其他項目依序比較：當天已經分到幾件 → 這個項目本月做過幾次 → 本月總件數，最少的優先，輪流平均。</li>
     <li>條件都一樣時用固定規則決定，同樣的班表每次分配的結果相同。</li></ul>
     <h3>五、自動分配</h3>
     <ul><li>「只補空格」：保留已經填好的格子，只分配空的。</li><li>「整月重新分配」：清掉這個月所有格子後重新分配。</li>
@@ -6619,15 +6615,19 @@ function dutyEditTasks(){
   dialog(`<h3>編輯工作項目</h3>
     <p class="hint" style="margin:0 0 8px">開診前＝當天有早班的助理、收診後＝當天有晚班的助理（那天沒有晚班時用最後一班）、開診後＝當天有上班的助理；自動分配依這個規則。手動選人時，開診前只能選有早班的人，其他工作當天有上班就能選。「只排月初」：只排當月前幾個開診日，空白＝整月。「優先全天」：優先給當天上最多班的人。「搭配規則」：和另一個項目當天排同樣的人或不同人（兩邊會自動對應）。刪除項目後，該項目已分配的紀錄不再顯示。</p>
     <div class="scroll-x"><table class="list"><thead><tr><th>項目</th><th>分組</th><th>每格人數</th><th>頻率</th><th>只排月初（天）</th><th>優先全天</th><th>搭配規則</th><th>底色</th><th></th></tr></thead><tbody id="dutyTaskBody"></tbody></table></div>
-    <p style="margin:8px 0 0"><button type="button" class="small" data-addtask>＋ 新增項目</button> <button type="button" class="small" data-resettask>恢復成預設項目</button></p>`,ov=>{
+    <p style="margin:8px 0 0"><button type="button" class="small" data-addtask>＋ 新增項目</button> <button type="button" class="small" data-resettask>恢復成預設項目</button></p>
+    <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:14px"><label>倒垃圾自動遞補截止：前一天 <input type="time" data-trashat value="${esc(trashAt())}"></label><button type="button" class="small" data-trashsame>和明天的班推播同時間（${esc(cfg.pushDailyAt||'22:00')}）</button></div>
+    <p class="hint" style="margin:4px 0 0">工作安排發布後，倒垃圾排的人請假或不在早班時，在這個時間前知道才會自動從當天早班找倒垃圾次數最少的人遞補。</p>`,ov=>{
     grab(ov);if(L.some(t=>!t.name)){toast('項目名稱不能空白。','warn');return false;}
-    store.cfg(Object.assign({},cfg,{dutyTasks:L,dutyOrderV:3}));toast('已更新工作項目。');
+    const ta=(ov.querySelector('[data-trashat]')||{}).value,tf=/^[0-9]{2}:[0-9]{2}$/.test(ta||'')?ta:trashAt();
+    store.cfg(Object.assign({},cfg,{dutyTasks:L,dutyOrderV:3,trashFillAt:tf}));toast('已更新工作項目。');
   },'儲存');
   const ov=document.querySelector('.overlay:last-of-type');ov.querySelector('.dialog').classList.add('wide');draw(ov);
   ov.addEventListener('change',e=>{const el=e.target.closest('[data-f=link]');if(el)relink(ov,+el.closest('tr').dataset.i);});
   ov.addEventListener('click',e=>{
     if(e.target.closest('[data-addtask]')){grab(ov);L.push({id:uid('dt'),name:'新項目',g:'post',n:1,freq:0});draw(ov);return;}
     if(e.target.closest('[data-resettask]')){L=clone(DUTY_DEFAULT);draw(ov);return;}
+    if(e.target.closest('[data-trashsame]')){ov.querySelector('[data-trashat]').value=cfg.pushDailyAt||'22:00';return;}
     const tr=e.target.closest('#dutyTaskBody tr');if(!tr)return;const i=+tr.dataset.i;
     if(e.target.closest('[data-del]')){grab(ov);const del=L[i].id;L.splice(i,1);L.forEach(o=>{if(o.link&&o.link.id===del)o.link=null;});draw(ov);return;}
     const mv=e.target.closest('[data-mv]');if(mv){grab(ov);const j=i+Number(mv.dataset.mv);if(j<0||j>=L.length)return;[L[i],L[j]]=[L[j],L[i]];draw(ov);}
