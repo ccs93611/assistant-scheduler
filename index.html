@@ -1312,7 +1312,7 @@ body.gated .shell{display:none;}
           <p class="desc">「工作安排」自動分配與手動修改時依照的規則，會跟著「編輯項目」的設定即時更新。</p>
           <p class="desc"><b>開診後的工作</b>：「值班」（名稱含值班）優先給當天上午班＋晚班（或全天）的人，但整月次數仍盡量人人平均；其他開診後的工作（例如 Call 回診）優先給當天流動人數最多的那一班裡的流動。</p>
           <p class="desc"><b>換班時自動跟著換</b>（助理同意換班申請時）：開診前、收診後的每日工作，換走那天原負責人不再是當天第一班（開診前）／最後一班（收診後）、接手的人變成是，就改由接手的人負責；每週 1 次的工作，開診前看早診、收診後看晚診，原負責人換走的是這一週最後一個早診（晚診）時，整週的這項工作改由接手的人負責；開診後的工作（含值班、Call 回診），換走的是原負責人那天的午班，就由接手午班的人負責；換走的是別班、但換完那天整天沒班，也由接手的人負責。提出換班與同意換班時，畫面會列出哪些工作會交到誰手上。管理者在班表上手動調整不會自動跟著換。</p>
-          <p class="desc"><b>請假時自動改人</b>：值班的原負責人請假、那天午班和晚班都沒上，改給其他上早＋午班（或全天）的人；其他開診後的工作（Call 回診）的原負責人請假、那天整天沒上，改給當天流動人數最多那一班的流動。「二樓整理」的原負責人請假、那天午班和晚班都沒上（工作安排已發布後），改給當天晚班二樓整理次數最少的人，不限時間（當天才請假也會改）；請假但午班或晚班還有上，維持由他負責。同一項目本月次數少的優先；找不到人時維持原本的人。自動改人的格子以綠框標示（滑鼠移上去可看原本是誰）；不需要管理者開著系統，任何人打開系統時都會自動檢查。</p>
+          <p class="desc"><b>請假時自動改人</b>：值班的原負責人請假、那天午班和晚班都沒上，改給其他上早＋午班（或全天）的人；其他開診後的工作（Call 回診）的原負責人請假、那天整天沒上，改給當天流動人數最多那一班的流動。「二樓整理」的原負責人請假、那天午班和晚班都沒上（工作安排已發布後），改給當天晚班二樓整理次數最少的人，不限時間（當天才請假也會改）；請假但午班或晚班還有上，維持由他負責。「倒垃圾」的人請假、或請了從一早（第一診開始時間）就開始的家庭照顧假，在前一天截止時間前從早班遞補（詳見工作安排規則）。同一項目本月次數少的優先；找不到人時維持原本的人。自動改人的格子以綠框標示（滑鼠移上去可看原本是誰）；不需要管理者開著系統，任何人打開系統時都會自動檢查。</p>
           <div class="rules-doc" id="dutyRulesDoc"></div>
         </div>
       </div>
@@ -6490,6 +6490,12 @@ const dutyIsVt=t=>/值班/.test(t.name||'');
 const isNewbie=id=>isTraining(id)||exclOnly(0,id)||exclOnly(FOLLOW,id);
 const dutyIs2F=t=>t.id==='dt14'||/二樓整理/.test(t.name||''); // 二樓整理：請假且午晚班都沒上時從晚班遞補（見 dutyMaint）
 const dutyNoTwoNew=t=>t.id==='dt3'||/倒垃圾/.test(t.name||'');
+// 家庭照顧假蓋到當天第一診的開始時間（例如 08:30 開始請）：一早的倒垃圾做不到，視同不在早班
+function dutyFcEarly(id,x){
+  const S=SHIFTS.find(s=>!closedAt(x.dow,s.id,x.key));if(!S)return false;
+  const m=t=>{const [h,mm]=String(t).split(':').map(Number);return h*60+mm;},a=m(S.time.split('-')[0]);
+  return familyCare.some(f=>f.staffId===id&&f.date===x.key&&(f.start&&f.end?m(f.start)<=a&&m(f.end)>a:f.shift===S.id));
+}
 const dutyFloPick=P=>{let best=null;SHIFTS.forEach(S=>{const L=P.flo[S.id];if(L.length&&(!best||L.length>best.length))best=L;});return best||[];};
 const dutyVtTier=(P,id,leave)=>{const h=S=>P.sh[S].includes(id);return leave?(h('day')&&h('eve')?0:h('eve')||h('night')?1:2):(h('eve')&&h('night')?0:h('eve')||h('night')?1:2);};
 // 每週 k 次的項目：在那一週有開診的日子裡平均挑 k 天
@@ -6544,9 +6550,10 @@ function renderDuty(mi){
   $('dutyExportBtn').hidden=!ed&&!pub; // 看得到工作安排的人都能匯出
   if(!ed&&!pub){$('dutyInfo').textContent='';$('dutyTable').innerHTML=`<tbody><tr><td class="att-mute" style="padding:12px">${mi.label}工作安排尚未發布，管理者發布後就能看到。</td></tr></tbody>`;return;}
   const head=`<thead><tr><th colspan="2" class="duty-item">項目</th>${mi.dates.map(x=>`<th class="duty-d${dutyOff(x)?' duty-off':''}${x.dow===5?' duty-sat':''}${x.key===todayK?' duty-today':''}"${x.key===todayK?' title="今天"':''}>${x.d.getDate()}<small>${DAYS[x.dow]}</small></th>`).join('')}</tr></thead>`;
-  const swNote=k=>{const x=SW[k]||HI[k];if(!x)return '';const o=(x.o||[]).map(codeOf).join('、')||'—';return x.why==='leave'?`原本 ${o} 請假，自動改人`:x.why==='fill'?`原本 ${o}，當天不在早班，自動遞補`:`因換班改人（原本 ${o}）`;};
+  const swNote=k=>{const x=SW[k]||HI[k];if(!x)return '';const o=(x.o||[]).map(codeOf).join('、')||'—';return x.why==='leave'?`原本 ${o} 請假，自動改人`:x.why==='fill'?`原本 ${o}，當天不在早班，自動遞補`:x.why==='fc'?`原本 ${o} 請家庭照顧假（一早不在），自動遞補`:`因換班改人（原本 ${o}）`;};
   // 請假、而且沒有被自動遞補的人：代號劃線（開診前看早班、收診後看晚班、開診後看整天有沒有上）
-  const PP={},absent=(t,x,id)=>{if(!leaves.some(l=>l.staffId===id&&l.date===x.key))return false;const P=PP[x.key]||(PP[x.key]=dutyPeople(x)),g=t.g||'pre';return !(g==='pre'?P.pre:g==='post'?P.post:P.all).includes(id);};
+  const PP={},absent=(t,x,id)=>{if(dutyNoTwoNew(t)&&dutyFcEarly(id,x))return true; // 倒垃圾：家庭照顧假從一早就開始
+    if(!leaves.some(l=>l.staffId===id&&l.date===x.key))return false;const P=PP[x.key]||(PP[x.key]=dutyPeople(x)),g=t.g||'pre';return !(g==='pre'?P.pre:g==='post'?P.post:P.all).includes(id);};
   const cell=(t,x,ids,span,note)=>{const k=`${t.id}|${x.d.getDate()}`,sn=swNote(k),lv=ids.filter(id=>absent(t,x,id));note=[note,sn,lv.length?lv.map(codeOf).join('、')+' 請假':''].filter(Boolean).join('；');const today=!(span>1)&&x.key===todayK;return `<td class="duty-cell${ed?' duty-ed':''}${SW[k]||HI[k]?' duty-sw':''}${today?' duty-today':''}" data-duty="${esc(t.id)}|${x.d.getDate()}" data-date="${x.key}"${span>1?` colspan="${span}"`:''}${note?` title="${note}"`:''}>${ids.map(id=>`<span class="${[id===me?'duty-me':'',lv.includes(id)?'duty-lv':''].filter(Boolean).join(' ')}">${esc(byId(id)?.code||'?')}</span>`).join('.')}</td>`;};
   // 每週 1 次的項目：同一週週一到週六合併成一格（週日休診時另外一格灰色）；格子裡是那一週負責的人
   const weekly=t=>{const pick=new Map(dutyDays(t,mi).map(x=>[x.wk,x]));let h='';const W=[];
@@ -6583,7 +6590,7 @@ function renderDutyRules(){
     ${same.length?'<li>手動修改「排同樣的人」的其中一項，另一項會一起改成同樣的人；「排不同人」的兩項手動選到同一人時會提醒。</li>':diff.length?'<li>「排不同人」的兩項手動選到同一人時會提醒。</li>':''}</ul>
     <h3>四、平均分配</h3>
     <ul>${full.length?`<li>${full.map(q).join('、')}優先給當天上最多班的人。</li>`:''}
-    <li>「倒垃圾」不排兩個新人一起（新人＝教育中，或列在「不參與自動排班」的主櫃或跟診）；人手不夠時才只好排，手動選到兩個新人會提醒；工作安排已發布的月份，換班後會變成兩個新人一起倒垃圾時，不允許這次換班（還沒發布時不限制）。</li><li>「倒垃圾」週三不自動排（要排可以手動加）。工作安排發布後，當天排的人有人請假或不在早班、只剩一人時，如果在前一天 ${esc(trashAt())} 前就知道，系統會立刻從當天早班的助理裡，挑這個月倒垃圾次數最少的人補上（一樣不排兩個新人一起）；過了前一天 ${esc(trashAt())} 才發生的就不補（時間在「編輯項目」調整）。</li><li>每週 1 次的項目：同一項目本月盡量不重複同一人；同一組（開診前、收診後）每週 1 次的項目合計次數盡量人人平均。</li><li>其他項目依序比較：當天已經分到幾件 → 這個項目本月做過幾次 → 本月總件數，最少的優先，輪流平均。</li>
+    <li>「倒垃圾」不排兩個新人一起（新人＝教育中，或列在「不參與自動排班」的主櫃或跟診）；人手不夠時才只好排，手動選到兩個新人會提醒；工作安排已發布的月份，換班後會變成兩個新人一起倒垃圾時，不允許這次換班（還沒發布時不限制）。</li><li>「倒垃圾」週三不自動排（要排可以手動加）。工作安排發布後，當天排的人有人請假、請了從一早（第一診開始時間，例如 08:30）就開始的家庭照顧假，或不在早班、只剩一人時，如果在前一天 ${esc(trashAt())} 前就知道，系統會立刻從當天早班的助理裡，挑這個月倒垃圾次數最少的人補上（一樣不排兩個新人一起）；過了前一天 ${esc(trashAt())} 才發生的就不補（時間在「編輯項目」調整）。</li><li>每週 1 次的項目：同一項目本月盡量不重複同一人；同一組（開診前、收診後）每週 1 次的項目合計次數盡量人人平均。</li><li>其他項目依序比較：當天已經分到幾件 → 這個項目本月做過幾次 → 本月總件數，最少的優先，輪流平均。</li>
     <li>條件都一樣時用固定規則決定，同樣的班表每次分配的結果相同。</li></ul>
     <h3>五、自動分配</h3>
     <ul><li>「只補空格」：保留已經填好的格子，只分配空的。</li><li>「整月重新分配」：清掉這個月所有格子後重新分配。</li>
@@ -6753,16 +6760,16 @@ function dutyMaint(){
       for(let d=1;d<=n;d++){if(now>=new Date(y,mo-1,d-1,tH,tM).getTime())continue; // 已經過了前一天的截止時間
         const key=ym+'-'+String(d).padStart(2,'0'),x=dutyX(key);if(dutyOff(x))continue;let P=null;
         trash.forEach(t=>{const k=t.id+'|'+d,ids=a[k]||[];if(!ids.length)return; // 那天沒排倒垃圾（例如週三）就不補
-          P=P||dutyPeople(x);const need=Math.max(1,t.n||1,ids.length),keep=ids.filter(id=>P.pre.includes(id));if(keep.length>=need)return;
+          P=P||dutyPeople(x);const need=Math.max(1,t.n||1,ids.length),keep=ids.filter(id=>P.pre.includes(id)&&!dutyFcEarly(id,x));if(keep.length>=need)return;
           const picks=[];
           for(let i=keep.length;i<need;i++){const cur=keep.concat(picks),hasNew=cur.some(isNewbie);
-            const cand=P.sh.day.filter(z=>!cur.includes(z)&&!(hasNew&&isNewbie(z)));if(!cand.length)break;
+            const cand=P.sh.day.filter(z=>!cur.includes(z)&&!(hasNew&&isNewbie(z))&&!dutyFcEarly(z,x));if(!cand.length)break;
             const pick=cand.sort((p,q)=>(cnt[t.id+'|'+p]||0)-(cnt[t.id+'|'+q]||0)||(P.cnt[p]||0)-(P.cnt[q]||0))[0];picks.push(pick);cnt[t.id+'|'+pick]=(cnt[t.id+'|'+pick]||0)+1;}
           if(!picks.length)return;
           const rest=picks.slice(),nv=ids.map(id=>keep.includes(id)?id:rest.shift()).filter(Boolean).concat(rest);
           ids.filter(id=>!keep.includes(id)).forEach(id=>{cnt[t.id+'|'+id]--;});
-          const o=(m.s&&m.s[k]&&m.s[k].o)||(m.a[k]||[]),lv=ids.some(id=>!keep.includes(id)&&leaves.some(l=>l.staffId===id&&l.date===key));
-          a[k]=nv;fix[k]={v:nv,o,at:now,why:lv?'leave':'fill'};});}}
+          const o=(m.s&&m.s[k]&&m.s[k].o)||(m.a[k]||[]),gone=ids.filter(id=>!keep.includes(id)),lv=gone.some(id=>leaves.some(l=>l.staffId===id&&l.date===key));
+          a[k]=nv;fix[k]={v:nv,o,at:now,why:lv?'leave':gone.some(id=>dutyFcEarly(id,x))?'fc':'fill'};});}}
     // 二樓整理遞補（工作安排已發布）：排的人請假、當天午班和晚班都沒上時，從當天晚班（晚班休診時用最後一班）的助理裡，
     // 挑這個月二樓整理次數最少的人補上；不限時間（當天才請假也補）；請假但午班或晚班還有上的，維持由他負責
     const up2=dutyTasks().filter(dutyIs2F);
@@ -6780,7 +6787,7 @@ function dutyMaint(){
     { // 通知接手的人（同一件事只送一次，見 api/push 的 dedupe）
       const today=ymd(new Date()),tk=Object.fromEntries(dutyTasks().map(t=>[t.id,t.name]));
       Object.entries(fix).forEach(([k,x])=>{const [tid,d]=k.split('|'),date=ym+'-'+String(d).padStart(2,'0');if(date<today)return;
-        (x.v||[]).filter(id=>!(x.o||[]).includes(id)).forEach(id=>pushSend({to:[id],self:true,title:'工作安排改由你負責',body:`${md(parseYmd(date))}（${DAYS[(parseYmd(date).getDay()+6)%7]}）${tk[tid]||''}：原本 ${(x.o||[]).filter(z=>!(x.v||[]).includes(z)).map(codeOf).join('、')} ${x.why==='fill'?'當天不在早班，自動遞補':'請假'}`,url:'/',tag:'duty',dedupe:`dutyleave:${ym}:${k}:${id}`}));});}
+        (x.v||[]).filter(id=>!(x.o||[]).includes(id)).forEach(id=>pushSend({to:[id],self:true,title:'工作安排改由你負責',body:`${md(parseYmd(date))}（${DAYS[(parseYmd(date).getDay()+6)%7]}）${tk[tid]||''}：原本 ${(x.o||[]).filter(z=>!(x.v||[]).includes(z)).map(codeOf).join('、')} ${x.why==='fill'?'當天不在早班，自動遞補':x.why==='fc'?'家庭照顧假（一早不在），自動遞補':'請假'}`,url:'/',tag:'duty',dedupe:`dutyleave:${ym}:${k}:${id}`}));});}
     if(mgr){ // 管理者：s（含這次的請假改人）併進 a
       const S=Object.assign({},m.s||{},fix);if(!Object.keys(S).length)return;
       const h=Object.assign({},m.h||{});Object.entries(S).forEach(([k,x])=>{h[k]={o:(h[k]&&h[k].o)||x.o||[],why:x.why||'swap',at:x.at||now};});
