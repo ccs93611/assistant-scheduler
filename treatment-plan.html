@@ -664,7 +664,7 @@ tfoot td{font-weight:700;background:var(--soft)}
 .tip-wm>div{overflow:hidden}.tip-wm img{display:block;max-width:none}
 .tip-wm .wm-icon{width:115.6mm;height:95.6mm}.tip-wm .wm-icon img{width:260.2mm;margin:-7.2mm 0 0 -71.5mm}
 .tip-wm .wm-text{width:120.3mm;height:13.7mm}.tip-wm .wm-text img{width:130mm;margin:-57.8mm 0 0 -4mm}
-.tip-page>h3{margin:0 0 6px;padding-bottom:4px;border-bottom:1.5px solid #0f7c80;font-size:19px;color:#0f7c80}
+.tip-page>h3{margin:0 0 6px;padding-bottom:4px;border-bottom:1.5px solid #0f7c80;font-size:calc(19px / var(--z,1));color:#0f7c80}
 .tip-ai-no{float:right;font-size:13px;font-weight:600;color:#555;margin-top:5px}.tip-ai-t{font-size:14px;line-height:1.7;margin:8px 0 12px}.tip-ai-t .ai-sec{break-inside:avoid}
 .tip-page .ti-body{font-size:12.5px;line-height:1.5;display:grid;grid-template-columns:1fr 1fr;gap:0 16px;align-items:start}
 .tip-page .ti-body>.ti-what,.tip-page .ti-body>.ti-tbl,.tip-page .ti-body>.ti-str,.tip-page .ti-body>.ti-steps,.tip-page .ti-body>.ti-fig,.tip-page .ti-body>.ti-photo,.tip-page .ti-body>.ti-note{grid-column:1/-1}
@@ -2108,7 +2108,7 @@ async function printWithInfo(ids,wtys=[],noPlan=false,p=cur(),ai=false,ceph=fals
     const pg=p2.firstElementChild;pg.querySelector('.ti-body').appendChild(t);d.after(pg)});
   await Promise.all([...box.querySelectorAll('img')].map(i=>(i.loading='eager',i.decode().catch(()=>{}))));
   const PAGE=1050; // A4 可用高度（同 treatments.html）
-  const fit=(d,z)=>{const m=(14/z).toFixed(2)+'mm';d.style.width=(210/z).toFixed(2)+'mm';d.style.padding=m+' '+m+' 0';d.style.zoom=z;return d.getBoundingClientRect().height<=(d.classList.contains('pv-page')?PAGE-45:PAGE)}; // 計劃單頁下方留頁碼的位置
+  const fit=(d,z)=>{const m=(14/z).toFixed(2)+'mm';d.style.width=(210/z).toFixed(2)+'mm';d.style.padding=m+' '+m+' 0';d.style.zoom=z;d.style.setProperty('--z',z);return d.getBoundingClientRect().height<=(d.classList.contains('pv-page')?PAGE-45:PAGE)}; // 計劃單頁下方留頁碼的位置
   box.querySelectorAll('.tip-page').forEach(d=>{const pv=d.classList.contains('pv-page');let lo=d.classList.contains('tip-wty')||pv?.3:.5,hi=pv||d.classList.contains('tip-ceph')?1:d.classList.contains('tip-ai')?1.2:1.5; // 最多放大 1.5 倍；保固與說明、治療計劃單一定縮成一張（計劃單不放大）
     if(fit(d,hi))lo=hi;else for(let k=0;k<9;k++){const m=(lo+hi)/2;if(fit(d,m))lo=m;else hi=m}
     fit(d,lo)});

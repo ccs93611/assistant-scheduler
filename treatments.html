@@ -122,8 +122,8 @@ body.pm .pm-wm{display:flex;flex-direction:column;align-items:center;gap:6mm;pos
 body.pm .wrap{position:relative;z-index:1}
 body.pm section.cat>h2,body.pm section.cat>.desc,body.pm .ti-items,body.pm .ti-acts{display:none!important}
 body.pm details.ti.pr>summary{display:block;padding:0 0 4px;margin-bottom:6px;background:none;border-bottom:1.5px solid #0f7c80}
-body.pm details.ti.pr>summary::before{content:"新海美學牙醫診所・治療說明";display:block;font-size:11px;color:#555;margin-bottom:2px}
-body.pm details.ti.pr>summary .t{font-size:19px;color:#0f7c80}
+body.pm details.ti.pr>summary::before{content:"新海美學牙醫診所・治療說明";display:block;font-size:calc(11px / var(--z,1));color:#555;margin-bottom:2px}
+body.pm details.ti.pr>summary .t{font-size:calc(19px / var(--z,1));color:#0f7c80} /* --z：該頁縮放比例，除回去讓每一項印出來的標題一樣大 */
 body.pm .ti-in{padding:0}
 body.pm .ti-in::after{content:attr(data-disc);display:block;margin-top:6px;padding-top:4px;border-top:1px solid #cfd8dc;font-size:10px;color:#555}
 body.pm .ti-body{font-size:12.5px;line-height:1.5;display:grid;grid-template-columns:1fr 1fr;gap:0 16px;align-items:start}
@@ -242,11 +242,11 @@ async function printIds(ids){
   const PAGE=1050; // A4 高 297mm，扣掉上 14mm、下 16mm 留白 = 267mm ≈ 1009px；加上上方留白 14mm 後上限約 281mm ≈ 1062px，留一點空間
   // 每項找出最大的縮放比例 z，讓高度剛好填滿一頁：版面寬度設為 210mm÷z 再放大 z 倍，印出來剛好 A4 寬（字和圖跟著變大）；超過一頁時 z<1 會縮小
   // 頁面四周留白（上 14mm、左右 14mm）放在項目自己的 padding，跟著縮放比例換算，印出來剛好 14mm
-  const fit=(d,z)=>{const m=(14/z).toFixed(2)+'mm';d.style.width=(210/z).toFixed(2)+'mm';d.style.padding=m+' '+m+' 0';d.style.zoom=z;return d.getBoundingClientRect().height<=PAGE};
+  const fit=(d,z)=>{const m=(14/z).toFixed(2)+'mm';d.style.width=(210/z).toFixed(2)+'mm';d.style.padding=m+' '+m+' 0';d.style.zoom=z;d.style.setProperty('--z',z);return d.getBoundingClientRect().height<=PAGE};
   pages.forEach((d,i)=>{d.style.breakBefore=i?'page':'';let lo=.5,hi=1.5; // 最多放大 1.5 倍，避免字太大
     if(fit(d,hi))lo=hi;else for(let k=0;k<9;k++){const m=(lo+hi)/2;if(fit(d,m))lo=m;else hi=m}
     fit(d,lo)});
-  const done=()=>{ds.forEach((d,i)=>{d.open=was[i];d.classList.remove('pr');d.style.zoom='';d.style.width='';d.style.padding='';d.style.breakBefore=''});
+  const done=()=>{ds.forEach((d,i)=>{d.open=was[i];d.classList.remove('pr');d.style.zoom='';d.style.removeProperty('--z');d.style.width='';d.style.padding='';d.style.breakBefore=''});
     moved.forEach(([ph,t,p2])=>{ph.replaceWith(t);p2.remove()});document.body.classList.remove('pm');removeEventListener('afterprint',done)};
   addEventListener('afterprint',done);window.print();
 }
