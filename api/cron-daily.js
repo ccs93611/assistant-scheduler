@@ -17,7 +17,7 @@ const DAYS = ["日", "一", "二", "三", "四", "五", "六"];
 // 工作項目沒有另外存過（config/main.dutyTasks）時的預設名稱（要和 index.html 的 DUTY_DEFAULT 一致）
 const DUTY_NAMES = { dt1: "打掃門口", dt2: "整理諮詢室跟模型", dt3: "倒垃圾", dt4: "擦大門玻璃", dt5: "集油棉和吸唾管清潔", dt6: "清石膏沉澱箱",
   dt7: "Call 牙統 P3 回診", dt8: "午晚診坐櫃台（值班）", dt9: "打掃廁所", dt10: "收集垃圾", dt11: "設備關機（燈、空調、空壓機、X光機、吸唾機、RO機）",
-  dt12: "診療椅、電腦關機、管線消毒、放氣、拆膠膜", dt13: "掃地", dt15: "拖地", dt16: "擦拭（架子、桌面、玻璃）", dt14: "二樓整理" };
+  dt12: "診療椅、電腦關機、管線消毒、放氣、拆膠膜", dt13: "掃地", dt15: "拖地", dt16: "擦拭（架子、桌面、玻璃）", dt14: "二樓整理（桌面、垃圾、微波爐）" };
 
 const pad = n => String(n).padStart(2, "0");
 const ymd = d => `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`;
@@ -104,6 +104,7 @@ export default async function handler(req, res) {
   }
   const du =dutySnap.exists ? dutySnap.data() : {}, duPub = !!du.a && du.pub !== false;
   const names = Object.assign({}, DUTY_NAMES, Object.fromEntries((Array.isArray(cfg.dutyTasks) ? cfg.dutyTasks : []).map(x => [x.id, x.name])));
+  if ((cfg.dutyOrderV || 0) < 4 && names.dt14 === "二樓整理") names.dt14 = DUTY_NAMES.dt14; // 改名前存下的項目（和 index.html 的 dutyTasks 相同）
   const order = (Array.isArray(cfg.dutyTasks) ? cfg.dutyTasks.map(x => x.id) : Object.keys(DUTY_NAMES));
   const dutyOf = id => {
     if (!duPub) return [];

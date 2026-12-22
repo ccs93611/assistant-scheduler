@@ -1313,7 +1313,7 @@ body.gated .shell{display:none;}
           <p class="desc">「工作安排」自動分配與手動修改時依照的規則，會跟著「編輯項目」的設定即時更新。</p>
           <p class="desc"><b>開診後的工作</b>：「值班」（名稱含值班）優先給當天上午班＋晚班（或全天）的人，但整月次數仍盡量人人平均；其他開診後的工作（例如 Call 回診）優先給當天流動人數最多的那一班裡的流動。</p>
           <p class="desc"><b>換班時自動跟著換</b>（助理同意換班申請時）：開診前、收診後的每日工作，換走那天原負責人不再是當天第一班（開診前）／最後一班（收診後）、接手的人變成是，就改由接手的人負責；每週 1 次的工作，開診前看早診、收診後看晚診，原負責人換走的是這一週最後一個早診（晚診）時，整週的這項工作改由接手的人負責；開診後的工作（含值班、Call 回診），換走的是原負責人那天的午班，就由接手午班的人負責；換走的是別班、但換完那天整天沒班，也由接手的人負責。提出換班與同意換班時，畫面會列出哪些工作會交到誰手上。管理者在班表上手動調整不會自動跟著換。</p>
-          <p class="desc"><b>請假時自動改人</b>：值班的原負責人請假、那天午班和晚班都沒上，改給其他上早＋午班（或全天）的人；其他開診後的工作（Call 回診）的原負責人請假、那天整天沒上，改給當天流動人數最多那一班的流動。「二樓整理」的原負責人請假、那天午班和晚班都沒上（工作安排已發布後），改給當天晚班二樓整理次數最少的人，不限時間（當天才請假也會改）；請假但午班或晚班還有上，維持由他負責。「倒垃圾」的人請假、或請了從一早（第一診開始時間）就開始的家庭照顧假，在前一天截止時間前從早班遞補（詳見工作安排規則）。同一項目本月次數少的優先；找不到人時維持原本的人。自動改人的格子以綠框標示（滑鼠移上去可看原本是誰）；不需要管理者開著系統，任何人打開系統時都會自動檢查。</p>
+          <p class="desc"><b>請假時自動改人</b>：值班的原負責人請假、那天午班和晚班都沒上，改給其他上早＋午班（或全天）的人；其他開診後的工作（Call 回診）的原負責人請假、那天整天沒上，改給當天流動人數最多那一班的流動。「二樓整理」的原負責人請假、那天午班和晚班都沒上（工作安排已發布後），改給當天晚班本月做這項次數最少的人，不限時間（當天才請假也會改）；請假但午班或晚班還有上，維持由他負責。「倒垃圾」的人請假、或請了從一早（第一診開始時間）就開始的家庭照顧假，在前一天截止時間前從早班遞補（詳見工作安排規則）。同一項目本月次數少的優先；找不到人時維持原本的人。自動改人的格子以綠框標示（滑鼠移上去可看原本是誰）；不需要管理者開著系統，任何人打開系統時都會自動檢查。</p>
           <div class="rules-doc" id="dutyRulesDoc"></div>
         </div>
       </div>
@@ -6461,7 +6461,7 @@ const DUTY_DEFAULT=[
   {id:'dt11',name:'設備關機（燈、空調、空壓機、X光機、吸唾機、RO機）',g:'post',n:1,freq:0,link:{t:'same',id:'dt12'}},{id:'dt12',name:'診療椅、電腦關機、管線消毒、放氣、拆膠膜',g:'post',n:1,freq:0,link:{t:'same',id:'dt11'}},
   {id:'dt13',name:'掃地',g:'post',n:1,freq:2,color:'orange'},
   {id:'dt15',name:'拖地',g:'post',n:1,freq:1,color:'orange'},{id:'dt16',name:'擦拭（架子、桌面、玻璃）',g:'post',n:1,freq:3,color:'orange'},
-  {id:'dt14',name:'二樓整理',g:'post',n:1,freq:0,full:true},
+  {id:'dt14',name:'二樓整理（桌面、垃圾、微波爐）',g:'post',n:1,freq:0,full:true},
 ];
 // 已經存過的項目（舊版沒有 firstN、link 欄位）：預設項目補上月初天數與搭配規則；在「編輯項目」存過一次後就以存下的為準
 const DUTY_FILL=Object.fromEntries(DUTY_DEFAULT.map(t=>[t.id,{firstN:t.firstN||0,link:t.link||null}]));
@@ -6477,6 +6477,8 @@ const dutyTasks=()=>{if(!Array.isArray(cfg.dutyTasks))return DUTY_DEFAULT;
   // 「倒垃圾」移到「打掃門口」上面（之後在編輯項目存過就以存下的順序為準）
   if((cfg.dutyOrderV||0)<3){const a=L.findIndex(t=>t.id==='dt3'),b=L.findIndex(t=>t.id==='dt1');
     if(a>=0&&b>=0&&a!==b-1&&(L[a].g||'pre')===(L[b].g||'pre')){const t=L[a];L=L.filter(x=>x!==t);L.splice(L.findIndex(x=>x.id==='dt1'),0,t);}}
+  // 「二樓整理」改名「二樓整理（桌面、垃圾、微波爐）」（之後在編輯項目存過就以存下的名稱為準；api/cron-daily 也有同樣處理）
+  if((cfg.dutyOrderV||0)<4)L=L.map(t=>t.id==='dt14'&&t.name==='二樓整理'?Object.assign({},t,{name:'二樓整理（桌面、垃圾、微波爐）'}):t);
   return L;};
 // 搭配規則：link {t:'same' 排同樣的人／'diff' 排不同人, id 另一個項目}；雙向生效，對方項目不存在時忽略
 function dutyRel(tasks){
@@ -6530,7 +6532,7 @@ const dutyIsVt=t=>/值班/.test(t.name||'');
 // 新人：教育中，或列在「不參與自動排班」的主櫃或跟診；「倒垃圾」不排兩個新人一起
 const isNewbie=id=>isTraining(id)||exclOnly(0,id)||exclOnly(FOLLOW,id);
 const dutyIs2F=t=>t.id==='dt14'||/二樓整理/.test(t.name||''); // 二樓整理：請假且午晚班都沒上時從晚班遞補（見 dutyMaint）
-const dutyNoTwoNew=t=>t.id==='dt3'||/倒垃圾/.test(t.name||'');
+const dutyNoTwoNew=t=>t.id==='dt3'||(!dutyIs2F(t)&&/倒垃圾/.test(t.name||'')); // 二樓整理就算改成含「倒垃圾」的名稱，也不套用早上倒垃圾的規則
 // 家庭照顧假蓋到當天第一診的開始時間（例如 08:30 開始請）：一早的倒垃圾做不到，視同不在早班
 function dutyFcEarly(id,x){
   const S=SHIFTS.find(s=>!closedAt(x.dow,s.id,x.key));if(!S)return false;
@@ -6693,7 +6695,7 @@ function dutyEditTasks(){
     <p class="hint" style="margin:4px 0 0">工作安排發布後，倒垃圾排的人請假或不在早班時，在這個時間前知道才會自動從當天早班找倒垃圾次數最少的人遞補。</p>`,ov=>{
     grab(ov);if(L.some(t=>!t.name)){toast('項目名稱不能空白。','warn');return false;}
     const ta=(ov.querySelector('[data-trashat]')||{}).value,tf=/^[0-9]{2}:[0-9]{2}$/.test(ta||'')?ta:trashAt();
-    store.cfg(Object.assign({},cfg,{dutyTasks:L,dutyOrderV:3,trashFillAt:tf}));toast('已更新工作項目。');
+    store.cfg(Object.assign({},cfg,{dutyTasks:L,dutyOrderV:4,trashFillAt:tf}));toast('已更新工作項目。');
   },'儲存');
   const ov=document.querySelector('.overlay:last-of-type');ov.querySelector('.dialog').classList.add('wide');draw(ov);
   ov.addEventListener('change',e=>{const el=e.target.closest('[data-f=link]');if(el)relink(ov,+el.closest('tr').dataset.i);});
