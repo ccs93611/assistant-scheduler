@@ -51,23 +51,25 @@ export async function once(key) {
 }
 
 // 送給指定人員（staff id）所有登記過的裝置；裝置失效（404／410）就刪掉
-// info（可省略）：回填 subs（找到幾台裝置）、err（送失敗的錯誤碼）
-export async function sendTo(sids, payload, info) {
+// info（可省略）：回填 subs（找到幾台裝置）、err（送失敗的錯誤碼與原因）
+// only（可省略）：只送給這個 endpoint 的裝置（測試通知用）
+export async function sendTo(sids, payload, info, only) {
   sids = [...new Set((sids || []).filter(Boolean))];
   if (!sids.length) return 0;
   const subs = [];
   for (let i = 0; i < sids.length; i += 30) {
     const snap = await fs().collection("pushSubs").where("sid", "in", sids.slice(i, i + 30)).get();
-    snap.docs.forEach(d => subs.push(d));
+    snap.docs.forEach(d => { if (!only || d.data().endpoint === only) subs.push(d); });
   }
   if (info) { info.subs = subs.length; info.err = []; }
+  // urgency high：沒標的話是一般優先，手機省電（iPhone 低耗電模式、Android 休眠）時可能延後才送達
   const body = JSON.stringify(payload);
   let n = 0;
   await Promise.all(subs.map(async d => {
     const s = d.data();
-    try { await webpush.sendNotification({ endpoint: s.endpoint, keys: s.keys }, body, { TTL: 86400 }); n++; }
+    try { await webpush.sendNotification({ endpoint: s.endpoint, keys: s.keys }, body, { TTL: 86400, urgency: "high" }); n++; }
     catch (e) { if (e.statusCode === 404 || e.statusCode === 410) await d.ref.delete().catch(() => {}); else console.warn("push", e.statusCode, e.body);
-      if (info) info.err.push(String(e.statusCode || e.code || e.message || e).slice(0, 80)); }
+      if (info) info.err.push([e.statusCode || e.code || e.message || e, e.body].filter(Boolean).join(" ").replace(/\s+/g, " ").slice(0, 80)); }
   }));
   return n;
 }

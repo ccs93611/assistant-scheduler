@@ -3103,6 +3103,33 @@ function pushDetail(at,on,dAt,dOn){
   </tbody></table></div>`).join('')+`
   <ul class="hint" style="margin:12px 0 0;padding-left:20px"><li>管理人員如果本身也是醫師或助理，也會收到那個身分的通知。</li><li>都只會送到「有開啟通知」的手機或電腦（每台裝置要各自在頁首「🔔 通知」開啟）；自己操作的事不會通知自己。</li></ul>`;
 }
+// 測試通知：顯示實際結果（伺服器有沒有送出、手機有沒有收到），不是一律說「已送出」
+// 手機收到時 sw.js 會通知頁面（pushTest）；收到了卻沒看到＝手機的通知設定問題
+const pushSeeHow=()=>isIOS?'<ol style="margin:4px 0 0;padding-left:20px"><li>打開手機「<b>設定</b>」→「<b>通知</b>」→ 找到「<b>新海</b>」</li><li>「<b>允許通知</b>」打開，「<b>鎖定畫面、通知中心、橫幅</b>」三個都打勾</li><li>如果有「<b>通知傳送方式</b>」，選「<b>立即傳送</b>」（不要選排程摘要）</li><li>從螢幕上方往下滑，看看通知中心裡有沒有這則</li></ol>'
+  :'<p style="margin:4px 0 0">請檢查手機或電腦的通知設定：允許瀏覽器（或「新海」）顯示通知，並關閉勿擾模式。</p>';
+async function pushTest(box,btn){
+  const show=(k,h)=>{if(box)box.innerHTML='<div class="sw-duty" style="margin-top:8px"><b class="att-'+k+'">'+h+'</div>';};
+  btn.disabled=true;show('ok','送出中…</b>');
+  let got=false,wake=null;const onMsg=e=>{if(e.data&&e.data.pushTest){got=true;if(wake)wake();}};
+  const sw=navigator.serviceWorker;if(sw)sw.addEventListener('message',onMsg);
+  try{let j;
+    if(mode==='local'||!db){j=window.__mockPushTest;if(!j){show('bad','本機模式不會送通知。</b>');return;}} // 本機測試：{sent,subs,err}
+    else{
+      const reg=await sw.getRegistration('/');if(reg)await reg.update().catch(()=>{});
+      const sub=reg&&await reg.pushManager.getSubscription();if(!sub){show('bad','這台裝置的通知登記不見了。</b><br>請按「關閉這台裝置的通知」，再重新開啟一次。');return;}
+      await pushSave(sub);
+      const u=firebase.auth().currentUser;if(!u)throw new Error('請先登入');
+      const r=await fetch('/api/push',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+(await u.getIdToken())},body:JSON.stringify({test:sub.endpoint})});
+      j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||r.status);
+    }
+    if(!j.sent){show('bad','沒有送出成功。</b><br>'+(j.subs?'錯誤：'+esc((j.err||[]).join('、')||'不明')+'<br>':'')+'請按「關閉這台裝置的通知」，再重新開啟一次；還是不行的話，把這個畫面截圖給管理者。');return;}
+    show('ok','已送出，等待這台裝置收到…</b>');
+    if(!got)await new Promise(r=>{wake=r;setTimeout(r,20000);});
+    if(got)show('ok','✅ 這台裝置已經收到。</b><br>如果沒看到通知跳出來，是裝置的通知設定沒有打開：'+pushSeeHow());
+    else show('bad','已經送出，但 20 秒內這台裝置還沒收到。</b><br>請確認網路正常、低耗電模式已關閉，再試一次。如果剛才有看到通知，就代表正常。');
+  }catch(e){show('bad','測試失敗：'+esc(String(e.message||e))+'</b>');}
+  finally{btn.disabled=false;if(sw)sw.removeEventListener('message',onMsg);}
+}
 function pushDialog(){
   const at=cfg.pushDailyAt||'22:00';
   const st=pushSubState?'<b class="att-ok">已開啟</b>':'<b class="att-bad">未開啟</b>';
@@ -3110,13 +3137,13 @@ function pushDialog(){
     ${!pushOk()&&isIOS&&!isStandalone()?`<p>iPhone 要先把系統加入主畫面：</p>${iosHow}`:''}
     ${pushOk()&&!pushSubState&&Notification.permission==='denied'?`<div class="sw-duty" style="margin-bottom:8px"><b>通知目前被封鎖</b>，按「開啟」不會跳出詢問。請先照下面步驟改成允許：${pushDeniedHow()}</div>`:''}
     <p class="hint">開啟後會通知你：有人向你提出換班、你的換班被同意或拒絕、請假審核結果、工作安排因換班或請假改給你、管理者發布班表或工作安排、有適合你的加班空缺，以及每天 ${esc(at)} 提醒明天的班別與工作。每台手機或電腦要各自開啟。</p>
-    <div style="display:flex;gap:8px;flex-wrap:wrap;margin:8px 0">${pushSubState?'<button type="button" class="small" data-pushtest>送一則測試通知</button><button type="button" class="small danger" data-pushoff>關閉這台裝置的通知</button>':'<button type="button" class="small primary" data-pushon>開啟這台裝置的通知</button>'}</div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin:8px 0">${pushSubState?'<button type="button" class="small" data-pushtest>送一則測試通知</button><button type="button" class="small danger" data-pushoff>關閉這台裝置的通知</button>':'<button type="button" class="small primary" data-pushon>開啟這台裝置的通知</button>'}</div><div data-pushres></div>
     `,()=>{},'關閉');
   const ov=document.querySelector('.overlay:last-of-type');ov.querySelector('[data-x]')?.remove();
   ov.addEventListener('click',async e=>{
     if(e.target.closest('[data-pushon]')){if(await pushEnable())ov.remove();}
     if(e.target.closest('[data-pushoff]')){await pushDisable();ov.remove();}
-    if(e.target.closest('[data-pushtest]')){await pushSend({to:[myStaffId()],self:true,title:'測試通知',body:'收到這則就代表這台裝置的通知正常。',tag:'test'});toast('已送出，幾秒內會收到。');}
+    if(e.target.closest('[data-pushtest]')){await pushTest(ov.querySelector('[data-pushres]'),e.target.closest('[data-pushtest]'));}
   });
 }
 $('pushBtn').addEventListener('click',pushDialog);
