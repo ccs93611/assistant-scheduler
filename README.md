@@ -133,6 +133,7 @@ HTML（7 個 <section id="tab-*">）
 
 - `OWNER_EMAILS`（`index.html`）與 `firestore.rules` 裡列出的 Gmail 不必綁定，一律是超級管理員；兩邊要一致。
 - 其他人要由超級管理員到「人員名單 → 權限」填入 Gmail 並選擇權限，才能登入。新設定時預設為「僅檢視」。還沒有 Gmail 的人也可以先設定權限（存在 `staff.permPreset`），之後填入 Gmail 時就套用並清掉預設。
+- **登入後填寫個資**（`needPrivInfo()`／`openPrivGate()`）：醫師與助理登入排班系統後，身分證字號、生日、電話、E-mail、戶籍地址、通訊地址有任何一欄空白，就要先填完才能使用；到職、離職日期由超級管理員填，不檢查。讀不到自己的個資時（規則沒發布、斷線）不會擋。本機測試用 `&as=權限:人員id`。
 - 「停權」（人員名單，離職左邊）：超級管理員可以暫停某人的登入，保留帳號綁定，`access/{Gmail}.perm` 改為 `suspended`、原本的權限存在 `prevPerm`；被停權的人登入後只會看到停權訊息，Firestore 規則也不給任何讀寫權限。按「恢復權限」還原。
 
 ### 多人同時編輯班表
@@ -155,7 +156,7 @@ HTML（7 個 <section id="tab-*">）
 | `pay/{staffId}_{YYYY-MM}` | `{staffId, ym, base, attend, perf, skill, duty, otMin, selfInd, selfTeam, stars, labor, health, dependents, lateMin, items, note}` 當月薪資項目 |
 | `personalEvents/{id}` | 個人事件假（婚假、喪假、產檢假、產假、流產產假、育嬰假）的事件日期 |
 | `lottery/{YYYY-MM}`、`lotteryBets/{id}` | 排休抽籤的設定、結果與每人放的籌碼（見「排休抽籤」） |
-| `data/private/people/{staffId}` | 個資 |
+| `data/private/people/{staffId}` | 個資。超級管理員可看可改；本人可看自己的，並填寫到職、離職日期以外的欄位 |
 | `access/{Gmail}` | `{staffId, perm}` 帳號綁定與權限 |
 
 ### 薪資
