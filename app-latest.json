@@ -1,10 +1,10 @@
 {
   "android": {
     "version": "1.0.0",
-    "build": 5,
-    "builtAt": "2026-12-16T09:55:00.438Z",
-    "url": "apk/xinhai-kiosk.apk?v=5",
-    "notes": "重新建置：舊的下載連結已失效，改由本網站提供下載，功能與上一版相同"
+    "build": 8,
+    "builtAt": "2026-12-24T08:39:59.885Z",
+    "url": "apk/xinhai-kiosk.apk?v=8",
+    "notes": "可在設定選為主畫面（開機自動進入打卡、按主畫面鍵回到打卡）；畫面跟著平板轉向"
   },
   "ios": null,
   "cs": {

@@ -145,6 +145,10 @@ footer{color:var(--faint);font-size:.75rem;text-align:center;padding-top:8px}
 .menu{display:flex;flex-direction:column;gap:10px}
 .menu button{text-align:left;padding:16px 18px}
 .menu small{display:block;color:var(--sub);font-size:.8rem;margin-top:2px}
+.xm-box{max-height:90vh;overflow:auto}
+.xm{margin:0 0 4px;padding-left:22px;line-height:1.6}
+.xm li{margin-bottom:8px}
+.xm small{color:var(--sub)}
 select,input[type=text],input[type=number]{width:100%;background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:12px}
 label.chk{display:flex;gap:10px;align-items:flex-start;margin-top:12px;line-height:1.55;color:var(--sub);font-size:.9rem}
 label.chk input{width:22px;height:22px;flex:none;margin-top:2px}
@@ -274,8 +278,28 @@ label.chk input{width:22px;height:22px;flex:none;margin-top:2px}
       <button id="mEnroll">登錄臉部<small>為人員登錄或重新登錄臉部特徵</small></button>
       <button id="mFaces">已登錄名單<small>查看、刪除已登錄的臉部特徵</small></button>
       <button id="mReload">重新整理<small>重新載入頁面與辨識模型</small></button>
+      <button id="mXiaomi">平板設定指引<small>小米／紅米平板當打卡機要開的系統設定</small></button>
       <button class="primary" id="mClose">回到打卡</button>
     </div>
+  </div>
+</div>
+<!-- 平板設定指引（小米 HyperOS） -->
+<div class="ov" id="xmOv" hidden>
+  <div class="box xm-box">
+    <h2>平板設定指引（小米／紅米）</h2>
+    <p>小米系統省電很積極，打卡機請照下面設定一次。選單名稱依系統版本可能略有不同。</p>
+    <ol class="xm">
+      <li><b>相機權限</b>：設定 → 應用程式 → 管理應用程式 → 新海打卡 → 應用程式權限 → 相機 →「僅在使用中允許」或「允許」。</li>
+      <li><b>自啟動</b>：同一頁打開「自啟動」。</li>
+      <li><b>省電策略</b>：同一頁 → 省電策略 →「無限制」。</li>
+      <li><b>鎖定在最近任務</b>：打開多工畫面，長按「新海打卡」→ 點鎖頭，系統清理時不會被關掉。</li>
+      <li><b>設為主畫面（建議）</b>：設定 → 應用程式 → 預設應用程式 → 主畫面 → 選「新海打卡」。之後開機會自動進入打卡，按主畫面鍵也會回到打卡。<br><small>要回到一般桌面：從上方下拉 → 齒輪進入設定 → 同一處改回「系統桌面」。</small></li>
+      <li><b>螢幕固定（選用）</b>：設定 → 更多設定（或「額外設定」）→ 螢幕固定 → 開啟；多工畫面長按「新海打卡」→ 固定。已設為主畫面的可以不用。</li>
+      <li><b>螢幕常亮</b>：打卡 App 開著時螢幕不會休眠，請一直接上充電器。</li>
+      <li><b>更新元件</b>：Google Play 更新「Android System WebView」和「Chrome」，相機與辨識比較穩定。</li>
+      <li><b>擺放</b>：直放、鏡頭在上方，鏡頭高度約 150 公分（大多數人眼睛高度），避免背光（身後不要正對窗戶）。</li>
+    </ol>
+    <div class="row"><button class="primary" id="xmClose">返回</button></div>
   </div>
 </div>
 <!-- 臉部登錄 -->
@@ -790,7 +814,8 @@ async function loadModels(){
 // 臉夠大、夠正、分數夠高才拿來比對
 function faceQuality(f,video){
   if(!f)return 'none';
-  const w=f.box?.[2]||0,vw=video.videoWidth||1;
+  // 以畫面的長邊為基準：直放（直向影像）和橫放的「太遠／太近」距離一樣
+  const w=f.box?.[2]||0,vw=Math.max(video.videoWidth||0,video.videoHeight||0)||1;
   if((f.faceScore??f.score??0)<0.75)return 'weak';
   if(w<vw*0.18)return 'far';
   if(settings.noScreen&&w>vw*0.7)return 'near'; // 臉寬超過畫面 70% 才請退後（原本 60% 要站太遠）；太近時看不到手機邊框
@@ -1200,6 +1225,8 @@ $('keypad').addEventListener('click',async e=>{
 $('gear').onclick=openPin;
 $('mClose').onclick=()=>{$('adminOv').hidden=true;paused=false;endScan();};
 $('mReload').onclick=()=>location.reload();
+$('mXiaomi').onclick=()=>{$('adminOv').hidden=true;$('xmOv').hidden=false;};
+$('xmClose').onclick=()=>{$('xmOv').hidden=true;$('adminOv').hidden=false;};
 
 // ---------- 管理：登錄臉部 ----------
 const roleOrder={assistant:0,doctor:1,manager:2};

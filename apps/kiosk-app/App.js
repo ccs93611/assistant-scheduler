@@ -1,6 +1,7 @@
 // 新海打卡：把 kiosk.html 包成 iOS / Android App，放在診所的平板上當打卡機。
 // 辨識、打卡、資料同步都在網頁（kiosk.html）裡；App 只負責：相機權限、全螢幕、螢幕不休眠、斷線重試，
 // 以及把「裝置編號」交給網頁（window.KIOSK_HW），讓排班系統可以綁定這台平板。
+// 畫面跟著平板轉向（app.json orientation: default，建議直放）；可在 Android 設定選為「主畫面」（plugins/with-home-launcher.js）。
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { BackHandler, Platform, Pressable, StatusBar, StyleSheet, Text, View } from 'react-native';
 import { WebView } from 'react-native-webview';
