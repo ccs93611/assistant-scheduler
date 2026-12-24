@@ -5034,6 +5034,7 @@ function renderRulesDoc(){
       <li>助理工時必須排滿合理工時：一般崗位排完後，工時不足的助理會加排到副櫃（空著時）或流動，直到達到合理工時；補足時不使用超時。受請假、每日班數等條件限制而排不滿時，會在排班完成訊息列出差幾小時。</li>
       <li>助理每月全天班上限：<b>${MAXF}</b> 次。</li>
       <li>助理每月早+晚上限：<b>${MAXDN}</b> 次。</li>
+      <li>同一人不安排連續 2 天全天班（跨週也算，跨月不算；中間隔著週日或休診日不算連續）。</li>
     </ol>
     <h3>三、盡量做到的偏好 <span class="pill">越前面越優先</span></h3>
     <ol>
@@ -5278,6 +5279,8 @@ function removeFrom(id,wk,ck,pi){
 
 // 工時計算：每班 3.5 小時；同一天早午晚三班都上計 10 小時（另計加班 0.5，加班不計入四週工時）
 const dayHours=n=>n>=3?10:n*3.5;
+// 不連續 2 天全天班：前一天或後一天（日曆日，含跨週；只看同一個月，跨月不管）已經上滿三班就回傳那一天，沒有回傳 null。countOn(週一, dow)＝那天的班數
+const fullBeside=(key,countOn)=>[-1,1].map(n=>addD(key,n)).find(k=>{const d=parseYmd(k);return k.slice(0,7)===key.slice(0,7)&&countOn(ymd(mondayOf(d)),(d.getDay()+6)%7)>=SHIFTS.length;})||null;
 function autoSchedule(fillOnly){
   const mi=monthInfo();
   const inMonth=new Set(mi.dates.map(x=>x.key));
@@ -5345,6 +5348,7 @@ function autoSchedule(fillOnly){
     const nxt=SHIFTS.map(x=>x.id).filter(x=>cur.includes(x)||x===shId);
     const c0=comboOf(cur),c1=comboOf(nxt);
     if(c1==='full'&&cnt[id].full-(c0==='full')+1>MAXF)return false;
+    if(c1==='full'&&fullBeside(key,(w,dw)=>dCount(w,dw,id)))return false; // 不連續 2 天全天班
     if(c1==='dn'&&cnt[id].dn-(c0==='dn')+1>MAXDN)return false;
     return hoursOk(id,idxOf(key),dayHours(nxt.length)-dayHours(cur.length));
   };
@@ -5943,6 +5947,7 @@ function gapWhy(wk,ck,pi){
     if(inPos<0&&!lv&&c.hours+3.5>cap+OT+1e-9)why.push(`本月工時 ${Math.round(c.hours*10)/10}／${cap} 小時，再排會超過上限（最多加班 ${OT} 小時）`);
     const nxt=SHIFTS.map(x=>x.id).filter(x=>on.includes(x)||x===shId);
     if(inPos<0&&nxt.length===3&&c.fullDays>=MAXF)why.push(`全天班已 ${c.fullDays} 次（上限 ${MAXF}）`);
+    if(inPos<0&&nxt.length===3){const k=fullBeside(key,(w,dw)=>SHIFTS.filter(x=>getCell(w,dw+'_'+x.id).some(y=>ppl(y).includes(a.id))).length);if(k)why.push(`${md(parseYmd(k))} 已是全天班（不排連續 2 天全天班）`);}
     if(inPos<0&&nxt.length===2&&nxt.join()==='day,night'&&c.dn>=MAXDN)why.push(`早＋晚已 ${c.dn} 次（上限 ${MAXDN}）`);
     return {a,why,info};
   });
