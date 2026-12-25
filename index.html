@@ -2998,6 +2998,26 @@ async function pushSend(o){
     const r=await fetch('/api/push',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+tk},body:JSON.stringify(o)});
     if(!r.ok)console.warn('push',r.status,await r.text().catch(()=>''));}catch(e){console.warn('push',e);}
 }
+// ---- 點手機通知打開系統後，用視窗顯示原通知的內容 ----
+// sw.js 在點通知時存在 Cache Storage「notice」；這裡讀出後就刪掉，登入完成、個資填完後才顯示。超過 10 分鐘前點的不再顯示
+let noticeWait=[],noticeLast=0;
+async function noticeTake(){
+  if(!('caches' in window))return;
+  try{const c=await caches.open('notice'),r=await c.match('/__notice');if(!r)return;
+    const n=await r.json();await c.delete('/__notice');
+    if(!n||n.clicked===noticeLast||Date.now()-n.clicked>600000||!(n.title||n.body))return;
+    noticeLast=n.clicked;noticeWait.push(n);noticeShow();
+  }catch(e){console.warn('notice',e);}
+}
+function noticeShow(){
+  if(!noticeWait.length||!['live','local'].includes(mode)||!$('gate').hidden||privGateEl)return;
+  const list=noticeWait;noticeWait=[];
+  list.forEach(n=>{const d=n.at?new Date(n.at):null;
+    dialog(`<h3>🔔 ${esc(n.title||'通知')}</h3><p style="white-space:pre-line;overflow-wrap:anywhere;color:var(--ink);font-size:1rem;line-height:1.7">${esc(n.body)}</p>${d?`<p class="hint" style="margin:0 0 12px">${md(d)}（${DAYS[(d.getDay()+6)%7]}）${pad(d.getHours())}:${pad(d.getMinutes())} 收到</p>`:''}`,()=>{},'知道了',false,null);});
+}
+noticeTake();
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)noticeTake();});
+if('serviceWorker' in navigator)navigator.serviceWorker.addEventListener('message',e=>{if(e.data&&e.data.notice)noticeTake();});
 function pushNag(b){
   if(mode==='local'||!db||!myStaffId()||!['view','self','manage','super','admin'].includes(effPerm()))return;
   if(pushSubState!==false||localStorage.getItem('pushNagOff'))return;
@@ -3170,7 +3190,7 @@ function renderAll(){
   else if(viewOnly()) b.innerHTML=`<div class="banner">你的權限：${PERMS.view}${myStaffId()?'':'（尚未綁定人員）'}。${byId(myStaffId())?.role==='doctor'?'可以查看班表、自己的請假，以及待你審核的加班。':byId(myStaffId())?.role==='assistant'?'可以查看班表、自己的請假與自己的薪資；開放換班時可以換自己的班。':'可以查看班表。'}如需修改，請洽診所管理者。</div>`;
   else if(mode==='local') b.innerHTML='<div class="banner">目前無法連到共用資料庫，資料只會存在這台裝置的瀏覽器裡。</div>';
   else b.innerHTML='';
-  privGateCheck();if(!privGateEl){faceNag(b);pushNag(b);} // 個資還沒填完時先填個資，其他提醒之後再顯示
+  privGateCheck();noticeShow();if(!privGateEl){faceNag(b);pushNag(b);} // 個資還沒填完時先填個資，其他提醒之後再顯示
   $('pushBtn').hidden=mode==='local'||!db||!myStaffId();if(pushSubState===null){pushSubState=undefined;pushCheck().then(()=>renderAll());}
   document.querySelectorAll('[data-w]').forEach(el=>el.disabled=!canWrite);
   // 沒有排班權限：定案按鈕直接隱藏（不只是停用）；其他排班按鈕在下方依分頁一起處理
