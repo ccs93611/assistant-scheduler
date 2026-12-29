@@ -45,7 +45,7 @@ h1{margin:0;font-size:24px;line-height:1.25}
 <script>
 'use strict';
 // 換新版時：PDF 與預覽圖（webp）一起換掉 media/notes/ 的同名檔案，並把 V 加 1，避免開到舊版
-const V=15;
+const V=16;
 const NOTES=[['extraction','拔牙後'],['implant','植牙後'],['bone-graft','補骨後'],['gum-graft','補肉後'],['sinus','鼻竇手術後'],['braces','矯正器配戴'],['invisalign','隱適美配戴']];
 document.getElementById('list').innerHTML=NOTES.map(([id,t])=>`<a class="card" href="media/notes/${id}.pdf?v=${V}" target="_blank" rel="noopener"><img src="media/notes/${id}.webp?v=${V}" alt="${t}注意事項預覽" loading="lazy" width="744" height="1053"><div class="b"><b>${t}</b><span>開啟列印</span></div></a>`).join('');
 </script>
