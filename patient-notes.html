@@ -9,7 +9,7 @@
 <link rel="icon" href="icons/icon-ti-512.png?v=1" type="image/png" sizes="512x512">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon-ti.png?v=1">
 <meta property="og:title" content="新海患者注意事項">
-<meta property="og:description" content="新海美學牙醫診所・手術後注意事項">
+<meta property="og:description" content="新海美學牙醫診所・手術後與矯正注意事項">
 <meta property="og:image" content="https://shinyhi-dental.vercel.app/icons/og-image-tp.png?v=2">
 <meta property="og:type" content="website">
 <style>
@@ -45,8 +45,8 @@ h1{margin:0;font-size:24px;line-height:1.25}
 <script>
 'use strict';
 // 換新版時：PDF 與預覽圖（webp）一起換掉 media/notes/ 的同名檔案，並把 V 加 1，避免開到舊版
-const V=4;
-const NOTES=[['extraction','拔牙後'],['implant','植牙後'],['bone-graft','補骨後'],['gum-graft','補肉後'],['sinus','鼻竇手術後']];
+const V=5;
+const NOTES=[['extraction','拔牙後'],['implant','植牙後'],['bone-graft','補骨後'],['gum-graft','補肉後'],['sinus','鼻竇手術後'],['braces','第一次戴矯正器']];
 document.getElementById('list').innerHTML=NOTES.map(([id,t])=>`<a class="card" href="media/notes/${id}.pdf?v=${V}" target="_blank" rel="noopener"><img src="media/notes/${id}.webp?v=${V}" alt="${t}注意事項預覽" loading="lazy" width="744" height="1053"><div class="b"><b>${t}</b><span>開啟列印</span></div></a>`).join('');
 </script>
 </body>
