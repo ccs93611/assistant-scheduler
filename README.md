@@ -20,10 +20,10 @@
 
 | 位置 | 內容 |
 |---|---|
-| 根目錄 | 各系統網頁（`index.html`、`treatment-plan.html`、`consumables.html`、`kiosk.html`、`devices.html`、`treatments.html`、App 下載頁 `app*.html`）、`firestore.rules`、`app-latest.json`。網頁留在根目錄，App、書籤、QR code 都用這些網址 |
+| 根目錄 | 各系統網頁（`index.html`、`treatment-plan.html`、`consumables.html`、`kiosk.html`、`devices.html`、`treatments.html`、患者注意事項 `patient-notes.html`、App 下載頁 `app*.html`）、`firestore.rules`、`app-latest.json`。網頁留在根目錄，App、書籤、QR code 都用這些網址 |
 | `js/` | 共用程式：`read-counter.js`（雲端讀取筆數）、`device-modal.js`（設備認證彈窗）、`cs-link.js`（治療計劃單與耗材登記的植體聯動）、`treatment-info.js`、`treatment-figs.js`（治療介紹） |
 | `icons/` | 網頁圖示、主畫面圖示、分享預覽圖（`og-image*`）、浮水印 `tp-watermark.png` |
-| `media/` | 治療介紹用的圖片 |
+| `media/` | 治療介紹用的圖片；`media/notes/` 是患者注意事項的 PDF 與預覽圖 |
 | `apps/` | 三個 App 專案：`kiosk-app`（新海打卡）、`cs-app`（新海耗材）、`tp-app`（新海治療計劃單） |
 
 ## 程式結構（都在 `index.html` 的 `<script>` 內）

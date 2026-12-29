@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0e1823">
+<title>新海患者注意事項</title>
+<link rel="icon" href="icons/icon-ti.svg?v=1" type="image/svg+xml">
+<link rel="icon" href="icons/icon-ti-512.png?v=1" type="image/png" sizes="512x512">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon-ti.png?v=1">
+<meta property="og:title" content="新海患者注意事項">
+<meta property="og:description" content="新海美學牙醫診所・手術後注意事項">
+<meta property="og:image" content="https://shinyhi-dental.vercel.app/icons/og-image-tp.png?v=2">
+<meta property="og:type" content="website">
+<style>
+/* 配色、字級跟 diseases.html（牙科常見疾病）一致。列印用 media/notes/ 的 PDF（A4 一頁），不列印這個網頁 */
+:root{color-scheme:dark;--bg:#0e1823;--panel:#1a2226;--ink:#e3eaec;--muted:#93a3a9;--line:#2c383d;--card-line:#4a6572;--accent:#3fb6b9;--accent-ink:#0b1416}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:15px/1.6 "Noto Sans TC","Microsoft JhengHei",system-ui,sans-serif}
+.wrap{max-width:960px;margin:0 auto;padding:0 16px 40px}
+header.top{padding:22px 0 10px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header.top img{width:44px;height:44px;border-radius:10px}
+h1{margin:0;font-size:24px;line-height:1.25}
+.sub,.hint{font-size:13px;color:var(--muted)}
+.hint{font-size:14px;margin:4px 0 16px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:16px}
+.card{display:flex;flex-direction:column;background:var(--panel);border:1.5px solid var(--card-line);border-radius:12px;overflow:hidden;color:inherit;text-decoration:none}
+.card:hover,.card:focus-visible{border-color:var(--accent);outline:none}
+.card img{display:block;width:100%;height:auto;aspect-ratio:210/297;background:#fff}
+.card .b{padding:12px 14px;display:flex;align-items:center;justify-content:space-between;gap:10px}
+.card b{font-size:17px}
+.card span{flex:none;background:var(--accent);color:var(--accent-ink);border-radius:6px;padding:4px 12px;font-size:14px;font-weight:700}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <img src="icons/icon-ti.svg?v=1" alt="">
+    <div><h1>患者注意事項</h1><div class="sub">新海美學牙醫診所</div></div>
+  </header>
+  <p class="hint">點選要給患者的那一張，會開啟 PDF，直接列印即可（A4 一頁）。</p>
+  <main class="grid" id="list"></main>
+</div>
+<script>
+'use strict';
+// 換新版時：PDF 與預覽圖（webp）一起換掉 media/notes/ 的同名檔案，並把 V 加 1，避免開到舊版
+const V=1;
+const NOTES=[['extraction','拔牙後'],['implant','植牙後'],['bone-graft','補骨後'],['gum-graft','補肉後'],['sinus','鼻竇手術後']];
+document.getElementById('list').innerHTML=NOTES.map(([id,t])=>`<a class="card" href="media/notes/${id}.pdf?v=${V}" target="_blank" rel="noopener"><img src="media/notes/${id}.webp?v=${V}" alt="${t}注意事項預覽" loading="lazy" width="744" height="1053"><div class="b"><b>${t}</b><span>開啟列印</span></div></a>`).join('');
+</script>
+</body>
+</html>
