@@ -26,11 +26,21 @@ h1{margin:0;font-size:24px;line-height:1.25}
 .hint{font-size:14px;margin:4px 0 16px}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:16px}
 .card{display:flex;flex-direction:column;background:var(--panel);border:1.5px solid var(--card-line);border-radius:12px;overflow:hidden;color:inherit;text-decoration:none}
-.card:hover,.card:focus-visible{border-color:var(--accent);outline:none}
 .card img{display:block;width:100%;height:auto;aspect-ratio:210/297;background:#fff}
-.card .b{padding:12px 14px;display:flex;align-items:center;justify-content:space-between;gap:10px}
+.card .b{padding:12px 14px 14px;display:flex;flex-direction:column;gap:10px}
+.acts{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
 .card b{font-size:17px}
-.card span{flex:none;background:var(--accent);color:var(--accent-ink);border-radius:6px;padding:4px 12px;font-size:14px;font-weight:700}
+.btn{display:flex;align-items:center;justify-content:center;min-height:44px;padding:4px 6px;border:1.5px solid var(--accent);border-radius:8px;background:none;color:var(--accent);font:700 14px/1.2 inherit;font-family:inherit;text-decoration:none;cursor:pointer}
+.btn.p{background:var(--accent);color:var(--accent-ink)}
+.btn:focus-visible,.card>a:focus-visible{outline:3px solid #f0a500;outline-offset:2px}
+dialog{margin:auto;width:min(420px,calc(100vw - 24px));border:0;border-radius:16px;padding:20px;background:#fff;color:#1b2126;text-align:center;color-scheme:light}
+dialog::backdrop{background:rgba(0,0,0,.7)}
+dialog h2{margin:0;font-size:22px;line-height:1.3}
+dialog p{margin:4px 0 0;color:#444}
+dialog img{display:block;width:100%;height:auto;image-rendering:pixelated}
+dialog .u{font-size:13px;overflow-wrap:anywhere;margin:0 0 14px}
+dialog .acts{grid-template-columns:1fr 1fr}
+dialog .btn{border-color:#0b6470;color:#0b6470}dialog .btn.p{background:#0b6470;color:#fff}
 </style>
 </head>
 <body>
@@ -39,15 +49,33 @@ h1{margin:0;font-size:24px;line-height:1.25}
     <img src="icons/icon-ti.svg?v=1" alt="">
     <div><h1>患者注意事項</h1><div class="sub">新海美學牙醫診所</div></div>
   </header>
-  <p class="hint">點選要給患者的那一張，會開啟 PDF，直接列印即可（A4 一頁）。</p>
+  <p class="hint">給紙本：點「列印」。傳給患者手機：點「QR code」請患者掃描，或點「複製網址」貼到 LINE。</p>
   <main class="grid" id="list"></main>
 </div>
+<dialog id="qr" aria-labelledby="qrT"><h2 id="qrT"></h2><p>請用手機相機掃描</p><img id="qrI" alt="" width="740" height="740"><p class="u" id="qrU"></p><div class="acts"><button type="button" class="btn" id="qrC">複製網址</button><button type="button" class="btn p" id="qrX">關閉</button></div></dialog>
 <script>
 'use strict';
+// 患者用手機看的網頁是 n/{id}/（樣式 n/note.css），QR code 是 n/qr/{id}.png。網址已印出、傳出，id 不可更改；內容要和 PDF 同時更新
 // 換新版時：PDF 與預覽圖（webp）一起換掉 media/notes/ 的同名檔案，並把 V 加 1，避免開到舊版
-const V=18;
+const V=19;
 const NOTES=[['extraction','拔牙後'],['implant','植牙後'],['bone-graft','補骨後'],['gum-graft','補肉後'],['sinus','鼻竇手術後'],['braces','矯正器配戴'],['invisalign','隱適美配戴'],['consent','他家假牙黏著同意書']];
-document.getElementById('list').innerHTML=NOTES.map(([id,t])=>`<a class="card" href="media/notes/${id}.pdf?v=${V}" target="_blank" rel="noopener"><img src="media/notes/${id}.webp?v=${V}" alt="${t}預覽" loading="lazy" width="744" height="1053"><div class="b"><b>${t}</b><span>開啟列印</span></div></a>`).join('');
+const $=id=>document.getElementById(id),SITE='https://shinyhi-dental.vercel.app/n/';
+$('list').innerHTML=NOTES.map(([id,t])=>`<div class="card"><a href="media/notes/${id}.pdf?v=${V}" target="_blank" rel="noopener" tabindex="-1" aria-hidden="true"><img src="media/notes/${id}.webp?v=${V}" alt="" loading="lazy" width="744" height="1053"></a><div class="b"><b>${t}</b><div class="acts"><a class="btn p" href="media/notes/${id}.pdf?v=${V}" target="_blank" rel="noopener" aria-label="列印${t}">列印</a><button type="button" class="btn" data-qr="${id}" aria-label="${t} QR code">QR code</button><button type="button" class="btn" data-copy="${id}" aria-label="複製${t}網址">複製網址</button></div></div></div>`).join('');
+let cur='';
+async function copy(id,b){
+  const u=SITE+id;let ok=true;
+  try{await navigator.clipboard.writeText(u)}catch(e){ok=false}
+  if(!ok){prompt('請長按複製這個網址',u);return}
+  clearTimeout(b._t);b.textContent='已複製';b._t=setTimeout(()=>{b.textContent='複製網址'},1800);
+}
+$('list').addEventListener('click',e=>{
+  const c=e.target.closest('[data-copy]'),q=e.target.closest('[data-qr]');
+  if(c)copy(c.dataset.copy,c);
+  if(q){cur=q.dataset.qr;const t=NOTES.find(n=>n[0]===cur)[1];$('qrT').textContent=t;$('qrI').src=`n/qr/${cur}.png`;$('qrI').alt=t+'的 QR code';$('qrU').textContent=SITE+cur;$('qr').showModal()}
+});
+$('qrC').onclick=e=>copy(cur,e.currentTarget);
+$('qrX').onclick=()=>$('qr').close();
+$('qr').addEventListener('click',e=>{if(e.target===$('qr'))$('qr').close()});
 </script>
 </body>
 </html>

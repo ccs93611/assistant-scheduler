@@ -1,0 +1,20 @@
+/* 病人用手機看的注意事項（n/{id}/index.html）共用樣式。內容要與 media/notes/{id}.pdf 一致 */
+*{box-sizing:border-box;margin:0;padding:0}
+html{-webkit-text-size-adjust:100%}
+body{color-scheme:light;background:#fff;color:#1b2126;font:18px/1.65 "Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;line-break:strict;overflow-wrap:anywhere;padding-bottom:calc(84px + env(safe-area-inset-bottom))}
+header,main{max-width:680px;margin:0 auto;padding:0 18px}
+header{padding-top:18px}header:after{content:"";display:block;height:4px;background:var(--c);margin-top:14px}
+header img{display:block;width:170px;height:auto;margin-bottom:14px}
+h1{font-size:29px;line-height:1.25;color:var(--c);font-weight:800}header p{margin-top:4px}
+.keys{display:grid;grid-template-columns:1fr 1fr;gap:18px 10px;padding:22px 0 4px;text-align:center;font-weight:700;line-height:1.35}
+.keys>div{display:flex;flex-direction:column;align-items:center;gap:6px}.ic{width:60px;height:60px;color:var(--c)}
+section{margin-top:26px}h2{font-size:21px;line-height:1.35;color:var(--c);margin-bottom:6px}h2 small{display:block;font-size:16px;font-weight:500;color:#444}
+ul{list-style:none}li{position:relative;padding-left:20px;margin-bottom:8px}li:before{content:"";position:absolute;left:3px;top:.66em;width:8px;height:8px;border-radius:50%;background:var(--c)}
+.days{border:1.5px solid var(--c);border-radius:10px;overflow:hidden}.days>div{padding:11px 14px;border-top:1.5px solid var(--c)}.days>div:first-child{border-top:0;background:#e4eef7}.days>div:last-child{background:#fcece0}
+.days b{margin-right:8px}.days span{font-weight:700}.days i{display:block;font-style:normal;font-size:16px;line-height:1.5}
+.warn{border:2.5px solid #b3301b;border-radius:10px;padding:14px 16px}.warn h2{color:#b3301b}.warn li:before{background:#b3301b}
+.body{margin-top:24px;line-height:1.9}.fee{margin-top:22px;border:1.5px solid var(--c);border-radius:10px;padding:16px;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}.note{margin-top:20px;color:#444}
+.pdf{display:block;margin:26px 0 8px;padding:12px;text-align:center;color:var(--c);border:1.5px solid var(--c);border-radius:10px;text-decoration:none;font-weight:700}
+.call{position:fixed;left:0;right:0;bottom:0;background:var(--c);color:#fff;text-align:center;text-decoration:none;font-weight:700;font-size:19px;padding:15px 10px calc(15px + env(safe-area-inset-bottom))}
+.call:focus-visible,.pdf:focus-visible{outline:3px solid #f0a500;outline-offset:-4px}
+@media(min-width:560px){.keys{grid-template-columns:repeat(4,1fr)}}

@@ -24,6 +24,7 @@
 | `js/` | 共用程式：`read-counter.js`（雲端讀取筆數）、`device-modal.js`（設備認證彈窗）、`cs-link.js`（治療計劃單與耗材登記的植體聯動）、`treatment-info.js`、`treatment-figs.js`（治療介紹） |
 | `icons/` | 網頁圖示、主畫面圖示、分享預覽圖（`og-image*`）、浮水印 `tp-watermark.png` |
 | `media/` | 治療介紹用的圖片；`media/notes/` 是患者注意事項的 PDF 與預覽圖 |
+| `n/` | 患者用手機看的注意事項網頁（`/n/{id}`）、共用樣式與 QR code。網址已傳給患者，不可更改；內容要和 `media/notes/` 的 PDF 同時更新 |
 | `apps/` | 三個 App 專案：`kiosk-app`（新海打卡）、`cs-app`（新海耗材）、`tp-app`（新海治療計劃單） |
 
 ## 程式結構（都在 `index.html` 的 `<script>` 內）
