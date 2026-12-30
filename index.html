@@ -1621,8 +1621,8 @@ body.gated .shell{display:none;}
         </div>
         <div class="card">
           <h2>助理自己加診</h2>
-          <p class="desc">助理按「我要加診」排進去之後，在這段時間內可以自己取消；填 0 代表不開放自己取消。最遲要在該診開始前 10 分鐘取消。</p>
-          <div class="form-row"><div class="field" style="width:230px"><label for="extraCancelH">加診後可以取消的時間（小時）</label><input id="extraCancelH" type="number" min="0" max="720" step="1"></div></div>
+          <p class="desc">助理按「我要加診」排進去之後，在期限內可以自己取消，兩個條件都要符合。「加診後可以取消的時間」填 0 代表不開放自己取消；「最遲開始前」填 0 代表到該診開始前 10 分鐘都可以取消。</p>
+          <div class="form-row"><div class="field" style="width:230px"><label for="extraCancelH">加診後可以取消的時間（小時）</label><input id="extraCancelH" type="number" min="0" max="720" step="1"></div><div class="field" style="width:230px"><label for="extraCancelLead">最遲開始前多久取消（小時）</label><input id="extraCancelLead" type="number" min="0" max="720" step="1"></div></div>
         </div>
         <div class="card">
           <h2>目前的自動排班規則</h2>
@@ -5107,9 +5107,10 @@ function renderRules(){
       const on=tpl[dow+'_'+sh.id]||[];
       return `<td><div class="tpl-cell">${docs.length?docs.map(d=>`<button type="button" class="tpl-doc${on.includes(d.id)?' on':''}" data-tpl="${dow}_${sh.id}" data-doc="${d.id}" aria-pressed="${on.includes(d.id)}"${dis}>${esc(d.code||d.name)}</button>`).join(''):'<span class="hint" style="margin:0">尚無醫師</span>'}</div></td>`;}).join('')}</tr>`).join('')+'</tbody>';}
   const active=document.activeElement;
-  if(active&&active.closest&&active.closest('#needRow,#extraCancelH,#maxPerDay,#maxFull,#maxDN,#otMax')&&active.tagName==='INPUT')return;
+  if(active&&active.closest&&active.closest('#needRow,#extraCancelH,#extraCancelLead,#maxPerDay,#maxFull,#maxDN,#otMax')&&active.tagName==='INPUT')return;
   $('needRow').innerHTML=POS.map((p,pi)=>`<div class="field" style="width:96px"><label for="need${pi}">${p.label}需求人數</label><input id="need${pi}" type="number" min="0" max="5" value="${need(pi)}" data-need="${pi}"${dis}></div>`).join('');
   $('extraCancelH').value=extraCancelH();$('extraCancelH').disabled=!canWrite;
+  $('extraCancelLead').value=extraCancelLead();$('extraCancelLead').disabled=!canWrite;
   $('maxPerDay').value=cfg.maxPerDay||2;$('maxPerDay').disabled=!canWrite;
   $('maxFull').value=Number.isFinite(cfg.maxFullDays)?cfg.maxFullDays:10;$('maxFull').disabled=!canWrite;
   $('maxDN').value=Number.isFinite(cfg.maxDN)?cfg.maxDN:2;$('maxDN').disabled=!canWrite;
@@ -6032,7 +6033,7 @@ document.getElementById('weeks').addEventListener('click',e=>{
   const bad=selfExtraProblem(t);if(bad){toast(bad,'warn');return;}
   const P=POS[t.pi],sh=SHIFTS.find(x=>x.id===t.sh),d=parseYmd(t.date),lbl=`${md(d)}（${DAYS[(d.getDay()+6)%7]}）${sh?.name||''} ${P.label}`,me=myStaffId();
   const dow=Number(t.ck.split('_')[0]),over=dayCount(t.wk,dow,me)+1>(cfg.maxPerDay||2);
-  dialog(`<h3>要加診嗎？</h3><p>${lbl}${t.doc?`（跟 ${esc(codeOf(t.doc))}）`:''}</p><p>同意後會把你排進這一診，算作<b>加診</b>。${extraCancelH()?`加診後 ${extraCancelH()} 小時內可以自己取消（最遲該診開始前 ${SELF_LEAD_MIN} 分鐘）。`:''}</p>${over?`<p class="att-bad">加上這一診，你當天會超過 ${cfg.maxPerDay||2} 班。</p>`:''}${onLeave(me,t.date,t.sh)?'<p class="att-bad">你這一診有請假，加診後請記得確認是否要取消請假。</p>':''}`,()=>{selfExtraAdd(t);},'同意加診');
+  dialog(`<h3>要加診嗎？</h3><p>${lbl}${t.doc?`（跟 ${esc(codeOf(t.doc))}）`:''}</p><p>同意後會把你排進這一診，算作<b>加診</b>。${!extraCancelH()?'':xcTooSoon(t.date,t.sh)?`<b>這一診離開始不到 ${xcLeadTxt()}，加診後不能自己取消。</b>`:`加診後 ${extraCancelH()} 小時內可以自己取消（最遲該診開始前 ${xcLeadTxt()}）。`}</p>${over?`<p class="att-bad">加上這一診，你當天會超過 ${cfg.maxPerDay||2} 班。</p>`:''}${onLeave(me,t.date,t.sh)?'<p class="att-bad">你這一診有請假，加診後請記得確認是否要取消請假。</p>':''}`,()=>{selfExtraAdd(t);},'同意加診');
 },true);
 // 把自己排進這一診（加診）：只改這一個診次的格子、跟診配對與加診名單
 function selfExtraAdd(t){
@@ -6048,12 +6049,16 @@ function selfExtraAdd(t){
   store.cells(t.wk,{[t.ck]:tgt,['L'+t.ck]:lk,['X'+t.ck]:x});
   store.logShift({id:uid('lg'),kind:'extra',at:Date.now(),sid:me,who:[me],gap,slot:{date:t.date,sh:t.sh,pi:t.pi,doc:t.pi===FOLLOW?(lk.find(z=>z[0]===me)||[])[1]||null:null}});
   const d=parseYmd(t.date),sh=SHIFTS.find(z=>z.id===t.sh);
-  toast(`已幫你加診：${md(d)} ${sh?.name||''} ${POS[t.pi].label}。${extraCancelH()?`${extraCancelH()} 小時內可以在班表上方「我的加診」取消。`:''}`);
+  toast(`已幫你加診：${md(d)} ${sh?.name||''} ${POS[t.pi].label}。${extraCancelH()&&!xcTooSoon(t.date,t.sh)?`${fmtAt(Math.min(Date.now()+extraCancelH()*3600e3,xcDeadline(t.date,t.sh)))} 以前可以在班表上方「我的加診」取消。`:''}`);
 }
 // ---------- 取消自己的加診 ----------
-// 加診後 cfg.extraCancelH 小時內（預設 72，0＝不開放）、該診開始前 10 分鐘以前，而且那個月還在開放加診時，可以自己取消
+// 加診後 cfg.extraCancelH 小時內（預設 72，0＝不開放）、該診開始前 cfg.extraCancelLead 小時（預設 24，0＝開始前 10 分鐘）以前，而且那個月還在開放加診時，可以自己取消
 const extraCancelH=()=>Number.isFinite(cfg.extraCancelH)?cfg.extraCancelH:72;
-const xcUntil=x=>Math.min(x.at+extraCancelH()*3600e3,shiftDeadline(x.slot.date,x.slot.sh));
+const extraCancelLead=()=>Number.isFinite(cfg.extraCancelLead)?cfg.extraCancelLead:24;
+const xcLeadTxt=()=>extraCancelLead()?`${extraCancelLead()} 小時`:`${SELF_LEAD_MIN} 分鐘`;
+const xcDeadline=(date,shId)=>shiftDeadline(date,shId)-(extraCancelLead()?extraCancelLead()*3600e3-SELF_LEAD_MIN*60e3:0);
+const xcTooSoon=(date,shId)=>xcDeadline(date,shId)<=Date.now();
+const xcUntil=x=>Math.min(x.at+extraCancelH()*3600e3,xcDeadline(x.slot.date,x.slot.sh));
 const xcCell=x=>{const d=parseYmd(x.slot.date);return {wk:ymd(mondayOf(d)),ck:(d.getDay()+6)%7+'_'+x.slot.sh};};
 // 目前可以取消的加診：人還在那一診、還算加診（換班換走、被管理者移除的不列）；同一診只列最近一次
 function xcList(){
@@ -6067,7 +6072,7 @@ function xcList(){
 const xcSlot=x=>{const c=xcCell(x),pi=getCell(c.wk,c.ck).findIndex(a=>a.includes(myStaffId()));return {id:myStaffId(),wk:c.wk,ck:c.ck,pi:pi<0?x.slot.pi:pi,date:x.slot.date,sh:x.slot.sh};};
 function renderXcCard(){
   const box=$('xcCard'),list=prefs.tab==='schedule'?xcList():[];box.hidden=!list.length;
-  box.innerHTML=list.length?`<h2 style="margin:0 0 4px">我的加診</h2><p class="desc" style="margin:0 0 8px">加診後 ${extraCancelH()} 小時內可以自己取消，最遲要在該診開始前 ${SELF_LEAD_MIN} 分鐘。</p>${list.map(x=>`<div class="xc-row"><div><b>${swSlotTxt(xcSlot(x))}</b><div class="att-mute" style="font-size:.78rem">可以取消到 ${fmtAt(xcUntil(x))}</div></div><button type="button" class="small danger" data-xc="${esc(x.id)}">取消加診</button></div>`).join('')}`:'';
+  box.innerHTML=list.length?`<h2 style="margin:0 0 4px">我的加診</h2><p class="desc" style="margin:0 0 8px">加診後 ${extraCancelH()} 小時內可以自己取消，最遲要在該診開始前 ${xcLeadTxt()}。</p>${list.map(x=>`<div class="xc-row"><div><b>${swSlotTxt(xcSlot(x))}</b><div class="att-mute" style="font-size:.78rem">可以取消到 ${fmtAt(xcUntil(x))}</div></div><button type="button" class="small danger" data-xc="${esc(x.id)}">取消加診</button></div>`).join('')}`:'';
 }
 setInterval(()=>{if(!$('xcCard').hidden)renderXcCard();},30000); // 期限到了就收起來
 $('xcCard').addEventListener('click',e=>{
@@ -6101,7 +6106,7 @@ function xcDo(x,t){
     toast(`已取消加診：${swSlotTxt(t)}。`);
   }).catch(()=>{}); // 儲存失敗時 store 已經跳提示
 }
-// 助理自己加診、換班的期限：最遲在該診開始前 10 分鐘
+// 助理自己加診、換班的期限（取消加診另看 xcDeadline）：最遲在該診開始前 10 分鐘
 const SELF_LEAD_MIN=10;
 const shiftDeadline=(date,shId)=>new Date(`${date}T${(SHIFTS.find(z=>z.id===shId)?.time||'00:00').split('-')[0]}:00`).getTime()-SELF_LEAD_MIN*60e3;
 const shiftTooLate=(date,shId)=>shiftDeadline(date,shId)<=Date.now();
@@ -9429,6 +9434,7 @@ document.querySelectorAll('.staff-table').forEach(tb=>tb.addEventListener('click
 }));
 $('needRow').addEventListener('change',e=>{const i=e.target.dataset.need;if(i==null)return;const n=clone(cfg);n.need=n.need||[1,0,0,0,0];n.need[i]=Math.max(0,Math.min(5,Number(e.target.value)||0));e.target.blur();store.cfg(n);toast('已儲存。');});
 $('otMax').addEventListener('change',e=>{const n=clone(cfg);const v=parseFloat(e.target.value);n.otMax=Number.isFinite(v)&&v>=0?Math.min(40,Math.round(v*2)/2):3;e.target.blur();store.cfg(n);toast('已儲存。');});
+$('extraCancelLead').addEventListener('change',e=>{const v=parseInt(e.target.value,10);e.target.blur();if(!(v>=0)){toast('請填 0 以上的整數。','warn');renderAll();return;}store.cfg(Object.assign({},cfg,{extraCancelLead:Math.min(720,v)}));toast(`已儲存：最遲要在該診開始前 ${v?`${Math.min(720,v)} 小時`:`${SELF_LEAD_MIN} 分鐘`}取消加診。`);});
 $('extraCancelH').addEventListener('change',e=>{const v=parseInt(e.target.value,10);e.target.blur();if(!(v>=0)){toast('請填 0 以上的整數。','warn');renderAll();return;}const h=Math.min(720,v);store.cfg(Object.assign({},cfg,{extraCancelH:h}));toast(h?`已儲存：加診後 ${h} 小時內可以自己取消。`:'已儲存：不開放助理自己取消加診。');});
 [['maxFull','maxFullDays',10],['maxDN','maxDN',2]].forEach(([el,k,def])=>$(el).addEventListener('change',e=>{const n=clone(cfg);const v=parseInt(e.target.value,10);n[k]=Number.isFinite(v)&&v>=0?Math.min(31,v):def;e.target.blur();store.cfg(n);toast('已儲存。');}));
 $('maxPerDay').addEventListener('change',e=>{const n=clone(cfg);n.maxPerDay=Math.max(1,Math.min(3,Number(e.target.value)||2));e.target.blur();store.cfg(n);toast('已儲存。');});
