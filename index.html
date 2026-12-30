@@ -8551,7 +8551,7 @@ weeksEl.addEventListener('click',e=>{
 document.querySelector('.pool').addEventListener('click',e=>{
   const c=e.target.closest('[data-chip]');if(!c)return;
   selectedId=selectedId===c.dataset.chip?null:c.dataset.chip;renderAll();
-  if(selectedId)toast(viewingLocked()?`已標出 ${codeOf(selectedId)} 在班表中的所有位置。按 Esc 取消。`:`已選取 ${codeOf(selectedId)}，點班表格子即可排入。按 Esc 取消。`);
+  if(selectedId&&canWrite)toast(viewingLocked()?`已標出 ${codeOf(selectedId)} 在班表中的所有位置。按 Esc 取消。`:`已選取 ${codeOf(selectedId)}，點班表格子即可排入。按 Esc 取消。`); // 沒有排班權限：只標出位置，不跳提示
 });
 document.querySelector('.pool').addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){const c=e.target.closest('[data-chip]');if(c){e.preventDefault();c.click();}}});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&selectedId){selectedId=null;renderAll();}});
