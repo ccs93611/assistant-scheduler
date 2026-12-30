@@ -4,7 +4,7 @@ html{-webkit-text-size-adjust:100%}
 body{color-scheme:light;background:#fff;color:#1b2126;font:18px/1.65 "Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;line-break:strict;overflow-wrap:anywhere;padding-bottom:calc(84px + env(safe-area-inset-bottom))}
 header,main{max-width:680px;margin:0 auto;padding:0 18px}
 header{padding-top:18px}header:after{content:"";display:block;height:4px;background:var(--c);margin-top:14px}
-header img{display:block;width:170px;height:auto;margin-bottom:14px}
+header img{display:block;width:170px;height:auto;margin-bottom:14px}.tel{display:none}
 h1{font-size:29px;line-height:1.25;color:var(--c);font-weight:800}header p{margin-top:4px}
 .keys{display:grid;grid-template-columns:1fr 1fr;gap:18px 10px;padding:22px 0 4px;text-align:center;font-weight:700;line-height:1.35}
 .keys>div{display:flex;flex-direction:column;align-items:center;gap:6px}.ic{width:60px;height:60px;color:var(--c)}
@@ -18,3 +18,24 @@ ul{list-style:none}li{position:relative;padding-left:20px;margin-bottom:8px}li:b
 .call{position:fixed;left:0;right:0;bottom:0;background:var(--c);color:#fff;text-align:center;text-decoration:none;font-weight:700;font-size:19px;padding:15px 10px calc(15px + env(safe-area-inset-bottom))}
 .call:focus-visible,.pdf:focus-visible{outline:3px solid #f0a500;outline-offset:-4px}
 @media(min-width:560px){.keys{grid-template-columns:repeat(4,1fr)}}
+/* 電腦（寬螢幕）：排成接近 A4 單張的雙欄；手機橫放高度不到 500px，仍用手機版 */
+@media(min-width:900px) and (min-height:500px){
+html{background:#e9eef1}
+body{background:none;padding:32px 24px}
+header,main{max-width:1000px;background:#fff;padding:0 56px}
+header{padding-top:40px;border-radius:14px 14px 0 0;display:grid;grid-template-columns:1fr auto;align-items:center;column-gap:32px}
+header:after{grid-column:1/-1}
+.brand{order:2}header>div:not(.brand){order:1}header:after{order:3}
+header img{width:240px;margin-bottom:8px}
+.tel{display:flex;justify-content:space-between;border-top:1px solid #8fb3c6;padding-top:6px;color:#004c73;text-decoration:none;line-height:1.3}.tel b{font-size:20px}
+h1{font-size:40px}header p{font-size:20px}
+main{display:grid;grid-template-columns:1fr 1fr;gap:28px 36px;padding-bottom:44px;border-radius:0 0 14px 14px}
+section{margin:0}.keys,.full,.cold,.warn,.body,.fee,.note,.pdf{grid-column:1/-1}
+.keys{padding:26px 0 0;font-size:19px}.ic{width:72px;height:72px}
+h2 small{display:inline;margin-left:12px}
+.days{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;text-align:center}.days>div{border-top:0;border-left:1.5px solid var(--c)}.days>div:first-child{border-left:0}
+.pdf{justify-self:center;margin:4px 0 0;padding:12px 32px;background:var(--c);color:#fff}
+.body,.fee,.note{margin-top:0}.body{padding-top:28px;font-size:20px}.fee{font-size:20px;padding:20px 24px}
+.call{display:none}
+}
+@media print{.call,.pdf{display:none}body{padding-bottom:0}}
