@@ -170,6 +170,9 @@ body.self-swap-on #weeks .item.sw-picked{outline:3px solid var(--accent); outlin
 .open-when input[type=datetime-local]{width:auto;}
 #extraOpenBtn.xopen-on{background:var(--extra-bd); border-color:var(--extra-bd); color:#fff;}
 .self-extra-btn{margin-top:12px; width:100%; background:var(--extra-bd); border-color:var(--extra-bd); color:#fff; font-weight:600;}
+#xcCard .xc-row{display:flex; align-items:center; gap:10px; padding:8px 0; border-top:1px solid var(--line);}
+#xcCard .xc-row>div{flex:1; min-width:0;}
+#xcCard .xc-row button{flex-shrink:0;}
 .self-extra-btn[aria-pressed="true"]{box-shadow:0 0 0 3px var(--extra); }
 /* 加診模式：自己可以加的缺口亮紅色，不能加的變黯淡 */
 body.self-extra-on #weeks .pos .gap{opacity:.3;}
@@ -366,6 +369,7 @@ body.grab-locked{overflow:hidden; overscroll-behavior:none;}
 #lvReqCard .lr-acts,#dcReqCard .lr-acts,#swapCard .lr-acts{white-space:nowrap;}
 /* 換班申請卡片（手機）：第一行「A 的診 ⇄ B 的診」，第二行狀態＋同意／拒絕按鈕 */
 @media (max-width:640px){
+  #xcCard .xc-row{align-items:flex-start;}
   #swapCard table.list,#swapCard table.list tbody{display:block;}
   #swapCard table.list tr{display:grid; grid-template-columns:1fr auto 1fr; gap:6px 10px; align-items:center; padding:10px 2px; border-bottom:1px solid var(--line);}
   #swapCard table.list tr:last-child{border-bottom:0;}
@@ -1144,6 +1148,7 @@ body.gated .shell{display:none;}
           </div>
           <div class="banner" id="origNote" hidden></div>
           <div class="banner open-cd" id="openCdNote" hidden></div>
+          <div class="card xc-card" id="xcCard" hidden></div>
           <div class="card swap-card" id="swapCard" hidden></div>
           <div class="presence" id="presenceBar" hidden></div>
           <div class="weeks" id="weeks"></div>
@@ -1613,6 +1618,11 @@ body.gated .shell{display:none;}
           <div class="banner" style="margin:0 0 18px">自動排班另外遵守：助理當月工時以合理工時為上限並盡量排滿（合理工時＝可排班天數×8；可排班天數＝當月天數－週日－診所休診日－非營業日－預請的日子），超過的部分計為加班，最多不超過上方「超時上限」。全天班、早+晚與總晚班次數會盡量平均分配。同一醫師同一天盡量由同一位助理跟診。手動排班不受這些限制。</div>
           <div class="lb" style="font-size:.72rem;color:var(--sub);margin-bottom:4px">營業時段（打勾＝營業時段；取消勾選＝非營業時段，不排班）</div>
           <div class="scroll-x"><table class="matrix" id="openMatrix"></table></div>
+        </div>
+        <div class="card">
+          <h2>助理自己加診</h2>
+          <p class="desc">助理按「我要加診」排進去之後，在這段時間內可以自己取消；填 0 代表不開放自己取消。最遲要在該診開始前 10 分鐘取消。</p>
+          <div class="form-row"><div class="field" style="width:230px"><label for="extraCancelH">加診後可以取消的時間（小時）</label><input id="extraCancelH" type="number" min="0" max="720" step="1"></div></div>
         </div>
         <div class="card">
           <h2>目前的自動排班規則</h2>
@@ -2945,7 +2955,7 @@ function gapPushCheck(wk,prev,patch){
     const a=cnt(prev[ck]),b=cnt(v);
     b.forEach((n,pi)=>{if(n<=(a[pi]||0)||POS[pi]?.role!=='assistant'&&pi!==FOLLOW)return;
       const inCell=new Set((v||[]).flat());
-      const who=activeStaff('assistant').filter(st=>!isTraining(st.id)&&!inCell.has(st.id)&&!onLeaveAny(st.id,date,sh)).map(st=>st.id); // 預請的人也不通知
+      const who=activeStaff('assistant').filter(st=>st.id!==gapPushSkip&&!isTraining(st.id)&&!inCell.has(st.id)&&!onLeaveAny(st.id,date,sh)).map(st=>st.id); // 預請的人也不通知
       if(!who.length)return;
       const S=SHIFTS.find(z=>z.id===sh);
       pushSend({to:who,title:'有加班空缺',body:`${md(d)}（${DAYS[dow]}）${S?.name||''} ${POS[pi]?.label||''} 有空缺，想加診可以到排班表按「我要加診」登記。`,url:'/',tag:'gap',dedupe:`gap:${wk}:${ck}:${pi}:${n}:${Math.floor(Date.now()/600000)}`});});
@@ -3413,7 +3423,7 @@ function renderSchedule(mi){
   openTimerArm();renderOpenCd(mi);
   $('shiftLogBtn').style.display=canWrite&&view==='live'?'':'none';
   $('selfLogBtn').hidden=!(effPerm()==='self'&&byId(myStaffId())?.role==='assistant');
-  renderSwapCard();
+  renderXcCard();renderSwapCard();
   // 還沒定案的月份不公布：排班管理以上才看得到（醫師、助理等其他人只看到提示）
   const mgr=canWrite;
   if(!mgr&&!b){$('origNote').hidden=false;$('origNote').textContent=`${mi.label}班表尚未公布，管理者定案後就能看到。`;$('weeks').classList.remove('orig');$('weeks').innerHTML='';return;}
@@ -5097,8 +5107,9 @@ function renderRules(){
       const on=tpl[dow+'_'+sh.id]||[];
       return `<td><div class="tpl-cell">${docs.length?docs.map(d=>`<button type="button" class="tpl-doc${on.includes(d.id)?' on':''}" data-tpl="${dow}_${sh.id}" data-doc="${d.id}" aria-pressed="${on.includes(d.id)}"${dis}>${esc(d.code||d.name)}</button>`).join(''):'<span class="hint" style="margin:0">尚無醫師</span>'}</div></td>`;}).join('')}</tr>`).join('')+'</tbody>';}
   const active=document.activeElement;
-  if(active&&active.closest&&active.closest('#needRow,#maxPerDay,#maxFull,#maxDN,#otMax')&&active.tagName==='INPUT')return;
+  if(active&&active.closest&&active.closest('#needRow,#extraCancelH,#maxPerDay,#maxFull,#maxDN,#otMax')&&active.tagName==='INPUT')return;
   $('needRow').innerHTML=POS.map((p,pi)=>`<div class="field" style="width:96px"><label for="need${pi}">${p.label}需求人數</label><input id="need${pi}" type="number" min="0" max="5" value="${need(pi)}" data-need="${pi}"${dis}></div>`).join('');
+  $('extraCancelH').value=extraCancelH();$('extraCancelH').disabled=!canWrite;
   $('maxPerDay').value=cfg.maxPerDay||2;$('maxPerDay').disabled=!canWrite;
   $('maxFull').value=Number.isFinite(cfg.maxFullDays)?cfg.maxFullDays:10;$('maxFull').disabled=!canWrite;
   $('maxDN').value=Number.isFinite(cfg.maxDN)?cfg.maxDN:2;$('maxDN').disabled=!canWrite;
@@ -6021,27 +6032,79 @@ document.getElementById('weeks').addEventListener('click',e=>{
   const bad=selfExtraProblem(t);if(bad){toast(bad,'warn');return;}
   const P=POS[t.pi],sh=SHIFTS.find(x=>x.id===t.sh),d=parseYmd(t.date),lbl=`${md(d)}（${DAYS[(d.getDay()+6)%7]}）${sh?.name||''} ${P.label}`,me=myStaffId();
   const dow=Number(t.ck.split('_')[0]),over=dayCount(t.wk,dow,me)+1>(cfg.maxPerDay||2);
-  dialog(`<h3>要加診嗎？</h3><p>${lbl}${t.doc?`（跟 ${esc(codeOf(t.doc))}）`:''}</p><p>同意後會把你排進這一診，算作<b>加診</b>。</p>${over?`<p class="att-bad">加上這一診，你當天會超過 ${cfg.maxPerDay||2} 班。</p>`:''}${onLeave(me,t.date,t.sh)?'<p class="att-bad">你這一診有請假，加診後請記得確認是否要取消請假。</p>':''}`,()=>{selfExtraAdd(t);},'同意加診');
+  dialog(`<h3>要加診嗎？</h3><p>${lbl}${t.doc?`（跟 ${esc(codeOf(t.doc))}）`:''}</p><p>同意後會把你排進這一診，算作<b>加診</b>。${extraCancelH()?`加診後 ${extraCancelH()} 小時內可以自己取消（最遲該診開始前 ${SELF_LEAD_MIN} 分鐘）。`:''}</p>${over?`<p class="att-bad">加上這一診，你當天會超過 ${cfg.maxPerDay||2} 班。</p>`:''}${onLeave(me,t.date,t.sh)?'<p class="att-bad">你這一診有請假，加診後請記得確認是否要取消請假。</p>':''}`,()=>{selfExtraAdd(t);},'同意加診');
 },true);
 // 把自己排進這一診（加診）：只改這一個診次的格子、跟診配對與加診名單
 function selfExtraAdd(t){
-  const me=myStaffId(),tgt=getCell(t.wk,t.ck);let lk=getLink(t.wk,t.ck);
+  const me=myStaffId(),tgt=getCell(t.wk,t.ck);let lk=getLink(t.wk,t.ck),gap=false; // gap：補的是手動加開的缺口（取消加診時要放回去）
   if(tgt.some(a=>a.includes(me)))return;
   if(t.pi===FOLLOW){
     const docs=ppl(tgt[FOLLOW]).filter(z=>byId(z)?.role==='doctor'&&!onLeave(z,t.date,t.sh));if(!docs.length)return; // 休假的醫師不跟
     const load=d=>lk.filter(z=>z[1]===d).length;
     const doc=t.doc&&docs.includes(t.doc)?t.doc:docs.slice().sort((a,b)=>load(a)-load(b))[0];
     tgt[FOLLOW].push(me);lk=lk.concat([[me,doc]]);
-  }else{const gi=tgt[t.pi].indexOf(GAP);if(gi>=0)tgt[t.pi].splice(gi,1);tgt[t.pi].push(me);}
+  }else{const gi=tgt[t.pi].indexOf(GAP);if(gi>=0){tgt[t.pi].splice(gi,1);gap=true;}tgt[t.pi].push(me);}
   const x=getExtra(t.wk,t.ck).filter(v=>v!==me).concat([me]);
   store.cells(t.wk,{[t.ck]:tgt,['L'+t.ck]:lk,['X'+t.ck]:x});
-  store.logShift({id:uid('lg'),kind:'extra',at:Date.now(),sid:me,who:[me],slot:{date:t.date,sh:t.sh,pi:t.pi,doc:t.pi===FOLLOW?(lk.find(z=>z[0]===me)||[])[1]||null:null}});
+  store.logShift({id:uid('lg'),kind:'extra',at:Date.now(),sid:me,who:[me],gap,slot:{date:t.date,sh:t.sh,pi:t.pi,doc:t.pi===FOLLOW?(lk.find(z=>z[0]===me)||[])[1]||null:null}});
   const d=parseYmd(t.date),sh=SHIFTS.find(z=>z.id===t.sh);
-  toast(`已幫你加診：${md(d)} ${sh?.name||''} ${POS[t.pi].label}。`);
+  toast(`已幫你加診：${md(d)} ${sh?.name||''} ${POS[t.pi].label}。${extraCancelH()?`${extraCancelH()} 小時內可以在班表上方「我的加診」取消。`:''}`);
+}
+// ---------- 取消自己的加診 ----------
+// 加診後 cfg.extraCancelH 小時內（預設 72，0＝不開放）、該診開始前 10 分鐘以前，而且那個月還在開放加診時，可以自己取消
+const extraCancelH=()=>Number.isFinite(cfg.extraCancelH)?cfg.extraCancelH:72;
+const xcUntil=x=>Math.min(x.at+extraCancelH()*3600e3,shiftDeadline(x.slot.date,x.slot.sh));
+const xcCell=x=>{const d=parseYmd(x.slot.date);return {wk:ymd(mondayOf(d)),ck:(d.getDay()+6)%7+'_'+x.slot.sh};};
+// 目前可以取消的加診：人還在那一診、還算加診（換班換走、被管理者移除的不列）；同一診只列最近一次
+function xcList(){
+  const me=myStaffId();
+  if(!me||effPerm()!=='self'||!platformWrite||!extraCancelH()||byId(me)?.role!=='assistant')return [];
+  const done=new Set(shiftLog.filter(x=>x.kind==='xcancel').map(x=>x.ref)),seen=new Set();
+  return shiftLog.filter(x=>x.kind==='extra'&&x.sid===me&&!done.has(x.id)&&xcUntil(x)>Date.now()&&baselines[x.slot.date.slice(0,7)]&&openNow(extraOpen[x.slot.date.slice(0,7)]))
+    .sort((a,b)=>b.at-a.at).filter(x=>{const k=x.slot.date+x.slot.sh,c=xcCell(x);if(seen.has(k))return false;seen.add(k);return getExtra(c.wk,c.ck).includes(me)&&getCell(c.wk,c.ck).some(a=>a.includes(me));})
+    .sort((a,b)=>(a.slot.date+a.slot.sh).localeCompare(b.slot.date+b.slot.sh));
+}
+const xcSlot=x=>{const c=xcCell(x),pi=getCell(c.wk,c.ck).findIndex(a=>a.includes(myStaffId()));return {id:myStaffId(),wk:c.wk,ck:c.ck,pi:pi<0?x.slot.pi:pi,date:x.slot.date,sh:x.slot.sh};};
+function renderXcCard(){
+  const box=$('xcCard'),list=prefs.tab==='schedule'?xcList():[];box.hidden=!list.length;
+  box.innerHTML=list.length?`<h2 style="margin:0 0 4px">我的加診</h2><p class="desc" style="margin:0 0 8px">加診後 ${extraCancelH()} 小時內可以自己取消，最遲要在該診開始前 ${SELF_LEAD_MIN} 分鐘。</p>${list.map(x=>`<div class="xc-row"><div><b>${swSlotTxt(xcSlot(x))}</b><div class="att-mute" style="font-size:.78rem">可以取消到 ${fmtAt(xcUntil(x))}</div></div><button type="button" class="small danger" data-xc="${esc(x.id)}">取消加診</button></div>`).join('')}`:'';
+}
+setInterval(()=>{if(!$('xcCard').hidden)renderXcCard();},30000); // 期限到了就收起來
+$('xcCard').addEventListener('click',e=>{
+  const b=e.target.closest('[data-xc]');if(!b)return;
+  const id=b.dataset.xc,get=()=>{const x=xcList().find(z=>z.id===id);if(!x){toast('這一診已經不能自己取消，請洽排班管理者。','warn');renderAll();return null;}
+    const t=xcSlot(x);
+    if(getTeach(t.wk,t.ck).some(z=>z.includes(t.id))){toast('這一診有教育配對，不能自己取消，請洽排班管理者。','warn');return null;}
+    if(swapReqs.some(r=>r.status==='pending'&&(swSame(r.a,t)||swSame(r.b,t)))){toast('這一診有等待確認的換班申請，請先撤回或拒絕，再取消加診。','warn');return null;}
+    return {x,t};};
+  const g=get();if(!g)return;
+  const work=xcDuty(g.t);
+  dialog(`<h3>要取消加診嗎？</h3><p>${swSlotTxt(g.t)}</p><p>取消後會把你從這一診移除，空出來的位置會通知排班管理者。</p>${work.length?`<p class="att-bad">你當天排了工作：${work.map(esc).join('、')}。取消後請告知排班管理者改由其他人負責。</p>`:''}`,()=>{const n=get();if(n)xcDo(n.x,n.t);},'取消加診',true,'返回');
+});
+// 取消這一診後會受影響的工作安排（已發布的月份）：開診前看早班、收診後看晚班；當天沒有其他診次時全部都算
+function xcDuty(t){
+  const ym=t.date.slice(0,7),d=+t.date.slice(8);if(!dutyPub(ym))return [];
+  const a=dutyBase(ym),dow=t.ck.split('_')[0],other=SHIFTS.some(s=>s.id!==t.sh&&getCell(t.wk,dow+'_'+s.id).some(p=>p.includes(t.id)));
+  return dutyTasks().filter(k=>(a[k.id+'|'+d]||[]).includes(t.id)&&(!other||((k.g||'pre')==='pre'&&t.sh==='day')||(k.g==='post'&&t.sh==='night'))).map(k=>k.name);
+}
+let gapPushSkip=null; // 取消加診的本人不用收到「有加班空缺」
+function xcDo(x,t){
+  const me=t.id,cell=getCell(t.wk,t.ck),work=xcDuty(t);
+  cell[t.pi]=cell[t.pi].filter(z=>z!==me);
+  if(t.pi!==FOLLOW&&t.pi===x.slot.pi&&(x.gap??ppl(cell[t.pi]).length>=need(t.pi)))cell[t.pi].push(GAP); // 原本補的是手動缺口：放回去（舊紀錄沒有記，用需要人數推算）
+  gapPushSkip=me;
+  const p=store.cells(t.wk,{[t.ck]:cell,['L'+t.ck]:getLink(t.wk,t.ck).filter(z=>z[0]!==me),['X'+t.ck]:getExtra(t.wk,t.ck).filter(z=>z!==me)});
+  gapPushSkip=null;
+  p.then(()=>{
+    store.logShift({id:uid('lg'),kind:'xcancel',ref:x.id,at:Date.now(),sid:me,who:[me],slot:{date:t.date,sh:t.sh,pi:t.pi,doc:null}});
+    pushSend({to:'managers',title:'助理取消加診',body:`${fullName(byId(me))} 取消 ${swSlotTxt(t)} 的加診，這個位置空出來了。${work.length?`當天的工作（${work.join('、')}）請改由其他人負責。`:''}`,url:'/',tag:'xcancel'});
+    toast(`已取消加診：${swSlotTxt(t)}。`);
+  }).catch(()=>{}); // 儲存失敗時 store 已經跳提示
 }
 // 助理自己加診、換班的期限：最遲在該診開始前 10 分鐘
 const SELF_LEAD_MIN=10;
-function shiftTooLate(date,shId){const sh=SHIFTS.find(z=>z.id===shId);return new Date(`${date}T${(sh?.time||'00:00').split('-')[0]}:00`).getTime()-SELF_LEAD_MIN*60e3<=Date.now();}
+const shiftDeadline=(date,shId)=>new Date(`${date}T${(SHIFTS.find(z=>z.id===shId)?.time||'00:00').split('-')[0]}:00`).getTime()-SELF_LEAD_MIN*60e3;
+const shiftTooLate=(date,shId)=>shiftDeadline(date,shId)<=Date.now();
 // ---------- 換班 ----------
 const swT=el=>{const pos=el.closest('[data-pos]');if(!pos||!el.dataset.item||el.dataset.item===GAP)return null;return {id:el.dataset.item,wk:el.dataset.wk,ck:el.dataset.ck,pi:Number(el.dataset.pi),date:pos.dataset.date,sh:pos.dataset.sh};};
 const swSame=(x,y)=>x&&y&&x.id===y.id&&x.wk===y.wk&&x.ck===y.ck;
@@ -6109,10 +6172,10 @@ function openShiftLog(){
   const me=myStaffId(),all=shiftLog.filter(x=>x.kind!=='duty'&&(canWrite||(x.who||[]).includes(me))); // kind 'duty'＝工作安排交換日誌，在工作安排分頁看
   const ymOf=x=>(x.kind==='swap'?x.a.date:x.slot.date).slice(0,7);
   const mi=monthInfo(),ym=mi.ym; // 只看目前班表所在月份的日誌（依加診／換班的診次日期）
-  const KIND={extra:['加診','background:var(--extra);color:var(--ink)'],swap:['換班','background:var(--accent-soft);color:var(--accent)']};
+  const KIND={extra:['加診','background:var(--extra);color:var(--ink)'],xcancel:['取消加診','background:var(--warn-soft);color:var(--warn)'],swap:['換班','background:var(--accent-soft);color:var(--accent)']};
   const body=()=>{const list=all.filter(x=>ymOf(x)===ym).sort((a,b)=>b.at-a.at);
     return list.length?`<div class="hol-scroll" style="max-height:60vh;overflow:auto"><table class="list"><thead><tr><th>時間</th><th>類型</th><th>內容</th></tr></thead><tbody>${list.map(x=>{const [k,st]=KIND[x.kind]||[x.kind,''];
-      const txt=x.kind==='extra'?`<b>${esc(codeOf(x.sid))}</b> 自己加診：${swSlotTxt(Object.assign({pi:x.slot.pi},x.slot))}${x.slot.doc?`（跟 ${esc(codeOf(x.slot.doc))}）`:''}`
+      const txt=x.kind==='xcancel'?`<b>${esc(codeOf(x.sid))}</b> 取消自己的加診：${swSlotTxt(Object.assign({pi:x.slot.pi},x.slot))}`:x.kind==='extra'?`<b>${esc(codeOf(x.sid))}</b> 自己加診：${swSlotTxt(Object.assign({pi:x.slot.pi},x.slot))}${x.slot.doc?`（跟 ${esc(codeOf(x.slot.doc))}）`:''}`
         :`<span style="white-space:nowrap"><b>${esc(codeOf(x.from))}</b> ${swSlotTxt(x.a)} ⇄ <b>${esc(codeOf(x.to))}</b> ${swSlotTxt(x.b)}</span><div class="att-mute" style="font-size:.72rem">${esc(codeOf(x.from))} 於 ${fmtAt(x.reqAt||x.at)} 提出，${esc(codeOf(x.to))} 同意</div>`;
       return `<tr><td style="white-space:nowrap">${fmtAt(x.at)}</td><td><span class="pill" style="${st}">${k}</span></td><td>${txt}</td></tr>`;}).join('')}</tbody></table></div>`:'<p class="att-mute">沒有紀錄。</p>';};
   dialog(`<h3>${esc(mi.label)} 加診換班日誌</h3><p class="desc" style="margin:0 0 8px">${canWrite?`${esc(mi.label)}助理自己加診與換班的紀錄（依加診／換班的診次日期）；要看其他月份，請先切換班表月份。`:`${esc(mi.label)}和你有關的加診與換班紀錄。`}</p><div id="slogBody">${body()}</div>`,()=>{},'關閉',false,null);
@@ -8340,7 +8403,7 @@ $('extraOpenBtn').onclick=()=>{
   if(!canWrite)return;
   const mi=monthInfo(),on=!!extraOpen[mi.ym],wks=mi.mondays.map(m=>ymd(m));
   if(on&&!openNow(extraOpen[mi.ym])){dialog(`<h3>取消排定開放加診・${mi.label}</h3><p>目前排定在 <b>${fmtAt(extraOpen[mi.ym].from)}</b> 開放加診。取消後就不會自動開放，要開放請再按「開放加診」。</p>`,()=>{store.extraOpen(mi.ym,null,wks);toast(`已取消排定開放 ${mi.label} 加診。`);},'取消排定',true,'返回');return;}
-  if(on){dialog(`<h3>停止開放加診・${mi.label}</h3><p>停止後，助理就不能再自己加診；已經加的診次不受影響。</p>`,()=>{store.extraOpen(mi.ym,null,wks);toast(`已停止開放 ${mi.label} 加診。`);},'停止開放',true,'返回');return;}
+  if(on){dialog(`<h3>停止開放加診・${mi.label}</h3><p>停止後，助理就不能再自己加診，也不能自己取消加診；已經加的診次不受影響。</p>`,()=>{store.extraOpen(mi.ym,null,wks);toast(`已停止開放 ${mi.label} 加診。`);},'停止開放',true,'返回');return;}
   if(!baselines[mi.ym]){toast('請先定案，才能開放助理自行加診。','warn');return;}
   dialog(`<h3>開放加診・${mi.label}</h3><p>開放後，權限為「登記本人請假」的助理可以在異動班表按「我要加診」，自己補上缺人或缺口（算作加診）。</p>${openWhenHtml()}`,ov=>{const w=openWhenRead(ov);if(!w)return false;const me=byId(myStaffId());store.extraOpen(mi.ym,Object.assign({at:Date.now(),by:myId||'本機',byName:me?fullName(me):(myId||'管理者')},w),wks);toast(w.from?`已排定 ${fmtAt(w.from)} 開放 ${mi.label} 加診。`:`已開放 ${mi.label} 加診。`);},'開放加診');
 };
@@ -9366,6 +9429,7 @@ document.querySelectorAll('.staff-table').forEach(tb=>tb.addEventListener('click
 }));
 $('needRow').addEventListener('change',e=>{const i=e.target.dataset.need;if(i==null)return;const n=clone(cfg);n.need=n.need||[1,0,0,0,0];n.need[i]=Math.max(0,Math.min(5,Number(e.target.value)||0));e.target.blur();store.cfg(n);toast('已儲存。');});
 $('otMax').addEventListener('change',e=>{const n=clone(cfg);const v=parseFloat(e.target.value);n.otMax=Number.isFinite(v)&&v>=0?Math.min(40,Math.round(v*2)/2):3;e.target.blur();store.cfg(n);toast('已儲存。');});
+$('extraCancelH').addEventListener('change',e=>{const v=parseInt(e.target.value,10);e.target.blur();if(!(v>=0)){toast('請填 0 以上的整數。','warn');renderAll();return;}const h=Math.min(720,v);store.cfg(Object.assign({},cfg,{extraCancelH:h}));toast(h?`已儲存：加診後 ${h} 小時內可以自己取消。`:'已儲存：不開放助理自己取消加診。');});
 [['maxFull','maxFullDays',10],['maxDN','maxDN',2]].forEach(([el,k,def])=>$(el).addEventListener('change',e=>{const n=clone(cfg);const v=parseInt(e.target.value,10);n[k]=Number.isFinite(v)&&v>=0?Math.min(31,v):def;e.target.blur();store.cfg(n);toast('已儲存。');}));
 $('maxPerDay').addEventListener('change',e=>{const n=clone(cfg);n.maxPerDay=Math.max(1,Math.min(3,Number(e.target.value)||2));e.target.blur();store.cfg(n);toast('已儲存。');});
 const HOL_ROWS=10;
