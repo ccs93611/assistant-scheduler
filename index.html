@@ -145,6 +145,7 @@ main{padding-block:18px 48px;}
 }
 /* 沒有排班權限：左側只留醫師、助理代號作為對照（不能拖曳），隱藏基本／加診切換、顏色說明與拖曳提示（診數照常顯示） */
 .sched.sched-ref .pool .seg,.sched.sched-ref .pool .legend,.sched.sched-ref .pool > .hint{display:none;}
+.sched.sched-locked .pool > .hint,.sched.sched-locked .pool .drag-only{display:none;} /* 班表鎖定時不顯示拖曳說明 */
 .sched.sched-ref .pool .chip{cursor:pointer;} /* 沒有排班權限：人名不能拖曳，但可以點選來標出他在班表中的位置 */
 /* 我要加診（登記本人請假的助理）：加診模式時，異動班表上的缺人、缺口可以點 */
 #swapOpenBtn.sopen-on{background:var(--accent); border-color:var(--accent); color:var(--accent-ink);}
@@ -478,6 +479,7 @@ body.low-perm [data-attclose],body.low-perm #attTable .att-face,body.low-perm .m
 /* 登記本人請假以下：請假只能請自己的，不顯示選擇人員的欄位 */
 body.low-perm .leave-form .field:has(> [data-n="staff"]),body.low-perm #fcForm .field:has(> #fcStaff){display:none;}
 body.low-perm #attRulesCard,body.low-perm #attToPay,body.low-perm #tab-att button:disabled,body.low-perm #attLogSid,body.low-perm #otSid{display:none;}
+body.view-only .form-only{display:none;} /* 僅檢視沒有登記表單，填寫說明一起隱藏 */
 body.view-only #tab-leave form,body.view-only #tab-docleave form,body.view-only #tab-leave button:disabled,body.view-only #tab-docleave button:disabled{display:none;}
 .att-photo{display:block; width:min(320px,100%); height:auto; aspect-ratio:1; border-radius:12px; object-fit:cover; margin:8px auto;}
 .ph-nav{position:relative;}
@@ -1117,7 +1119,7 @@ body.gated .shell{display:none;}
           <button type="button" class="self-log-btn" id="selfLogBtn" data-slog hidden>加診換班日誌</button>
           <div class="legend">
             <span><b style="background:var(--doc-soft);border:1px solid var(--doc)"></b>跟診（先排醫師，助理排在醫師下方）</span>
-            <span><span class="chip gapchip" draggable="true" tabindex="0" data-chip="_gap" title="拖到班表可以多開一個待補的缺口"><b></b>缺口</span>尚未排滿（可拖曳到班表）</span>
+            <span><span class="chip gapchip" draggable="true" tabindex="0" data-chip="_gap" title="拖到班表可以多開一個待補的缺口"><b></b>缺口</span>尚未排滿<span class="drag-only">（可拖曳到班表）</span></span>
             <span><b style="background:var(--warn-soft);border:1px solid var(--warn)"></b>當班已請假</span>
             <span><b style="background:var(--extra);border:1px solid var(--extra-bd)"></b>加診</span>
           </div>
@@ -1154,8 +1156,8 @@ body.gated .shell{display:none;}
         <div class="card" id="dcReqCard" hidden></div>
         <div class="card">
           <h2>醫師請假</h2>
-          <p class="desc">自動排班會避開這些時段；已經排進去的會在班表上標紅。</p>
-          <p class="lv-notice">📌 請盡量於前個月 8 號前提出休假，感謝！</p>
+          <p class="desc mgr-only">自動排班會避開這些時段；已經排進去的會在班表上標紅。</p>
+          <p class="lv-notice form-only">📌 請盡量於前個月 8 號前提出休假，感謝！</p>
           <form class="form-row leave-form" data-role="doctor" style="margin-bottom:16px">
             <div class="field"><label for="lvStaff-doctor">醫師</label><select id="lvStaff-doctor" data-n="staff" required></select></div>
             <div class="field"><label for="lvFrom-doctor">開始日期</label><input type="date" id="lvFrom-doctor" data-n="from"></div>
@@ -1187,7 +1189,7 @@ body.gated .shell{display:none;}
         <div class="card" id="lvCard">
           <div class="lv-head"><h2 id="lvRegTitle">請假登記</h2><span class="seg" id="lvWhenSeg" role="group" aria-label="預請或後請"><button type="button" data-when="before" aria-pressed="true">預請</button><button type="button" data-when="after" aria-pressed="false">後請</button></span><button type="button" class="small" id="lvTypePermBtn" hidden>請假種類權限設定</button></div>
           <div id="lvPane-before">
-          <p class="desc">預請的假。自動排班會避開這些時段；已經排進去的會在班表上標紅。下方列表同時以淺灰色顯示後請的假，方便對照。</p>
+          <p class="desc">預請的假。<span class="mgr-only">自動排班會避開這些時段；已經排進去的會在班表上標紅。</span>下方列表同時以淺灰色顯示後請的假，方便對照。</p>
           <form class="form-row leave-form" data-role="assistant" data-when="before" style="margin-bottom:16px">
             <div class="field"><label for="lvStaff-assistant">助理</label><select id="lvStaff-assistant" data-n="staff" required></select></div>
             <div class="field"><label for="lvFrom-assistant">開始日期</label><input type="date" id="lvFrom-assistant" data-n="from"></div>
@@ -1210,7 +1212,7 @@ body.gated .shell{display:none;}
           <p class="hint" id="leaveHint-assistant" hidden>上下捲動可查看其他請假日期。</p>
           </div>
           <div id="lvPane-after" hidden>
-          <p class="desc">後請的假（例如臨時病假）。下方列表同時以淺灰色顯示預請的假，方便對照；預請的紀錄請切換到「預請」修改。</p>
+          <p class="desc">後請的假（例如臨時病假）。下方列表同時以淺灰色顯示預請的假，方便對照<span class="form-only">；預請的紀錄請切換到「預請」修改</span>。</p>
           <form class="form-row leave-form" data-role="assistant" data-when="after" style="margin-bottom:16px">
             <div class="field"><label for="lvStaff-after">助理</label><select id="lvStaff-after" data-n="staff" required></select></div>
             <div class="field"><label for="lvFrom-after">開始日期</label><input type="date" id="lvFrom-after" data-n="from"></div>
@@ -1236,7 +1238,7 @@ body.gated .shell{display:none;}
         <div class="card">
           <h2>家庭照顧假</h2>
           <p class="lv-proof">📎 <b>家庭照顧假</b>需檢附：需檢附合理證明<br><span>至少以 1 小時為單位；上班到中途請到當診結束，以 0.5 小時為單位</span></p>
-          <p class="desc">僅限助理。填寫時間段後自動計算時數，以 1 小時為最小單位，未滿 1 小時的部分以 1 小時計；超過 3 小時但不超過 3.5 小時（一個診）時記 3.5 小時。上班到中途請假到當診結束時，勾選「且到當診結束」，結束時間固定為當診結束時間，以 0.5 小時為最小單位，未滿 0.5 小時以 0.5 小時計。家庭照顧假另外記錄，不會影響排班。</p>
+          <p class="desc">僅限助理。<span class="form-only">填寫時間段後自動計算時數，以 1 小時為最小單位，未滿 1 小時的部分以 1 小時計；超過 3 小時但不超過 3.5 小時（一個診）時記 3.5 小時。上班到中途請假到當診結束時，勾選「且到當診結束」，結束時間固定為當診結束時間，以 0.5 小時為最小單位，未滿 0.5 小時以 0.5 小時計。</span>家庭照顧假另外記錄，不會影響排班。</p>
           <form class="form-row" id="fcForm" style="margin-bottom:14px">
             <div class="field"><label for="fcStaff">助理</label><select id="fcStaff" required></select></div>
             <div class="field"><label for="fcDate">日期</label><input type="date" id="fcDate" required></div>
@@ -1369,7 +1371,7 @@ body.gated .shell{display:none;}
       <div class="stack">
         <div class="card">
           <div class="lv-title-row"><h2 style="margin:0">隱適美 患者追蹤</h2><span class="lv-range" id="invCount"></span><button class="primary" id="invAddBtn" style="margin-left:12px">＋ 新增病患</button><button id="invSyncBtn" style="margin-left:8px" title="讀取隱適美官網的進度，確認後更新">從 Invisalign 同步</button></div>
-          <p class="desc">每位病患記錄每一次的取資料、submit、approve 日期（空白＝還沒做），一開始只有「首次」，按「＋」加下一次（AA1、AA2、AA3…）；<span class="inv-next-key">黃底</span>是下一個要做的步驟。日期（含第二行的 Shipped）可以直接在表格裡修改，改完自動儲存；每一次的備註按「新增備註」填寫。</p>
+          <p class="desc">每位病患記錄每一次的取資料、submit、approve 日期（空白＝還沒做），一開始只有「首次」，<span class="inv-ed">按「＋」加下一次（AA1、AA2、AA3…）</span><span class="inv-ro">之後依序是 AA1、AA2、AA3…</span>；<span class="inv-next-key">黃底</span>是下一個要做的步驟。<span class="inv-ed">日期（含第二行的 Shipped）可以直接在表格裡修改，改完自動儲存；每一次的備註按「新增備註」填寫。</span></p>
           <div class="form-row">
             <div class="field"><label for="invQ">搜尋</label><input id="invQ" type="search" placeholder="姓名、英文名、患者編號"></div>
             <div class="field"><label for="invDoc">主治醫師</label><select id="invDoc"></select></div>
@@ -1424,7 +1426,7 @@ body.gated .shell{display:none;}
         <div class="card" id="attDetail" hidden></div>
         <div class="card">
           <div class="lv-title-row"><h2 style="margin:0">加班申請</h2><span class="lv-range" id="otCount"></span><span style="flex:1"></span><button class="small primary" id="otAddBtn" data-w>＋ 新增加班</button></div>
-          <p class="desc">下班卡比該診結束時間晚超過設定分鐘數時，打卡裝置會詢問是否申請加班（必填原因）；「其他班種」的下班卡一律成為加班申請，分鐘數從當天最近一張其他班種上班卡起算（不列入出勤統計）。核准後的分鐘數會在「帶入薪資」時寫入薪資的加班/拖診分鐘數。</p>
+          <p class="desc">下班卡比該診結束時間晚超過設定分鐘數時，打卡裝置會詢問是否申請加班（必填原因）；「其他班種」的下班卡一律成為加班申請，分鐘數從當天最近一張其他班種上班卡起算（不列入出勤統計）。<span class="mgr-only">核准後的分鐘數會在「帶入薪資」時寫入薪資的加班/拖診分鐘數。</span></p>
           <p class="hint att-bad" id="otOtherMonths" style="margin:0 0 8px" hidden></p>
           <div class="form-row">
             <div class="field"><label for="otDate">日期</label><input type="date" id="otDate"></div>
@@ -3371,7 +3373,7 @@ function renderPool(counts,mi){
       return `<div class="chip ${role}${selectedId===s.id?' sel':''}" draggable="${canWrite}" tabindex="0" data-chip="${s.id}" title="${esc(fullName(s))}">
         <span class="nm">${esc(s.code||s.name)}${s.code&&s.name?`<small>${esc(s.name)}</small>`:''}</span>
         <span class="cnt">${role==='doctor'?`${n}班`:(()=>{const ex=counts[s.id]?.extra||0;const h=counts[s.id]?.hours||0,rh=reasonableDays(mi,s.id),f=v=>String(Math.round(v*10)/10);return `<span title="本月基本 ${n-ex} 診＋加診 ${ex} 診">${n-ex}${showHrs?`<span class="hrs${h>rh?' over':''}" title="基本工時 ${f(h)} 小時／合理工時 ${f(rh)} 小時">(${f(h)}/${f(rh)}hr)</span>`:''}＋<span class="ex-n">${ex}</span></span>`;})()}</span></div>`;
-    }).join(''):`<div class="hint" style="margin:0">尚無${ROLE[role]}，請到「人員名單」新增。</div>`;
+    }).join(''):`<div class="hint" style="margin:0">尚無${ROLE[role]}${canWrite?'，請到「人員名單」新增':''}。</div>`;
   });
 }
 
@@ -3397,6 +3399,7 @@ function pubWeeks(w,mi){
 }
 function renderSchedule(mi){
   const view=schedViewOf(),b=baselines[mi.ym];
+  {const lk=viewingLocked();document.querySelector('#tab-schedule .sched').classList.toggle('sched-locked',lk);document.querySelector('.pool .gapchip').title=lk?'尚未排滿的缺口':'拖到班表可以多開一個待補的缺口';}
   document.querySelectorAll('#schedViewSeg [data-view]').forEach(x=>x.setAttribute('aria-pressed',String(x.dataset.view===view)));
   $('baseInfo').textContent=b?`${mi.label}已於 ${fmtAt(b.at)} 定案`:`${mi.label}尚未定案`;
   $('baselineBtn').textContent='定案';
@@ -3415,7 +3418,7 @@ function renderSchedule(mi){
   const mgr=canWrite;
   if(!mgr&&!b){$('origNote').hidden=false;$('origNote').textContent=`${mi.label}班表尚未公布，管理者定案後就能看到。`;$('weeks').classList.remove('orig');$('weeks').innerHTML='';return;}
   const note=view==='orig'
-    ?(b?'已定案：原始班表鎖定，只能查看；要修改請切換到「異動班表」'+(mgr?'，或按「取消定案」退回定案時的版本再修改原始班表。':'。'):'')
+    ?(b?(mgr?'已定案：原始班表鎖定，只能查看；要修改請切換到「異動班表」，或按「取消定案」退回定案時的版本再修改原始班表。':'這是定案時的原始班表；目前的班表請看「異動班表」。'):'')
     :(b?'':'這個月還沒有定案，所以還沒有異動班表。請先在「原始班表」排班，按「定案」後會複製一份到這裡。');
   $('origNote').hidden=!note;$('origNote').textContent=note;
   const locked=view==='orig'?!!b:!b;
@@ -3494,7 +3497,7 @@ function renderWeeks(mi){
           }
           const miss=x.out?0:Math.max(0,need(pi)-here.size);gaps+=miss+man;
           const items=body+(canWrite?`<div class="gap manual${selectedId===GAP?' hl':''}" draggable="${canWrite}" data-item="${GAP}" data-wk="${wk}" data-ck="${ck}" data-pi="${pi}" title="待補缺口：拖入人員即可補上">${canWrite?'<button class="rm" data-rm aria-label="移除缺口">×</button>':''}</div>`:'<div class="gap ro"></div>').repeat(man)+(p.role==='assistant'&&canWrite?`<div class="gap why" data-why="${wk}|${ck}|${pi}" title="缺人：點一下查看為什麼沒有排人"></div>`:`<div class="gap${canWrite?'':' ro'}"></div>`).repeat(miss)+'<div class="item ph" aria-hidden="true"></div>'.repeat(Math.max(0,L.extra-miss-man));
-          return `<div class="pos${p.role==='doctor'?' doc':''}" data-pos data-wk="${wk}" data-ck="${ck}" data-pi="${pi}" data-date="${x.key}" data-sh="${sh.id}" tabindex="-1" title="${pi===FOLLOW?'跟診：先排醫師，助理拖到醫師下方':p.label+'（限'+ROLE[p.role]+'）'}"><div class="pos-label">${p.label}</div><div class="q-items">${items}</div></div>`;
+          return `<div class="pos${p.role==='doctor'?' doc':''}" data-pos data-wk="${wk}" data-ck="${ck}" data-pi="${pi}" data-date="${x.key}" data-sh="${sh.id}" tabindex="-1"${canWrite?` title="${pi===FOLLOW?'跟診：先排醫師，助理拖到醫師下方':p.label+'（限'+ROLE[p.role]+'）'}"`:''}><div class="pos-label">${p.label}</div><div class="q-items">${items}</div></div>`;
         }).join('');
         return `<td class="slot${x.out?' out':''}"><div class="slot-grid">${cols}</div></td>`;
       }).join('');
@@ -7080,6 +7083,7 @@ const invPending=x=>invSt(x)==='open'&&[...Array(invRounds(x))].some((_,i)=>{con
 // 分頁按鈕上的未完成數（只算自己看得到的病患）
 const invPendCount=()=>{if(invLv()==='none')return 0;const self=invSelf(),me=myStaffId();return invAll().filter(x=>(!self||x.doc===me)&&invPending(x)).length;};
 function renderInvis(){
+  {const ed=['admin','adminSelf'].includes(invLv());document.querySelectorAll('#tab-invis .inv-ed').forEach(x=>x.hidden=!ed);document.querySelectorAll('#tab-invis .inv-ro').forEach(x=>x.hidden=ed);} // 只有檢視權限：不顯示修改說明
   const self=invSelf(),me=myStaffId(),all=invAll().filter(x=>!self||x.doc===me);
   const docs=activeStaff('doctor');
   {const sel=$('invDoc'),v=invView.doc;const used=[...new Set(all.map(x=>x.doc).filter(Boolean))];
